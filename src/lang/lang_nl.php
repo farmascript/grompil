@@ -1091,6 +1091,7 @@ $arrSubst = array (
   'dispense_posology' => 'Posologie',
   'dispense_posology_saved_and_recent' => 'Favorieten en recent gebruikt',
   'dispense_posology_language' => 'Taal van de posologie',
+  'dispense_posology_search' => 'Posologie zoeken',
   'dispense_posology_placeholder' => 'Typ de posologie voor deze afleverlijn.',
   'dispense_posology_save' => 'Posologie opslaan',
   'dispense_posology_save_favorite' => 'Als favoriet bewaren',

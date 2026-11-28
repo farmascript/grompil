@@ -1091,6 +1091,7 @@ $arrSubst = array (
   'dispense_posology' => 'Dosage instructions',
   'dispense_posology_saved_and_recent' => 'Favorites and recently used',
   'dispense_posology_language' => 'Language of the dosage instructions',
+  'dispense_posology_search' => 'Search dosage instructions',
   'dispense_posology_placeholder' => 'Enter dosage instructions for this dispensing line.',
   'dispense_posology_save' => 'Save dosage instructions',
   'dispense_posology_save_favorite' => 'Save as favorite',

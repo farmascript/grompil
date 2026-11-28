@@ -102,12 +102,16 @@
         <div class="modal-body">
             <div class="alert alert-danger d-none" role="alert" data-posology-error></div>
             <div class="card dispensing-posology-fields mb-3"><div class="card-body">
+                <div class="mb-3" style="max-width: 9rem">
+                    <label class="form-label" for="dispensing-posology-language">@dispense_posology_language@</label>
+                    <select class="form-select" id="dispensing-posology-language" data-posology-language>
+                    <option value="NL">NL</option><option value="FR">FR</option><option value="EN">EN</option><option value="DE">DE</option>
+                    </select>
+                </div>
+                <label class="form-label" for="dispensing-posology-search">@dispense_posology_search@</label>
+                <input class="form-control mb-2" id="dispensing-posology-search" type="search" data-posology-search placeholder="@dispense_posology_search@" autocomplete="off">
                 <label class="form-label" for="dispensing-posology-templates">@dispense_posology_saved_and_recent@</label>
                 <select class="form-select mb-3" id="dispensing-posology-templates" data-posology-templates><option value="">@dispense_posology_saved_and_recent@</option></select>
-                <label class="form-label" for="dispensing-posology-language">@dispense_posology_language@</label>
-                <select class="form-select mb-3" id="dispensing-posology-language" data-posology-language>
-                    <option value="NL">NL</option><option value="FR">FR</option><option value="EN">EN</option><option value="DE">DE</option>
-                </select>
                 <label class="form-label" for="dispensing-posology-text">@dispense_posology@</label>
                 <textarea class="form-control" id="dispensing-posology-text" rows="4" maxlength="1000" data-posology-text placeholder="@dispense_posology_placeholder@"></textarea>
                 <div class="form-text" data-posology-feedback aria-live="polite"></div>

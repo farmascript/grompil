@@ -273,6 +273,7 @@
     const posologyModalElement = document.getElementById('dispensingPosologyModal');
     const posologyTitle = document.querySelector('[data-posology-title]');
     const posologyTemplates = document.querySelector('[data-posology-templates]');
+    const posologySearch = document.querySelector('[data-posology-search]');
     const posologyLanguage = document.querySelector('[data-posology-language]');
     const posologyText = document.querySelector('[data-posology-text]');
     const posologyError = document.querySelector('[data-posology-error]');
@@ -1909,6 +1910,8 @@
     function renderPosologyChoices() {
         if (!posologyTemplates) return;
         const selectedValue = posologyTemplates.value;
+        const searchTerm = String(posologySearch?.value || '').trim().toLocaleLowerCase();
+        const matchesSearch = (text) => searchTerm === '' || String(text).toLocaleLowerCase().includes(searchTerm);
         posologyTemplates.replaceChildren();
         const placeholder = document.createElement('option');
         placeholder.value = '';
@@ -1917,6 +1920,7 @@
         const favoriteGroup = document.createElement('optgroup');
         favoriteGroup.label = t.posologyFavoriteSave || '';
         for (const favorite of posologyFavoriteRows) {
+            if (!matchesSearch(favorite.text)) continue;
             const option = document.createElement('option');
             option.value = `favorite:${favorite.id}`;
             option.textContent = favorite.text;
@@ -1927,6 +1931,7 @@
         recentGroup.label = t.posologySavedAndRecent || '';
         for (const [index, recent] of posologyRecentRows.entries()) {
             if (posologyFavoriteRows.some((favorite) => favorite.text === recent)) continue;
+            if (!matchesSearch(recent)) continue;
             const option = document.createElement('option');
             option.value = `recent:${index}`;
             option.textContent = recent;
@@ -1983,6 +1988,7 @@
         }
         if (posologyFavoriteDelete) posologyFavoriteDelete.disabled = !value.startsWith('favorite:');
     });
+    posologySearch?.addEventListener('input', renderPosologyChoices);
     posologyLanguage?.addEventListener('change', () => {
         void loadPosologyChoices().catch(() => setPosologyError(t.posologyError || ''));
     });

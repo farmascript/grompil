@@ -1091,6 +1091,7 @@ $arrSubst = array (
   'dispense_posology' => 'Posologie',
   'dispense_posology_saved_and_recent' => 'Favoris et textes récents',
   'dispense_posology_language' => 'Langue de la posologie',
+  'dispense_posology_search' => 'Rechercher une posologie',
   'dispense_posology_placeholder' => 'Saisissez la posologie pour cette ligne.',
   'dispense_posology_save' => 'Enregistrer la posologie',
   'dispense_posology_save_favorite' => 'Enregistrer comme favori',
