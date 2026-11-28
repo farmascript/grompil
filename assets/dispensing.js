@@ -1977,15 +1977,16 @@
         if (patientRequiredMessage) patientRequiredMessage.classList.toggle('d-none', patientDeceased || freeDispensing || Boolean(page.dataset.patientCode));
     }
 
-    dispenseStatusSelect?.addEventListener('change', () => {
+    dispenseStatusSelect?.addEventListener('change', (event) => {
         const requestedStatus = dispenseStatusSelect.value;
+        const skipCaregiverPrompt = event.detail?.skipCaregiverPrompt === true;
         void sessionReady.then(() => {
             const requiresCaregiver = dispenseStatusSelect.selectedOptions[0]?.dataset.requiresCaregiver === 'true';
             const activeParty = dispensingParties.find((party) => Number(party.id) === activePartyId);
             const hasKnownCaregiver = activeParty?.type === 'customer'
                 ? caregiverByParty.has(String(activePartyId))
                 : Boolean(pendingSessionCaregiver?.caregiver_code);
-            if (requiresCaregiver && !hasKnownCaregiver) {
+            if (requiresCaregiver && !hasKnownCaregiver && !skipCaregiverPrompt) {
                 pendingPrescriptionStatusKey = requestedStatus;
                 dispenseStatusSelect.value = lastPersistedDispenseStatus;
                 applyDispenseStatus();
@@ -2216,7 +2217,10 @@
                 hideSuggestions();
                 if (dispenseStatusSelect.value !== statusOption.value) {
                     dispenseStatusSelect.value = statusOption.value;
-                    dispenseStatusSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                    dispenseStatusSelect.dispatchEvent(new CustomEvent('change', {
+                        bubbles: true,
+                        detail: { skipCaregiverPrompt: true },
+                    }));
                 }
                 return;
             }
