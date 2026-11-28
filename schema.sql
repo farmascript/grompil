@@ -698,6 +698,8 @@ CREATE TABLE IF NOT EXISTS dt_dispensing_lines (
         CHECK (status_list_key = 'dispensing_statuses'),
     status_key VARCHAR(80) NOT NULL,
     caregiver_code VARCHAR(6),
+    posology_text VARCHAR(1000) NOT NULL DEFAULT '',
+    posology_language_code VARCHAR(2) NOT NULL DEFAULT 'NL' CHECK (posology_language_code IN ('NL', 'FR', 'EN', 'DE')),
     cnk VARCHAR(7) NOT NULL,
     amp_code VARCHAR(80) NOT NULL DEFAULT '',
     ampp_code VARCHAR(80) NOT NULL DEFAULT '',
@@ -718,7 +720,8 @@ CREATE TABLE IF NOT EXISTS dt_dispensing_lines (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS dt_dispensing_lines_product_uidx
     ON dt_dispensing_lines (
-        company_id, dispensing_session_id, party_id, cnk, amp_code, ampp_code, status_key
+        company_id, dispensing_session_id, party_id, cnk, amp_code, ampp_code, status_key,
+        (md5(posology_text)), posology_language_code
     );
 CREATE INDEX IF NOT EXISTS dt_dispensing_lines_session_idx
     ON dt_dispensing_lines (company_id, dispensing_session_id, party_id, sort_order, id);
@@ -756,6 +759,8 @@ CREATE TABLE IF NOT EXISTS st_dispensing_history_lines (
     status_key VARCHAR(80) NOT NULL,
     caregiver_code VARCHAR(6),
     caregiver_name VARCHAR(280) NOT NULL DEFAULT '',
+    posology_text VARCHAR(1000) NOT NULL DEFAULT '',
+    posology_language_code VARCHAR(2) NOT NULL DEFAULT 'NL' CHECK (posology_language_code IN ('NL', 'FR', 'EN', 'DE')),
     cnk VARCHAR(7) NOT NULL,
     amp_code VARCHAR(80) NOT NULL DEFAULT '',
     ampp_code VARCHAR(80) NOT NULL DEFAULT '',
@@ -773,6 +778,20 @@ CREATE INDEX IF NOT EXISTS st_dispensing_history_lines_order_idx
 CREATE INDEX IF NOT EXISTS st_dispensing_history_lines_customer_idx
     ON st_dispensing_history_lines (customer_code, history_id)
     WHERE customer_code IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS dt_posology_templates (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    company_id BIGINT NOT NULL REFERENCES bt_companies(id) ON DELETE CASCADE,
+    language_code VARCHAR(2) NOT NULL CHECK (language_code IN ('NL', 'FR', 'EN', 'DE')),
+    posology_text VARCHAR(1000) NOT NULL CHECK (btrim(posology_text) <> ''),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_by_user_code VARCHAR(6) NOT NULL REFERENCES bt_users(user_code) ON DELETE RESTRICT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (company_id, language_code, posology_text)
+);
+CREATE INDEX IF NOT EXISTS dt_posology_templates_company_language_idx
+    ON dt_posology_templates (company_id, language_code, id DESC)
+    WHERE is_active;
 
 CREATE TABLE IF NOT EXISTS st_customer_audit_log (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -1591,6 +1610,7 @@ ALTER TABLE dt_dispensing_parties ENABLE ROW LEVEL SECURITY;
 ALTER TABLE dt_dispensing_lines ENABLE ROW LEVEL SECURITY;
 ALTER TABLE st_dispensing_history ENABLE ROW LEVEL SECURITY;
 ALTER TABLE st_dispensing_history_lines ENABLE ROW LEVEL SECURITY;
+ALTER TABLE dt_posology_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE dt_company_prescription_counters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE st_customer_audit_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE st_login_history ENABLE ROW LEVEL SECURITY;
@@ -1737,6 +1757,26 @@ CREATE POLICY st_dispensing_history_lines_company_insert ON st_dispensing_histor
           AND history.company_id = NULLIF(current_setting('grompil.company_id', true), '')::BIGINT
           AND history.created_by_user_code = NULLIF(current_setting('grompil.user_code', true), '')
     ));
+DROP POLICY IF EXISTS dt_posology_templates_company_scope ON dt_posology_templates;
+CREATE POLICY dt_posology_templates_company_scope ON dt_posology_templates FOR ALL
+    USING (
+        company_id = NULLIF(current_setting('grompil.company_id', true), '')::BIGINT
+        AND (current_setting('grompil.platform_operator', true) = 'true' OR EXISTS (
+            SELECT 1 FROM ct_company_users cu
+            WHERE cu.company_id = dt_posology_templates.company_id
+              AND cu.user_code = NULLIF(current_setting('grompil.user_code', true), '')
+              AND cu.is_active AND cu.approval_status = 'approved'
+        ))
+    )
+    WITH CHECK (
+        company_id = NULLIF(current_setting('grompil.company_id', true), '')::BIGINT
+        AND (current_setting('grompil.platform_operator', true) = 'true' OR EXISTS (
+            SELECT 1 FROM ct_company_users cu
+            WHERE cu.company_id = dt_posology_templates.company_id
+              AND cu.user_code = NULLIF(current_setting('grompil.user_code', true), '')
+              AND cu.is_active AND cu.approval_status = 'approved'
+        ))
+    );
 DROP POLICY IF EXISTS dt_company_prescription_counters_read ON dt_company_prescription_counters;
 DROP POLICY IF EXISTS dt_company_prescription_counters_insert ON dt_company_prescription_counters;
 DROP POLICY IF EXISTS dt_company_prescription_counters_update ON dt_company_prescription_counters;
@@ -1812,6 +1852,7 @@ BEGIN
             'GRANT SELECT, INSERT, UPDATE, DELETE ON st_dispensing_history, st_dispensing_history_lines TO %I',
             app_role
         );
+        EXECUTE format('GRANT SELECT, INSERT, UPDATE ON dt_posology_templates TO %I', app_role);
         EXECUTE format(
             'GRANT SELECT, INSERT, UPDATE ON dt_company_prescription_counters TO %I',
             app_role
@@ -1824,6 +1865,7 @@ BEGIN
             'GRANT USAGE, SELECT ON SEQUENCE st_dispensing_history_id_seq, st_dispensing_history_lines_id_seq TO %I',
             app_role
         );
+        EXECUTE format('GRANT USAGE, SELECT ON SEQUENCE dt_posology_templates_id_seq TO %I', app_role);
     END LOOP;
 END;
 $$;
@@ -1986,7 +2028,7 @@ DROP INDEX IF EXISTS dt_dispensing_lines_product_caregiver_uidx;
 CREATE UNIQUE INDEX IF NOT EXISTS dt_dispensing_lines_product_caregiver_uidx
     ON dt_dispensing_lines (
         company_id, dispensing_session_id, party_id, cnk, amp_code, ampp_code, status_key,
-        (COALESCE(caregiver_code, ''::VARCHAR))
+        (md5(posology_text)), posology_language_code, (COALESCE(caregiver_code, ''::VARCHAR))
     );
 ALTER TABLE st_dispensing_history_lines
     ADD COLUMN IF NOT EXISTS caregiver_code VARCHAR(6);

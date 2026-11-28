@@ -270,6 +270,19 @@
     const lineEditQuantity = document.querySelector('[data-line-edit-quantity]');
     const lineEditError = document.querySelector('[data-line-edit-error]');
     const lineEditSave = document.querySelector('[data-line-edit-save]');
+    const posologyModalElement = document.getElementById('dispensingPosologyModal');
+    const posologyTitle = document.querySelector('[data-posology-title]');
+    const posologyTemplates = document.querySelector('[data-posology-templates]');
+    const posologyLanguage = document.querySelector('[data-posology-language]');
+    const posologyText = document.querySelector('[data-posology-text]');
+    const posologyError = document.querySelector('[data-posology-error]');
+    const posologyFeedback = document.querySelector('[data-posology-feedback]');
+    const posologySave = document.querySelector('[data-posology-save]');
+    const posologyFavoriteSave = document.querySelector('[data-posology-favorite-save]');
+    const posologyFavoriteDelete = document.querySelector('[data-posology-favorite-delete]');
+    let editingPosologyLine = null;
+    let posologyFavoriteRows = [];
+    let posologyRecentRows = [];
     const lineCaregiverWrap = document.querySelector('[data-line-caregiver-wrap]');
     const lineCaregiverInput = document.querySelector('[data-line-caregiver-search]');
     const lineCaregiverCode = document.querySelector('[data-line-caregiver-code]');
@@ -628,6 +641,16 @@
         lineEdit: page.dataset.textLineEdit,
         lineEditSave: page.dataset.textLineEditSave,
         lineEditError: page.dataset.textLineEditError,
+        posology: page.dataset.textPosology,
+        posologySavedAndRecent: page.dataset.textPosologySavedAndRecent,
+        posologyLanguage: page.dataset.textPosologyLanguage,
+        posologyPlaceholder: page.dataset.textPosologyPlaceholder,
+        posologySave: page.dataset.textPosologySave,
+        posologyFavoriteSave: page.dataset.textPosologyFavoriteSave,
+        posologyFavoriteDelete: page.dataset.textPosologyFavoriteDelete,
+        posologyError: page.dataset.textPosologyError,
+        posologyFavoriteAdded: page.dataset.textPosologyFavoriteAdded,
+        posologyFavoriteRemoved: page.dataset.textPosologyFavoriteRemoved,
         caregiverSearch: page.dataset.textCaregiverSearch,
         caregiverMinimum: page.dataset.textCaregiverMinimum,
         caregiverUnavailable: page.dataset.textCaregiverUnavailable,
@@ -1784,6 +1807,12 @@
                     packageSize.textContent = packageText;
                     descriptionCell.append(separator, packageSize);
                 }
+                if (product.posology_text) {
+                    const posologyLabel = document.createElement('div');
+                    posologyLabel.className = 'small text-secondary mt-1 dispense-line-posology';
+                    posologyLabel.textContent = product.posology_text;
+                    descriptionCell.append(posologyLabel);
+                }
                 if (product.caregiver_name) {
                     const caregiverLabel = document.createElement('div');
                     caregiverLabel.className = 'small text-secondary mt-1';
@@ -1801,6 +1830,14 @@
                 }
 
                 const removeCell = document.createElement('td');
+                const posology = document.createElement('button');
+                posology.type = 'button';
+                posology.className = `basket-remove${product.posology_text ? ' basket-remove--posology-filled' : ''}`;
+                posology.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.75A.75.75 0 0 1 2.75 2h10.5a.75.75 0 0 1 .75.75v8.5a.75.75 0 0 1-.75.75H8.31l-3.7 2.4a.4.4 0 0 1-.61-.34V12H2.75A.75.75 0 0 1 2 11.25zM3 3v8h2v1.9L7.7 11H13V3z"/><path d="M5 5h6v1H5zm0 2h6v1H5zm0 2h4v1H5z"/></svg>';
+                posology.title = t.posology || '';
+                posology.setAttribute('aria-label', t.posology || '');
+                posology.disabled = Boolean(product.pending);
+                posology.addEventListener('click', () => openPosology(product));
                 const edit = document.createElement('button');
                 edit.type = 'button';
                 edit.className = 'basket-remove';
@@ -1825,7 +1862,7 @@
                         showSessionError();
                     }
                 });
-                removeCell.append(edit, remove);
+                removeCell.append(posology, edit, remove);
                 tr.append(statusCell, cnkCell, quantity, descriptionCell, removeCell);
                 rows.append(tr);
         }
@@ -1862,6 +1899,156 @@
         }
         bootstrap.Modal.getOrCreateInstance(lineEditModalElement).show();
     }
+
+    function setPosologyError(message = '') {
+        if (!posologyError) return;
+        posologyError.textContent = message;
+        posologyError.classList.toggle('d-none', message === '');
+    }
+
+    function renderPosologyChoices() {
+        if (!posologyTemplates) return;
+        const selectedValue = posologyTemplates.value;
+        posologyTemplates.replaceChildren();
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = t.posologySavedAndRecent || '';
+        posologyTemplates.append(placeholder);
+        const favoriteGroup = document.createElement('optgroup');
+        favoriteGroup.label = t.posologyFavoriteSave || '';
+        for (const favorite of posologyFavoriteRows) {
+            const option = document.createElement('option');
+            option.value = `favorite:${favorite.id}`;
+            option.textContent = favorite.text;
+            favoriteGroup.append(option);
+        }
+        if (posologyFavoriteRows.length) posologyTemplates.append(favoriteGroup);
+        const recentGroup = document.createElement('optgroup');
+        recentGroup.label = t.posologySavedAndRecent || '';
+        for (const [index, recent] of posologyRecentRows.entries()) {
+            if (posologyFavoriteRows.some((favorite) => favorite.text === recent)) continue;
+            const option = document.createElement('option');
+            option.value = `recent:${index}`;
+            option.textContent = recent;
+            recentGroup.append(option);
+        }
+        if (recentGroup.childElementCount) posologyTemplates.append(recentGroup);
+        if ([...posologyTemplates.options].some((option) => option.value === selectedValue)) {
+            posologyTemplates.value = selectedValue;
+        }
+        if (posologyFavoriteDelete) {
+            posologyFavoriteDelete.disabled = !posologyTemplates.value.startsWith('favorite:');
+        }
+    }
+
+    async function loadPosologyChoices() {
+        const languageCode = String(posologyLanguage?.value || page.dataset.lang || 'NL').toUpperCase();
+        const options = await sessionRequest('posology_options', { language_code: languageCode });
+        posologyFavoriteRows = options.favorites || [];
+        posologyRecentRows = options.recent || [];
+        renderPosologyChoices();
+    }
+
+    async function openPosology(product) {
+        if (!posologyModalElement || !posologyText || !posologyLanguage || !window.bootstrap || product.pending) return;
+        editingPosologyLine = product;
+        posologyText.value = product.posology_text || '';
+        posologyLanguage.value = product.posology_language_code || String(page.dataset.lang || 'NL').toUpperCase();
+        if (posologyTitle) {
+            const productName = (language === 'fr' ? product.name_fr : product.name_nl)
+                || product.name_nl || product.name_fr || '';
+            posologyTitle.textContent = `${t.posology || ''} · ${product.cnk} · ${productName}`;
+        }
+        setPosologyError();
+        if (posologyFeedback) posologyFeedback.textContent = '';
+        if (posologyFavoriteDelete) posologyFavoriteDelete.disabled = true;
+        bootstrap.Modal.getOrCreateInstance(posologyModalElement).show();
+        try {
+            await sessionReady;
+            await loadPosologyChoices();
+        } catch {
+            setPosologyError(t.posologyError || '');
+        }
+    }
+
+    posologyModalElement?.addEventListener('shown.bs.modal', () => posologyText?.focus());
+    posologyTemplates?.addEventListener('change', () => {
+        const value = posologyTemplates.value;
+        if (value.startsWith('favorite:')) {
+            const favorite = posologyFavoriteRows.find((row) => String(row.id) === value.slice(9));
+            if (favorite && posologyText) posologyText.value = favorite.text;
+        } else if (value.startsWith('recent:')) {
+            const recent = posologyRecentRows[Number.parseInt(value.slice(7), 10)];
+            if (recent && posologyText) posologyText.value = recent;
+        }
+        if (posologyFavoriteDelete) posologyFavoriteDelete.disabled = !value.startsWith('favorite:');
+    });
+    posologyLanguage?.addEventListener('change', () => {
+        void loadPosologyChoices().catch(() => setPosologyError(t.posologyError || ''));
+    });
+    posologyFavoriteSave?.addEventListener('click', async () => {
+        const text = posologyText?.value.trim() || '';
+        if (!text) {
+            setPosologyError(t.posologyPlaceholder || '');
+            posologyText?.focus();
+            return;
+        }
+        posologyFavoriteSave.disabled = true;
+        setPosologyError();
+        try {
+            const result = await sessionRequest('posology_template_save', {
+                posology_text: text,
+                language_code: posologyLanguage?.value || 'NL',
+            });
+            if (posologyFeedback) posologyFeedback.textContent = t.posologyFavoriteAdded || '';
+            await loadPosologyChoices();
+            if (result.favorite && posologyTemplates) {
+                posologyTemplates.value = `favorite:${result.favorite.id}`;
+                if (posologyFavoriteDelete) posologyFavoriteDelete.disabled = false;
+            }
+        } catch {
+            setPosologyError(t.posologyError || '');
+        } finally {
+            posologyFavoriteSave.disabled = false;
+        }
+    });
+    posologyFavoriteDelete?.addEventListener('click', async () => {
+        const templateId = Number.parseInt((posologyTemplates?.value || '').slice(9), 10);
+        if (!Number.isInteger(templateId) || templateId < 1) return;
+        posologyFavoriteDelete.disabled = true;
+        setPosologyError();
+        try {
+            await sessionRequest('posology_template_delete', { template_id: templateId });
+            if (posologyFeedback) posologyFeedback.textContent = t.posologyFavoriteRemoved || '';
+            await loadPosologyChoices();
+        } catch {
+            setPosologyError(t.posologyError || '');
+            posologyFavoriteDelete.disabled = false;
+        }
+    });
+    posologySave?.addEventListener('click', async () => {
+        if (!editingPosologyLine) return;
+        posologySave.disabled = true;
+        setPosologyError();
+        try {
+            const result = await sessionRequest('line_posology_set', {
+                line_id: editingPosologyLine.id,
+                posology_text: posologyText?.value || '',
+                language_code: posologyLanguage?.value || 'NL',
+            });
+            for (const [key, line] of basket) {
+                if (!line.pending) basket.delete(key);
+            }
+            for (const line of result.lines || []) basket.set(String(line.id), line);
+            renderBasket();
+            editingPosologyLine = null;
+            bootstrap.Modal.getOrCreateInstance(posologyModalElement).hide();
+        } catch {
+            setPosologyError(t.posologyError || '');
+        } finally {
+            posologySave.disabled = false;
+        }
+    });
 
     lineEditStatus?.addEventListener('change', () => {
         const isPrescription = lineEditStatus.selectedOptions[0]?.dataset.requiresCaregiver === 'true';
@@ -1941,6 +2128,8 @@
             quantity: 1,
             caregiver_code: caregiverByParty.get(String(activePartyId))?.caregiver_code || '',
             caregiver_name: caregiverByParty.get(String(activePartyId))?.name || '',
+            posology_text: '',
+            posology_language_code: String(page.dataset.lang || 'NL').toUpperCase(),
             pending: true,
         };
         basket.set(pendingId, pendingLine);

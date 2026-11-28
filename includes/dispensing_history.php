@@ -115,7 +115,8 @@ function grompil_dispensing_history_fetch(
                 history.dispensing_session_id::text, match_line.party_name, match_line.customer_code,
                 history.prescription_number::text, match_line.status_key, match_line.cnk,
                 match_line.amp_code, match_line.ampp_code, match_line.product_name_nl,
-                match_line.product_name_fr, match_line.package_display_nl, match_line.package_display_fr
+                match_line.product_name_fr, match_line.package_display_nl, match_line.package_display_fr,
+                match_line.posology_text
               ) ILIKE '%' || $3::text || '%')
         )
         SQL;
@@ -146,6 +147,7 @@ function grompil_dispensing_history_fetch(
                 history.prescription_number,
                 history.completed_at, line.party_type, line.customer_code, line.party_name,
                 line.status_key, line.caregiver_name,
+                line.posology_text, line.posology_language_code,
                 COALESCE(status.short_codes ->> $7, status."key", line.status_key) AS status_code,
                 line.cnk, line.product_name_nl, line.product_name_fr,
                 line.package_display_nl, line.package_display_fr, line.quantity,
@@ -173,6 +175,8 @@ function grompil_dispensing_history_fetch(
             'party_name' => (string) $row['party_name'],
             'status_key' => (string) $row['status_key'],
             'caregiver_name' => (string) $row['caregiver_name'],
+            'posology_text' => (string) $row['posology_text'],
+            'posology_language_code' => (string) $row['posology_language_code'],
             'status_code' => (string) $row['status_code'],
             'cnk' => (string) $row['cnk'],
             'product_name_nl' => (string) $row['product_name_nl'],

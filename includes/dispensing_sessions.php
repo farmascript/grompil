@@ -315,7 +315,8 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             $historyRows = db_query_params(
                 'dispensing.prescription_copy_source',
                 'SELECT history.id AS history_id, line.party_type, line.customer_code, line.party_name, line.status_key,
-                        line.caregiver_code, line.cnk, line.amp_code, line.ampp_code,
+                        line.caregiver_code, line.posology_text, line.posology_language_code,
+                        line.cnk, line.amp_code, line.ampp_code,
                         line.product_name_nl, line.product_name_fr,
                         line.package_display_nl, line.package_display_fr, line.quantity, line.sort_order
                  FROM st_dispensing_history history
@@ -419,14 +420,16 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                     'dispensing.prescription_copy_line',
                     'INSERT INTO dt_dispensing_lines (
                         company_id, dispensing_session_id, party_id, status_key, caregiver_code,
+                        posology_text, posology_language_code,
                         cnk, amp_code, ampp_code, product_name_nl, product_name_fr,
                         package_display_nl, package_display_fr, quantity, sort_order
-                     ) VALUES ($1, $2::UUID, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                     ) VALUES ($1, $2::UUID, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
                      ON CONFLICT (
                         company_id, dispensing_session_id, party_id, cnk, amp_code, ampp_code, status_key,
-                        (COALESCE(caregiver_code, \'\'::VARCHAR))
+                        (md5(posology_text)), posology_language_code, (COALESCE(caregiver_code, \'\'::VARCHAR))
                      ) DO UPDATE SET quantity = LEAST(999, dt_dispensing_lines.quantity + EXCLUDED.quantity), updated_at = now()',
                     [$companyId, $sessionId, $partyId, $lineStatusKey, $sourceLine['caregiver_code'],
+                        (string) $sourceLine['posology_text'], (string) $sourceLine['posology_language_code'],
                         (string) $sourceLine['cnk'], (string) $sourceLine['amp_code'], (string) $sourceLine['ampp_code'],
                         (string) $sourceLine['product_name_nl'], (string) $sourceLine['product_name_fr'],
                         (string) $sourceLine['package_display_nl'], (string) $sourceLine['package_display_fr'],
@@ -528,12 +531,12 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                    WHERE party.company_id = $1 AND party.dispensing_session_id = $2::UUID AND party.id = $12
                  ON CONFLICT (
                     company_id, dispensing_session_id, party_id, cnk, amp_code, ampp_code, status_key,
-                    (COALESCE(caregiver_code, \'\'::VARCHAR))
+                    (md5(posology_text)), posology_language_code, (COALESCE(caregiver_code, \'\'::VARCHAR))
                  )
                  DO UPDATE SET quantity = LEAST(999, dt_dispensing_lines.quantity + 1), updated_at = now()
                  RETURNING id, party_id, status_key, cnk, amp_code, ampp_code,
                            product_name_nl, product_name_fr, package_display_nl, package_display_fr, quantity,
-                           caregiver_code',
+                           caregiver_code, posology_text, posology_language_code',
                 [$companyId, $sessionId, $lineStatus, $caregiverCode, $cnk, $ampCode, $amppCode,
                     (string) $product['product_name_nl'], (string) $product['product_name_fr'],
                     (string) $product['package_display_nl'], (string) $product['package_display_fr'], $partyId]
@@ -600,7 +603,8 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             $transactionStarted = true;
             $targetResult = db_query_params(
                 'dispensing.session_line_update_target',
-                'SELECT id, party_id, status_key, caregiver_code, cnk, amp_code, ampp_code, quantity
+                'SELECT id, party_id, status_key, caregiver_code, cnk, amp_code, ampp_code, quantity,
+                        posology_text, posology_language_code
                  FROM dt_dispensing_lines
                  WHERE id = $1 AND company_id = $2 AND dispensing_session_id = $3::UUID
                  FOR UPDATE',
@@ -663,9 +667,11 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                     'SELECT id, quantity FROM dt_dispensing_lines
                      WHERE company_id = $1 AND dispensing_session_id = $2::UUID AND party_id = $3
                        AND status_key = $4 AND cnk = $5 AND amp_code = $6 AND ampp_code = $7
-                       AND caregiver_code IS NOT DISTINCT FROM $8 AND id <> $9
+                       AND posology_text = $8 AND posology_language_code = $9
+                       AND caregiver_code IS NOT DISTINCT FROM $10 AND id <> $11
                      FOR UPDATE',
-                    [$companyId, $sessionId, $newPartyId, $newStatus, $target['cnk'], $target['amp_code'], $target['ampp_code'], $newCaregiverCode, $lineId]
+                    [$companyId, $sessionId, $newPartyId, $newStatus, $target['cnk'], $target['amp_code'], $target['ampp_code'],
+                        (string) $target['posology_text'], (string) $target['posology_language_code'], $newCaregiverCode, $lineId]
                 );
                 $duplicate = pg_fetch_assoc($duplicateResult);
                 if ($duplicate) {
@@ -722,6 +728,150 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                 [$lineId, $companyId, $sessionId]
             );
             $respond(['removed' => pg_affected_rows($removed) === 1]);
+        }
+
+        if ($action === 'line_posology_set') {
+            $lineId = filter_var($payload['line_id'] ?? null, FILTER_VALIDATE_INT);
+            $posologyText = trim((string) ($payload['posology_text'] ?? ''));
+            $languageCode = strtoupper(trim((string) ($payload['language_code'] ?? $_SESSION['language'] ?? 'NL')));
+            $posologyLength = function_exists('mb_strlen') ? mb_strlen($posologyText, 'UTF-8') : strlen($posologyText);
+            if ($lineId === false || $lineId === null || $posologyLength > 1000
+                || !in_array($languageCode, ['NL', 'FR', 'EN', 'DE'], true)) {
+                $respond(['error' => 'invalid_posology'], 400);
+            }
+            $posologyBegin = db_query_params('dispensing.session_line_posology_begin', 'BEGIN');
+            if (!$posologyBegin) throw new RuntimeException('Could not start posology update.');
+            $transactionStarted = true;
+            $targetResult = db_query_params(
+                'dispensing.session_line_posology_target',
+                'SELECT id, party_id, status_key, caregiver_code, cnk, amp_code, ampp_code, quantity
+                 FROM dt_dispensing_lines
+                 WHERE id = $1 AND company_id = $2 AND dispensing_session_id = $3::UUID
+                 FOR UPDATE',
+                [$lineId, $companyId, $sessionId]
+            );
+            $target = pg_fetch_assoc($targetResult);
+            if (!$target) {
+                db_query_params('dispensing.session_line_posology_rollback_missing', 'ROLLBACK');
+                $transactionStarted = false;
+                $respond(['error' => 'line_unavailable'], 404);
+            }
+            $duplicateResult = db_query_params(
+                'dispensing.session_line_posology_duplicate',
+                'SELECT id, quantity FROM dt_dispensing_lines
+                 WHERE company_id = $1 AND dispensing_session_id = $2::UUID AND party_id = $3
+                   AND status_key = $4 AND cnk = $5 AND amp_code = $6 AND ampp_code = $7
+                   AND posology_text = $8 AND posology_language_code = $9
+                   AND caregiver_code IS NOT DISTINCT FROM $10 AND id <> $11
+                 FOR UPDATE',
+                [$companyId, $sessionId, (int) $target['party_id'], (string) $target['status_key'],
+                    (string) $target['cnk'], (string) $target['amp_code'], (string) $target['ampp_code'],
+                    $posologyText, $languageCode, $target['caregiver_code'], $lineId]
+            );
+            $duplicate = pg_fetch_assoc($duplicateResult);
+            if ($duplicate) {
+                $mergedQuantity = (int) $target['quantity'] + (int) $duplicate['quantity'];
+                if ($mergedQuantity > 999) {
+                    db_query_params('dispensing.session_line_posology_rollback_quantity', 'ROLLBACK');
+                    $transactionStarted = false;
+                    $respond(['error' => 'invalid_quantity'], 409);
+                }
+                db_query_params(
+                    'dispensing.session_line_posology_merge',
+                    'UPDATE dt_dispensing_lines SET quantity = $1, updated_at = now() WHERE id = $2',
+                    [$mergedQuantity, (int) $duplicate['id']]
+                );
+                db_query_params(
+                    'dispensing.session_line_posology_remove_source',
+                    'DELETE FROM dt_dispensing_lines WHERE id = $1 AND company_id = $2 AND dispensing_session_id = $3::UUID',
+                    [$lineId, $companyId, $sessionId]
+                );
+            } else {
+                db_query_params(
+                    'dispensing.session_line_posology_update',
+                    'UPDATE dt_dispensing_lines
+                     SET posology_text = $1, posology_language_code = $2, updated_at = now()
+                     WHERE id = $3 AND company_id = $4 AND dispensing_session_id = $5::UUID',
+                    [$posologyText, $languageCode, $lineId, $companyId, $sessionId]
+                );
+            }
+            $posologyCommit = db_query_params('dispensing.session_line_posology_commit', 'COMMIT');
+            if (!$posologyCommit) throw new RuntimeException('Could not commit posology update.');
+            $transactionStarted = false;
+            $respond(['lines' => grompil_dispensing_session_lines($companyId, $sessionId, $walkinTitle)]);
+        }
+
+        if ($action === 'posology_options') {
+            $languageCode = strtoupper(trim((string) ($payload['language_code'] ?? $_SESSION['language'] ?? 'NL')));
+            if (!in_array($languageCode, ['NL', 'FR', 'EN', 'DE'], true)) {
+                $languageCode = 'NL';
+            }
+            $favoritesResult = db_query_params(
+                'dispensing.posology_templates_list',
+                'SELECT id, posology_text FROM dt_posology_templates
+                 WHERE company_id = $1 AND language_code = $2 AND is_active
+                 ORDER BY id DESC LIMIT 100',
+                [$companyId, $languageCode]
+            );
+            $favorites = [];
+            while ($row = pg_fetch_assoc($favoritesResult)) {
+                $favorites[] = ['id' => (int) $row['id'], 'text' => (string) $row['posology_text']];
+            }
+            $recentResult = db_query_params(
+                'dispensing.posology_recent_list',
+                'WITH recent AS (
+                    SELECT DISTINCT ON (lower(btrim(line.posology_text)))
+                           line.posology_text, history.completed_at, history.id AS history_id, line.sort_order, line.id
+                    FROM st_dispensing_history_lines line
+                    JOIN st_dispensing_history history ON history.id = line.history_id
+                    WHERE history.company_id = $1 AND line.posology_language_code = $2
+                      AND btrim(line.posology_text) <> \'\'
+                    ORDER BY lower(btrim(line.posology_text)), history.completed_at DESC, history.id DESC, line.sort_order, line.id
+                )
+                SELECT posology_text FROM recent
+                ORDER BY completed_at DESC, history_id DESC, sort_order, id LIMIT 25',
+                [$companyId, $languageCode]
+            );
+            $recent = [];
+            while ($row = pg_fetch_assoc($recentResult)) {
+                $recent[] = (string) $row['posology_text'];
+            }
+            $respond(['favorites' => $favorites, 'recent' => $recent]);
+        }
+
+        if ($action === 'posology_template_save') {
+            $posologyText = trim((string) ($payload['posology_text'] ?? ''));
+            $languageCode = strtoupper(trim((string) ($payload['language_code'] ?? $_SESSION['language'] ?? 'NL')));
+            $posologyLength = function_exists('mb_strlen') ? mb_strlen($posologyText, 'UTF-8') : strlen($posologyText);
+            if ($posologyText === '' || $posologyLength > 1000
+                || !in_array($languageCode, ['NL', 'FR', 'EN', 'DE'], true)) {
+                $respond(['error' => 'invalid_posology'], 400);
+            }
+            $saved = db_query_params(
+                'dispensing.posology_template_save',
+                'INSERT INTO dt_posology_templates (company_id, language_code, posology_text, created_by_user_code)
+                 VALUES ($1, $2, $3, $4)
+                 ON CONFLICT (company_id, language_code, posology_text)
+                 DO UPDATE SET is_active = TRUE
+                 RETURNING id, posology_text',
+                [$companyId, $languageCode, $posologyText, $actorCode]
+            );
+            $row = pg_fetch_assoc($saved);
+            $respond(['favorite' => ['id' => (int) $row['id'], 'text' => (string) $row['posology_text']]]);
+        }
+
+        if ($action === 'posology_template_delete') {
+            $templateId = filter_var($payload['template_id'] ?? null, FILTER_VALIDATE_INT);
+            if ($templateId === false || $templateId === null || $templateId < 1) {
+                $respond(['error' => 'invalid_posology'], 400);
+            }
+            $deleted = db_query_params(
+                'dispensing.posology_template_delete',
+                'UPDATE dt_posology_templates SET is_active = FALSE
+                 WHERE id = $1 AND company_id = $2 AND is_active RETURNING id',
+                [$templateId, $companyId]
+            );
+            $respond(['deleted' => pg_affected_rows($deleted) === 1]);
         }
 
         if ($action === 'discard') {
@@ -914,13 +1064,13 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                     'SELECT 1
                      FROM (
                          (SELECT party_type, customer_code, status_key, caregiver_code,
-                                 cnk, amp_code, ampp_code, product_name_nl, product_name_fr,
+                                 posology_text, posology_language_code, cnk, amp_code, ampp_code, product_name_nl, product_name_fr,
                                  package_display_nl, package_display_fr, quantity, sort_order
                           FROM st_dispensing_history_lines WHERE history_id = $1
                           EXCEPT
                           SELECT party.party_type, party.customer_code, line.status_key,
                                  COALESCE(line.caregiver_code, party.caregiver_code),
-                                 line.cnk, line.amp_code, line.ampp_code,
+                                 line.posology_text, line.posology_language_code, line.cnk, line.amp_code, line.ampp_code,
                                  line.product_name_nl, line.product_name_fr, line.package_display_nl,
                                  line.package_display_fr, line.quantity, line.sort_order
                           FROM dt_dispensing_lines line
@@ -931,7 +1081,7 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                          UNION ALL
                          (SELECT party.party_type, party.customer_code, line.status_key,
                                  COALESCE(line.caregiver_code, party.caregiver_code),
-                                 line.cnk, line.amp_code, line.ampp_code,
+                                 line.posology_text, line.posology_language_code, line.cnk, line.amp_code, line.ampp_code,
                                  line.product_name_nl, line.product_name_fr, line.package_display_nl,
                                  line.package_display_fr, line.quantity, line.sort_order
                           FROM dt_dispensing_lines line
@@ -941,7 +1091,7 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                           WHERE line.company_id = $2 AND line.dispensing_session_id = $3::UUID
                           EXCEPT
                           SELECT party_type, customer_code, status_key, caregiver_code,
-                                 cnk, amp_code, ampp_code, product_name_nl, product_name_fr,
+                                 posology_text, posology_language_code, cnk, amp_code, ampp_code, product_name_nl, product_name_fr,
                                  package_display_nl, package_display_fr, quantity, sort_order
                           FROM st_dispensing_history_lines WHERE history_id = $1)
                      ) difference LIMIT 1',
@@ -968,6 +1118,7 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                         'dispensing.correction_history_lines_replace',
                         'INSERT INTO st_dispensing_history_lines
                             (history_id, party_type, customer_code, party_name, status_key, caregiver_code, caregiver_name,
+                             posology_text, posology_language_code,
                              cnk, amp_code, ampp_code, product_name_nl, product_name_fr, package_display_nl, package_display_fr,
                              quantity, sort_order)
                          SELECT $1, party.party_type, party.customer_code,
@@ -976,6 +1127,7 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                                 line.status_key, COALESCE(line.caregiver_code, party.caregiver_code),
                                 COALESCE(previous_line.caregiver_name,
                                     btrim(COALESCE(caregiver.name_first, \'\') || \' \' || COALESCE(caregiver.name_last, \'\'))),
+                                line.posology_text, line.posology_language_code,
                                 line.cnk, line.amp_code, line.ampp_code, line.product_name_nl, line.product_name_fr,
                                 line.package_display_nl, line.package_display_fr, line.quantity, line.sort_order
                          FROM dt_dispensing_lines line
@@ -1026,12 +1178,14 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                     'dispensing.history_lines_create',
                     'INSERT INTO st_dispensing_history_lines
                         (history_id, party_type, customer_code, party_name, status_key, caregiver_code, caregiver_name,
+                         posology_text, posology_language_code,
                          cnk, amp_code, ampp_code, product_name_nl, product_name_fr, package_display_nl, package_display_fr,
                          quantity, sort_order)
                      SELECT $1, party.party_type, party.customer_code,
                             CASE WHEN party.party_type = \'anonymous\' THEN $4::VARCHAR(260) ELSE party.display_name END,
                             line.status_key, COALESCE(line.caregiver_code, party.caregiver_code),
                             btrim(COALESCE(caregiver.name_first, \'\') || \' \' || COALESCE(caregiver.name_last, \'\')),
+                            line.posology_text, line.posology_language_code,
                             line.cnk, line.amp_code, line.ampp_code, line.product_name_nl, line.product_name_fr,
                             line.package_display_nl, line.package_display_fr, line.quantity, line.sort_order
                      FROM dt_dispensing_lines line
@@ -1344,6 +1498,8 @@ function grompil_dispensing_session_line_data(array $line, array $party, string 
         'statusShortCode' => $statusCode,
         'caregiver_code' => (string) ($line['caregiver_code'] ?? ''),
         'caregiver_name' => trim((string) ($line['caregiver_first'] ?? '') . ' ' . (string) ($line['caregiver_last'] ?? '')),
+        'posology_text' => (string) ($line['posology_text'] ?? ''),
+        'posology_language_code' => (string) ($line['posology_language_code'] ?? 'NL'),
         'cnk' => (string) $line['cnk'],
         'amp_code' => (string) $line['amp_code'],
         'ampp_code' => (string) $line['ampp_code'],
@@ -1370,6 +1526,7 @@ function grompil_dispensing_session_lines(int $companyId, string $sessionId, str
         'dispensing.session_lines_load',
         'SELECT line.id, line.party_id, line.status_key, COALESCE(line.caregiver_code, party.caregiver_code) AS caregiver_code,
                 caregiver.name_first AS caregiver_first, caregiver.name_last AS caregiver_last,
+                line.posology_text, line.posology_language_code,
                 line.cnk, line.amp_code, line.ampp_code,
                 line.product_name_nl, line.product_name_fr,
                 line.package_display_nl, line.package_display_fr, line.quantity,
