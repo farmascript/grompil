@@ -1076,6 +1076,7 @@ $arrSubst = array (
   'dispense_add_party' => 'Add a name',
   'dispense_session_error' => 'The dispensing could not be saved. Please try again.',
   'dispense_correction_session_not_empty' => 'Finish or clear the current dispensing before opening a prescription for correction.',
+  'dispense_editing_prescription' => 'Editing prescription #{number} from {date}',
   'dispense_prescription_already_open' => 'This prescription is already open for correction in another dispensing session.',
   'dispense_prescription_not_found_title' => 'Prescription not found',
   'dispense_prescription_not_found' => 'Prescription {number} does not exist.',

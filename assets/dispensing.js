@@ -249,6 +249,8 @@
     const suggestions = document.querySelector('[data-product-suggestions]');
     const rows = document.querySelector('[data-basket-rows]');
     const count = document.querySelector('[data-basket-count]');
+    const currentItemsTitle = document.querySelector('[data-current-items-title]');
+    const defaultCurrentItemsTitle = currentItemsTitle?.textContent || '';
     const summary = document.querySelector('[data-basket-summary]');
     const partySelector = document.querySelector('[data-dispense-parties]');
     const activePartyLabel = document.querySelector('[data-dispense-active-party]');
@@ -642,6 +644,7 @@
         lineEdit: page.dataset.textLineEdit,
         lineEditSave: page.dataset.textLineEditSave,
         lineEditError: page.dataset.textLineEditError,
+        editingPrescription: currentItemsTitle?.dataset.editingTemplate,
         posology: page.dataset.textPosology,
         posologySavedAndRecent: page.dataset.textPosologySavedAndRecent,
         posologyLanguage: page.dataset.textPosologyLanguage,
@@ -979,10 +982,41 @@
         }
     }
 
+    function formatPrescriptionDate(value) {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return String(value || '');
+        const localeByLanguage = { nl: 'nl-BE', fr: 'fr-BE', en: 'en-GB', de: 'de-BE' };
+        const parts = new Intl.DateTimeFormat(localeByLanguage[language] || 'nl-BE', {
+            timeZone: 'Europe/Brussels', weekday: 'short', day: '2-digit', month: '2-digit',
+            year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+        }).formatToParts(date);
+        const part = (type) => parts.find((item) => item.type === type)?.value || '';
+        return `${part('weekday')} ${part('day')}-${part('month')}-${part('year')} ${part('hour')}:${part('minute')}`;
+    }
+
+    function setCorrectionTitle(prescriptionNumber, completedAt) {
+        if (!currentItemsTitle) return;
+        if (prescriptionNumber === null || prescriptionNumber === undefined || !completedAt) {
+            currentItemsTitle.textContent = defaultCurrentItemsTitle;
+            currentItemsTitle.classList.remove('text-danger');
+            return;
+        }
+        const template = String(t.editingPrescription || 'Bewerking van receptnummer #{number} van {date}')
+            .replace('{number}', String(prescriptionNumber));
+        const [beforeDate, afterDate = ''] = template.split('{date}');
+        const dateLabel = document.createElement('strong');
+        dateLabel.textContent = formatPrescriptionDate(completedAt);
+        currentItemsTitle.replaceChildren(
+            document.createTextNode(beforeDate), dateLabel, document.createTextNode(afterDate),
+        );
+        currentItemsTitle.classList.add('text-danger');
+    }
+
     async function copyPrescriptionToSession(prescriptionNumber) {
         try {
             await sessionReady;
             const data = await sessionRequest('prescription_copy', { prescription_number: prescriptionNumber });
+            setCorrectionTitle(data.source_prescription_number, data.source_completed_at);
             dispensingParties = data.parties || dispensingParties;
             basket.clear();
             for (const line of data.lines || []) {
@@ -1548,6 +1582,7 @@
             customer_code: page.dataset.patientCode || '',
             status_key: dispenseStatusSelect?.value || page.dataset.dispenseStatus || 'free_sale',
         });
+        setCorrectionTitle(session.source_prescription_number, session.source_completed_at);
         try { sessionStorage.setItem(sessionStorageKey, dispensingSessionId); } catch {}
         try {
             const savedCaregivers = JSON.parse(sessionStorage.getItem(prescriptionCaregiversStorageKey()) || '{}');

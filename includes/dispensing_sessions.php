@@ -154,8 +154,14 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             $isNewSession = pg_num_rows($created) === 1;
             $session = db_query_params(
                 'dispensing.session_load',
-                'SELECT id, status_key FROM dt_dispensing_sessions
-                 WHERE id = $1::UUID AND company_id = $2 AND created_by_user_code = $3 AND state = \'open\'',
+                'SELECT session.id, session.status_key,
+                        source_history.prescription_number AS source_prescription_number,
+                        source_history.completed_at AS source_completed_at
+                 FROM dt_dispensing_sessions session
+                 LEFT JOIN st_dispensing_history source_history
+                   ON source_history.company_id = session.company_id AND source_history.id = session.source_history_id
+                 WHERE session.id = $1::UUID AND session.company_id = $2
+                   AND session.created_by_user_code = $3 AND session.state = \'open\'',
                 [$sessionId, $companyId, $actorCode]
             );
             if (pg_num_rows($session) !== 1) {
@@ -182,6 +188,8 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                 [$companyId, $sessionId, fn_t('dispense_walkin_title')]
             );
             $statusKey = (string) (pg_fetch_result($session, 0, 'status_key') ?: $statusKey);
+            $sessionSourcePrescriptionNumber = pg_fetch_result($session, 0, 'source_prescription_number');
+            $sessionSourceCompletedAt = pg_fetch_result($session, 0, 'source_completed_at');
         } else {
             $session = db_query_params(
                 'dispensing.session_require_open',
@@ -314,7 +322,8 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             }
             $historyRows = db_query_params(
                 'dispensing.prescription_copy_source',
-                'SELECT history.id AS history_id, line.party_type, line.customer_code, line.party_name, line.status_key,
+                'SELECT history.id AS history_id, history.prescription_number, history.completed_at,
+                        line.party_type, line.customer_code, line.party_name, line.status_key,
                         line.caregiver_code, line.posology_text, line.posology_language_code,
                         line.cnk, line.amp_code, line.ampp_code,
                         line.product_name_nl, line.product_name_fr,
@@ -448,6 +457,8 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                 'copied' => true,
                 'prescription_number' => $prescriptionNumber,
                 'source_history_id' => $historyId,
+                'source_prescription_number' => (int) $sourceLines[0]['prescription_number'],
+                'source_completed_at' => (string) $sourceLines[0]['completed_at'],
                 'default_status_key' => $defaultStatusKey,
                 'active_party_id' => $activePartyId,
                 'parties' => grompil_dispensing_session_parties($companyId, $sessionId, $walkinTitle),
@@ -1226,6 +1237,9 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
         $respond([
             'session_id' => $sessionId,
             'status_key' => $statusKey,
+            'source_prescription_number' => $sessionSourcePrescriptionNumber === null
+                ? null : (int) $sessionSourcePrescriptionNumber,
+            'source_completed_at' => $sessionSourceCompletedAt,
             'parties' => grompil_dispensing_session_parties($companyId, $sessionId, $walkinTitle),
             'lines' => grompil_dispensing_session_lines($companyId, $sessionId, $walkinTitle),
         ]);

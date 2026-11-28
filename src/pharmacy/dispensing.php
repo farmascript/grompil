@@ -1224,6 +1224,7 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     'dispense_add_party' => fn_t('dispense_add_party'),
     'dispense_session_error' => fn_t('dispense_session_error'),
     'dispense_correction_session_not_empty' => fn_t('dispense_correction_session_not_empty'),
+    'dispense_editing_prescription' => fn_t('dispense_editing_prescription'),
     'dispense_prescription_already_open' => fn_t('dispense_prescription_already_open'),
     'dispense_prescription_not_found_title' => fn_t('dispense_prescription_not_found_title'),
     'dispense_prescription_not_found' => fn_t('dispense_prescription_not_found'),
