@@ -312,6 +312,13 @@
     function registerPatientSearchShortcut(match) {
         if (typeof match === 'function') patientSearchShortcuts.push(match);
     }
+    function findDispenseStatusShortcut(value) {
+        if ([...value].length !== 1) return null;
+        return [...(dispenseStatusSelect?.options || [])].find((option) => {
+            const code = String(option.dataset.shortCode || '').trim();
+            return [...code].length === 1 && code.toLowerCase() === value.toLowerCase();
+        }) || null;
+    }
     function findPatientSearchShortcut(value) {
         for (const match of patientSearchShortcuts) {
             const shortcut = match(value);
@@ -320,11 +327,7 @@
         return null;
     }
     registerPatientSearchShortcut((value) => {
-        if ([...value].length !== 1) return null;
-        const option = [...(dispenseStatusSelect?.options || [])].find((item) => {
-            const code = String(item.dataset.shortCode || '').trim();
-            return [...code].length === 1 && code.toLocaleLowerCase() === value.toLocaleLowerCase();
-        });
+        const option = findDispenseStatusShortcut(value);
         return option ? {
             run: () => {
                 dispenseStatusSelect.value = option.value;
@@ -2202,6 +2205,21 @@
                 hideSuggestions();
             }
             return;
+        }
+        if (event.key === 'Enter') {
+            const statusOption = findDispenseStatusShortcut(input.value.trim());
+            if (statusOption) {
+                event.preventDefault();
+                window.clearTimeout(timer);
+                if (requestController) requestController.abort();
+                input.value = '';
+                hideSuggestions();
+                if (dispenseStatusSelect.value !== statusOption.value) {
+                    dispenseStatusSelect.value = statusOption.value;
+                    dispenseStatusSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                return;
+            }
         }
         if (suggestions.classList.contains('d-none') || buttons.length === 0) return;
 
