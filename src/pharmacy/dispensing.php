@@ -1207,6 +1207,8 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     'dispense_patient_search_regex' => $customerText('patient_search_regex'),
     'dispense_patient_lookup_unavailable' => $customerText('patient_lookup_unavailable'),
     'dispense_patient_no_results' => $customerText('patient_search_empty'),
+    'dispense_patient_last_dispensed_empty' => $customerText('patient_search_last_dispensed_empty'),
+    'dispense_patient_last_dispensed_error' => $customerText('patient_search_last_dispensed_error'),
     'dispense_patient' => ucfirst($customerTerm),
     'dispense_no_patient' => $dispenseCustomerText('dispense_no_patient'),
     'dispense_select_patient' => $dispenseCustomerText('dispense_select_patient'),

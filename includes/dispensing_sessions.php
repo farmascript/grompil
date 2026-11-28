@@ -207,6 +207,29 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             $respond(['status_key' => $statusKey]);
         }
 
+        if ($action === 'last_patient') {
+            $result = db_query_params(
+                'dispensing.session_last_patient',
+                'SELECT line.customer_code
+                 FROM st_dispensing_history history
+                 JOIN st_dispensing_history_lines line ON line.history_id = history.id
+                 JOIN bt_customers customer
+                   ON customer.company_id = history.company_id
+                  AND customer.customer_code = line.customer_code
+                  AND customer.is_active
+                 WHERE history.company_id = $1
+                   AND line.party_type = \'customer\'
+                   AND NULLIF(line.customer_code, \'\') IS NOT NULL
+                 ORDER BY history.completed_at DESC, history.id DESC, line.sort_order, line.id
+                 LIMIT 1',
+                [$companyId]
+            );
+            $row = pg_fetch_assoc($result);
+            $respond($row
+                ? ['customer_code' => (string) $row['customer_code']]
+                : ['customer_code' => null]);
+        }
+
         if ($action === 'party_add') {
             $customerCode = strtoupper(trim((string) ($payload['customer_code'] ?? '')));
             $partyId = grompil_dispensing_session_add_customer($companyId, $sessionId, $customerCode);

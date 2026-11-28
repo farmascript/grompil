@@ -326,6 +326,25 @@
         }
         return null;
     }
+    async function restoreLastDispensedPatient() {
+        try {
+            await sessionReady;
+            const lastPatient = await sessionRequest('last_patient');
+            if (!lastPatient.customer_code) {
+                setPatientStatus(page.dataset.textLastPatientEmpty || page.dataset.textPatientNoResults || '');
+                return;
+            }
+            const data = await sessionRequest('party_add', { customer_code: lastPatient.customer_code });
+            dispensingParties = data.parties || dispensingParties;
+            basket.clear();
+            for (const line of data.lines || []) basket.set(String(line.id), line);
+            activateParty(data.active_party_id, true);
+            setPatientStatus('');
+            input?.focus();
+        } catch {
+            setPatientStatus(page.dataset.textLastPatientError || page.dataset.textPatientUnavailable || '');
+        }
+    }
     registerPatientSearchShortcut((value) => {
         const option = findDispenseStatusShortcut(value);
         return option ? {
@@ -343,6 +362,9 @@
         const match = /^!(\d+)$/.exec(value);
         return match ? { run: () => { void copyPrescriptionToSession(match[1]); } } : null;
     });
+    registerPatientSearchShortcut((value) => value === '=' ? {
+        run: () => { void restoreLastDispensedPatient(); },
+    } : null);
     const patientStatusInput = document.querySelector('[data-patient-status-input]');
     const patientRequiredMessage = document.querySelector('[data-dispense-patient-required]');
     const initialPageCustomerCode = page.dataset.patientCode || '';
