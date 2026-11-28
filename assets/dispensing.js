@@ -773,9 +773,16 @@
             } else {
                 const table = document.createElement('table');
                 table.className = 'table table-sm table-striped align-middle';
-                const headings = [t.historyDate, t.historySession, t.historyPrescriptionNumber, t.historyStatus, t.historyCnk, t.historyProduct, t.historyQuantity];
+                const headings = [t.historyDate, t.historySession, 'R/', 'st', t.historyCnk, t.historyProduct, '#'];
+                const fullHeadingLabels = [null, null, t.historyPrescriptionNumber, t.historyStatus, null, null, t.historyQuantity];
                 const thead = table.createTHead().insertRow();
-                headings.forEach((label) => { const th = document.createElement('th'); th.textContent = label || ''; thead.append(th); });
+                headings.forEach((label, index) => {
+                    const th = document.createElement('th');
+                    th.textContent = label || '';
+                    if (fullHeadingLabels[index]) th.setAttribute('aria-label', fullHeadingLabels[index]);
+                    if (index === 6) th.className = 'text-end';
+                    thead.append(th);
+                });
                 const tbody = table.createTBody();
                 data.rows.forEach((row) => {
                     const tr = tbody.insertRow();
