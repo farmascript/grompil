@@ -276,6 +276,7 @@
     const posologyTitle = document.querySelector('[data-posology-title]');
     const posologyTemplates = document.querySelector('[data-posology-templates]');
     const posologySearch = document.querySelector('[data-posology-search]');
+    const posologySearchResults = document.querySelector('[data-posology-search-results]');
     const posologyLanguage = document.querySelector('[data-posology-language]');
     const posologyText = document.querySelector('[data-posology-text]');
     const posologyError = document.querySelector('[data-posology-error]');
@@ -655,6 +656,9 @@
         posologyError: page.dataset.textPosologyError,
         posologyFavoriteAdded: page.dataset.textPosologyFavoriteAdded,
         posologyFavoriteRemoved: page.dataset.textPosologyFavoriteRemoved,
+        posologyFavorites: posologyTemplates?.dataset.favoritesLabel,
+        posologyRecent: posologyTemplates?.dataset.recentLabel,
+        posologyNoMatches: posologySearchResults?.dataset.noMatches,
         caregiverSearch: page.dataset.textCaregiverSearch,
         caregiverMinimum: page.dataset.textCaregiverMinimum,
         caregiverUnavailable: page.dataset.textCaregiverUnavailable,
@@ -1953,7 +1957,7 @@
         placeholder.textContent = t.posologySavedAndRecent || '';
         posologyTemplates.append(placeholder);
         const favoriteGroup = document.createElement('optgroup');
-        favoriteGroup.label = t.posologyFavoriteSave || '';
+        favoriteGroup.label = t.posologyFavorites || '';
         for (const favorite of posologyFavoriteRows) {
             if (!matchesSearch(favorite.text)) continue;
             const option = document.createElement('option');
@@ -1963,7 +1967,7 @@
         }
         if (posologyFavoriteRows.length) posologyTemplates.append(favoriteGroup);
         const recentGroup = document.createElement('optgroup');
-        recentGroup.label = t.posologySavedAndRecent || '';
+        recentGroup.label = t.posologyRecent || '';
         for (const [index, recent] of posologyRecentRows.entries()) {
             if (posologyFavoriteRows.some((favorite) => favorite.text === recent)) continue;
             if (!matchesSearch(recent)) continue;
@@ -1979,6 +1983,53 @@
         if (posologyFavoriteDelete) {
             posologyFavoriteDelete.disabled = !posologyTemplates.value.startsWith('favorite:');
         }
+        renderPosologySearchResults(searchTerm, matchesSearch);
+    }
+
+    function renderPosologySearchResults(searchTerm, matchesSearch) {
+        if (!posologySearchResults) return;
+        posologySearchResults.replaceChildren();
+        if (searchTerm === '') {
+            posologySearchResults.classList.add('d-none');
+            posologySearch?.setAttribute('aria-expanded', 'false');
+            return;
+        }
+
+        const matches = [];
+        for (const favorite of posologyFavoriteRows) {
+            if (matchesSearch(favorite.text)) matches.push({ value: `favorite:${favorite.id}`, text: favorite.text });
+        }
+        for (const [index, recent] of posologyRecentRows.entries()) {
+            const isFavorite = posologyFavoriteRows.some((favorite) => favorite.text === recent);
+            if (!isFavorite && matchesSearch(recent)) matches.push({ value: `recent:${index}`, text: recent });
+        }
+        if (matches.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'list-group-item small text-secondary';
+            empty.textContent = t.posologyNoMatches || '';
+            posologySearchResults.append(empty);
+            posologySearchResults.classList.remove('d-none');
+            posologySearch?.setAttribute('aria-expanded', 'true');
+            return;
+        }
+
+        for (const match of matches) {
+            const option = document.createElement('button');
+            option.type = 'button';
+            option.className = 'list-group-item list-group-item-action';
+            option.textContent = match.text;
+            option.addEventListener('click', () => {
+                if (!posologyTemplates) return;
+                posologyTemplates.value = match.value;
+                posologyTemplates.dispatchEvent(new Event('change', { bubbles: true }));
+                posologySearchResults.classList.add('d-none');
+                posologySearch?.setAttribute('aria-expanded', 'false');
+                posologyText?.focus();
+            });
+            posologySearchResults.append(option);
+        }
+        posologySearchResults.classList.remove('d-none');
+        posologySearch?.setAttribute('aria-expanded', 'true');
     }
 
     async function loadPosologyChoices() {
