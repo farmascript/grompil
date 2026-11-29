@@ -145,6 +145,25 @@ function grompil_can_access_module(string $module, ?array $user, ?array $company
 }
 
 /**
+ * Determine whether a user has an administrator role in the active company.
+ *
+ * @param ?array $user The authenticated user record.
+ * @param ?array $company The active company context.
+ * @return bool
+ */
+function grompil_is_company_administrator(?array $user, ?array $company): bool
+{
+    if ($user === null) {
+        return false;
+    }
+    if (is_platform_operator($user)) {
+        return true;
+    }
+    $level = (int) ($company['company_role_level'] ?? 0);
+    return $company !== null && $level > 0 && $level < 100;
+}
+
+/**
  *  Guard global management modules using the rule also exposed to navigation.
  *
  * @param string $module The module identifier.

@@ -1151,7 +1151,7 @@ $dispensingAssetVersion = $dispensingAssetHashes !== []
     ? substr(hash('sha256', implode('|', $dispensingAssetHashes)), 0, 16)
     : '0.18.35';
 $companyDashboardLinkHtml = '';
-if (grompil_can_access_module('company-profile.php', $currentUser, $company)) {
+if (grompil_is_company_administrator($currentUser, $company)) {
     $dashboardLabel = fn_t('nav_dashboard');
     $companyDashboardLinkHtml = '<a class="dispense-dashboard-link" href="' . e(fn_appBaseHref() . 'dashboard.php')
         . '" title="' . e($dashboardLabel) . '" aria-label="' . e($dashboardLabel) . '">'
