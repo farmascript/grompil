@@ -1252,6 +1252,7 @@ $arrSubst = array (
   'company_apb_number' => 'APB-Nummer',
   'company_bank_account_number' => 'Kontonummer (IBAN)',
   'company_bank_account_invalid' => 'Die IBAN ist ungültig. Bitte überprüfen Sie die Kontonummer.',
+  'company_bank_account_valid' => 'IBAN ist gültig.',
   'dispensing_receipt_apb_number' => 'APB',
   'dispensing_receipt_email' => 'E-Mail',
   'you' => 'Sie',

@@ -76,6 +76,7 @@
                         <div class="col-md-6">
                             <label class="form-label" for="company-iban">@company_bank_account_number@</label>
                             <input class="form-control" id="company-iban" name="bank_account_number" maxlength="34" autocomplete="off" value="@bank_account_number_value@">
+                            <div class="form-text" data-iban-feedback="company-iban" data-valid-message="@company_bank_account_valid@" data-invalid-message="@company_bank_account_invalid@" aria-live="polite"></div>
                         </div>
                     </div>
                     <div class="row g-3 mt-1">
@@ -199,6 +200,6 @@
     </section>
 </div>
 <script src="@_asset_base_href@assets/company-picker.js"></script>
-<script src="@_asset_base_href@assets/company-profile.js?v=20261129"></script>
+<script src="@_asset_base_href@assets/company-profile.js?v=20261129-2"></script>
 
 <!-- 426742 e-->

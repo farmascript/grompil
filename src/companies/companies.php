@@ -438,6 +438,7 @@ echo fn_templateRender('companies.html', [
     '_company_rows_html' => $rows,
     '_csrf_field_html' => csrf_field(),
     'kbo_lookup_label' => fn_t('company_kbo_lookup'),
+    'company_bank_account_valid' => fn_t('company_bank_account_valid'),
 ]);
 page_end();
 

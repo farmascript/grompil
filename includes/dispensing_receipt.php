@@ -42,7 +42,6 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
         'total' => fn_tForLanguage('dispensing_receipt_total_products', $language),
         'price' => fn_tForLanguage('dispensing_receipt_amount_due', $language),
         'price_na' => fn_tForLanguage('dispensing_receipt_price_unavailable', $language),
-        'enterprise' => fn_tForLanguage('dispensing_receipt_enterprise_number', $language),
         'vat' => fn_tForLanguage('dispensing_receipt_vat_number', $language),
         'apb' => fn_tForLanguage('dispensing_receipt_apb_number', $language),
         'email' => fn_tForLanguage('dispensing_receipt_email', $language),
@@ -71,12 +70,14 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
     };
     $add((string) ($receipt['company_name'] ?? ''), (int) ($layout['company_font_size'] ?? 17), true);
     foreach (['legal_name', 'address'] as $field) $add((string) ($receipt[$field] ?? ''), 9);
-    if (($receipt['enterprise_number'] ?? '') !== '') $add($text['enterprise'] . ': ' . $receipt['enterprise_number'], 9);
     if (($receipt['vat_number'] ?? '') !== '') $add($text['vat'] . ': ' . $receipt['vat_number'], 9);
-    if (($receipt['apb_number'] ?? '') !== '') $add($text['apb'] . ': ' . $receipt['apb_number'], 9);
-    if (($receipt['email'] ?? '') !== '') $add($text['email'] . ': ' . $receipt['email'], 9);
-    $add($text['receipt'], 13, true);
+    $contactLines = [];
+    if (($receipt['email'] ?? '') !== '') $contactLines[] = $text['email'] . ': ' . $receipt['email'];
+    if (($receipt['apb_number'] ?? '') !== '') $contactLines[] = $text['apb'] . ': ' . $receipt['apb_number'];
+    if ($contactLines !== []) $add(implode(' · ', $contactLines), 9);
     $add((string) ($receipt['date'] ?? ''), 10);
+    $items[] = ['', 7, false];
+    $add($text['receipt'], 13, true);
     if (($receipt['prescription_number'] ?? null) !== null) {
         $add($text['prescription_number'] . ': #' . (string) $receipt['prescription_number'], 10, true);
     }
