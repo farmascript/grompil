@@ -77,3 +77,7 @@ matches:
     replace: "http://localhost:8181/grompil/dispensing-history.php"
     label: dispensing-history.php
 
+
+  - triggers: [":gp-dispensing-locks", ":gpmod"]
+    replace: "http://localhost:8181/grompil/dispensing-locks.php"
+    label: dispensing-locks.php

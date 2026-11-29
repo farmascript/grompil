@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Sat 2026-10-24
- * @date_mut: Sun 2026-11-29
+ * @date_mut: Sun 2026-11-29 20:21:49
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -68,6 +68,7 @@ function grompil_module_access_rules(): array
         'sam-products.php' => [],
         'dispense.php' => ['company_permission' => 'pharmacy.dispense'],
         'dispensing-history.php' => ['company_permission' => 'pharmacy.dispense'],
+        'dispensing-locks.php' => ['company_permission' => 'company.settings.manage'],
         'release-notes.php' => [],
         'company_roles.php' => ['company_permission' => 'company.roles.manage'],
         'company_translations.php' => ['company_permission' => 'company.translations.manage'],

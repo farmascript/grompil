@@ -2,7 +2,7 @@
 /**
  *
  * @date_cre: Sun 2026-10-18 20:35:46
- * @date_mut: Sun 2026-11-08 14:37:00
+ * @date_mut: Sun 2026-11-29 20:21:49
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -16,6 +16,24 @@
 -->
 
 # Voortgang Grompil
+
+## 29 november 2026
+
+### Diagnostiek en vrijgave van hangende receptlocks
+
+- Een company-beheerder krijgt een beveiligde pagina met open receptcorrectiesessies, receptnummer, gebruiker, sessie-ID en laatste activiteit.
+- Een actieve afleversessie stuurt elke minuut een heartbeat. Vrijgave is uitsluitend mogelijk nadat 15 minuten zonder heartbeat zijn verstreken.
+- Vrijgeven annuleert de sessie en registreert het tijdstip en de beheerder; de afleverhistoriek en sessiegegevens blijven bewaard.
+- De databasepolicies beperken inzage en vrijgave tot de actieve company en company-beheerders met de vereiste rolmachtiging.
+- De migratie `migrations/20261129_195503_dispensing_lock_admin_clearance.sql` moet na de correctiehistoriek-migratie worden uitgevoerd. De nieuwe installatie bevat dezelfde structuur in `schema.sql`.
+- Vertalingen zijn toegevoegd voor NL, FR, EN en DE. De softwareversie is verhoogd naar 0.18.68.
+
+### Volgende stap
+
+- Voer de lockmigratie uit op de lokale en testdatabase.
+- Controleer met een actieve receptcorrectie dat de sessie als actief verschijnt en dat vrijgave nog niet beschikbaar is.
+- Laat een testsessie langer dan 15 minuten zonder heartbeat staan, geef de lock vrij als company-beheerder en controleer dat het recept daarna opnieuw kan worden geopend.
+
 
 ## 27 november 2026
 

@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-10-22 21:20:11
- * @date_mut: Sun 2026-11-29
+ * @date_mut: Sun 2026-11-29 20:21:49
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -1018,6 +1018,25 @@ $arrSubst = array (
   'dispensing_receipt_price_unavailable' => 'Prix pas encore disponible',
   'dispensing_receipt_enterprise_number' => 'Numéro d’entreprise',
   'dispensing_receipt_vat_number' => 'Numéro de TVA',
+  'dispensing_locks_title' => 'Corrections de prescription ouvertes',
+  'dispensing_locks_intro' => 'Consultez les sessions de correction ouvertes pour cette entreprise. Un verrou ne peut être libéré qu’après au moins 15 minutes d’inactivité.',
+  'dispensing_locks_empty' => 'Aucune correction de prescription n’est ouverte.',
+  'dispensing_locks_prescription' => 'Prescription',
+  'dispensing_locks_session' => 'Session de délivrance',
+  'dispensing_locks_opened_by' => 'Ouverte par',
+  'dispensing_locks_last_activity' => 'Dernière activité',
+  'dispensing_locks_inactive_duration' => 'Délai avant libération',
+  'dispensing_locks_inactive_duration_unit' => 'minutes',
+  'dispensing_locks_inactive_minutes' => 'Inactive depuis {minutes} min',
+  'dispensing_locks_status' => 'Statut',
+  'dispensing_locks_actions' => 'Actions',
+  'dispensing_locks_active' => 'Active',
+  'dispensing_locks_stale' => 'En attente',
+  'dispensing_locks_clear' => 'Libérer le verrou',
+  'dispensing_locks_confirm' => 'Libérer ce verrou inactif ? La session de correction sera annulée. L’historique de délivrance sera conservé.',
+  'dispensing_locks_cleared' => 'Le verrou a été libéré. La session a été annulée et son historique est conservé.',
+  'dispensing_locks_not_stale' => 'Cette session a été active récemment ou a déjà été libérée.',
+  'dispensing_locks_failed' => 'Impossible de libérer le verrou. Veuillez réessayer plus tard.',
   'dispensing_prescriber_label' => 'Prescripteur',
   'dispense_intro' => 'Préparer une délivrance',
   'dispense_status' => 'Statut',

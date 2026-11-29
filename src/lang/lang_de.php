@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-10-22 21:20:11
- * @date_mut: Sun 2026-11-29
+ * @date_mut: Sun 2026-11-29 20:21:49
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -1018,6 +1018,25 @@ $arrSubst = array (
   'dispensing_receipt_price_unavailable' => 'Preis noch nicht verfügbar',
   'dispensing_receipt_enterprise_number' => 'Unternehmensnummer',
   'dispensing_receipt_vat_number' => 'Umsatzsteuer-ID',
+  'dispensing_locks_title' => 'Offene Rezeptkorrekturen',
+  'dispensing_locks_intro' => 'Offene Korrektursitzungen dieses Unternehmens anzeigen. Eine Sperre kann erst nach mindestens 15 Minuten ohne Aktivität freigegeben werden.',
+  'dispensing_locks_empty' => 'Es sind keine offenen Rezeptkorrekturen vorhanden.',
+  'dispensing_locks_prescription' => 'Rezept',
+  'dispensing_locks_session' => 'Abgabesitzung',
+  'dispensing_locks_opened_by' => 'Geöffnet von',
+  'dispensing_locks_last_activity' => 'Letzte Aktivität',
+  'dispensing_locks_inactive_duration' => 'Freigabegrenze',
+  'dispensing_locks_inactive_duration_unit' => 'Minuten',
+  'dispensing_locks_inactive_minutes' => 'Seit {minutes} Min. inaktiv',
+  'dispensing_locks_status' => 'Status',
+  'dispensing_locks_actions' => 'Aktionen',
+  'dispensing_locks_active' => 'Aktiv',
+  'dispensing_locks_stale' => 'Verwaist',
+  'dispensing_locks_clear' => 'Sperre freigeben',
+  'dispensing_locks_confirm' => 'Diese verwaiste Sperre freigeben? Die Korrektursitzung wird abgebrochen. Der Abgabeverlauf bleibt erhalten.',
+  'dispensing_locks_cleared' => 'Die Sperre wurde freigegeben. Die Korrektursitzung wurde abgebrochen und der Verlauf bleibt erhalten.',
+  'dispensing_locks_not_stale' => 'Diese Sitzung war kürzlich aktiv oder wurde bereits freigegeben.',
+  'dispensing_locks_failed' => 'Die Sperre konnte nicht freigegeben werden. Bitte versuchen Sie es später erneut.',
   'dispensing_prescriber_label' => 'Verordner',
   'dispense_intro' => 'Abgabe vorbereiten',
   'dispense_status' => 'Status',

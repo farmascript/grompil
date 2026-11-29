@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-11-20 11:24:48
- * @date_mut: Sun 2026-11-29
+ * @date_mut: Sun 2026-11-29 20:21:49
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -202,6 +202,15 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             }
         }
 
+        if ($action === 'heartbeat') {
+            $touched = db_query_params(
+                'dispensing.session_heartbeat',
+                'UPDATE dt_dispensing_sessions SET updated_at = now()
+                 WHERE id = $1::UUID AND company_id = $2 AND created_by_user_code = $3 AND state = \'open\'',
+                [$sessionId, $companyId, $actorCode]
+            );
+            $respond(['active' => pg_affected_rows($touched) === 1]);
+        }
         if ($action === 'status_set') {
             if (!isset($statusByKey[$statusKey])) {
                 $respond(['error' => 'invalid_status'], 400);

@@ -1,0 +1,36 @@
+<section class="container py-4">
+    <div class="mb-4">
+        <h1 class="h2 mb-2">@dispensing_locks_title@</h1>
+        <p class="text-secondary mb-0">@dispensing_locks_intro@</p>
+    </div>
+
+    @_status_alert_html@
+
+    <div class="alert alert-info" role="note">
+        @dispensing_locks_inactive_duration@:
+        <strong>@stale_after_minutes@ @dispensing_locks_inactive_duration_unit@</strong>
+    </div>
+
+    @_empty_html@
+
+    <div class="card shadow-sm @lock_table_class@">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">@dispensing_locks_prescription@</th>
+                        <th scope="col">@dispensing_locks_session@</th>
+                        <th scope="col">@dispensing_locks_opened_by@</th>
+                        <th scope="col">@dispensing_locks_last_activity@</th>
+                        <th scope="col">@dispensing_locks_status@</th>
+                        <th scope="col" class="text-end">@dispensing_locks_actions@</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @_lock_rows_html@
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+<script src="@lock_script_url@" defer></script>

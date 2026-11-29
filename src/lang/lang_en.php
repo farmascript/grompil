@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-10-22 21:20:11
- * @date_mut: Sun 2026-11-29
+ * @date_mut: Sun 2026-11-29 20:21:49
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -1018,6 +1018,25 @@ $arrSubst = array (
   'dispensing_receipt_price_unavailable' => 'Price not available yet',
   'dispensing_receipt_enterprise_number' => 'Enterprise number',
   'dispensing_receipt_vat_number' => 'VAT number',
+  'dispensing_locks_title' => 'Open prescription corrections',
+  'dispensing_locks_intro' => 'Review open correction sessions for this company. A lock can only be released after at least 15 minutes without activity.',
+  'dispensing_locks_empty' => 'There are no open prescription corrections.',
+  'dispensing_locks_prescription' => 'Prescription',
+  'dispensing_locks_session' => 'Dispensing session',
+  'dispensing_locks_opened_by' => 'Opened by',
+  'dispensing_locks_last_activity' => 'Last activity',
+  'dispensing_locks_inactive_duration' => 'Release threshold',
+  'dispensing_locks_inactive_duration_unit' => 'minutes',
+  'dispensing_locks_inactive_minutes' => '{minutes} min inactive',
+  'dispensing_locks_status' => 'Status',
+  'dispensing_locks_actions' => 'Actions',
+  'dispensing_locks_active' => 'Active',
+  'dispensing_locks_stale' => 'Stale',
+  'dispensing_locks_clear' => 'Release lock',
+  'dispensing_locks_confirm' => 'Release this stale lock? The correction session will be cancelled. The dispensing history will be preserved.',
+  'dispensing_locks_cleared' => 'The lock was released. The correction session was cancelled and its history preserved.',
+  'dispensing_locks_not_stale' => 'This session was recently active or has already been released.',
+  'dispensing_locks_failed' => 'The lock could not be released. Please try again later.',
   'dispensing_prescriber_label' => 'Prescriber',
   'dispense_intro' => 'Prepare a dispensing',
   'dispense_status' => 'Status',

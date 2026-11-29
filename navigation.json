@@ -1,7 +1,7 @@
 {
     "schemaVersion": 1,
     "application": "grompil",
-    "applicationVersion": "0.18.55",
+    "applicationVersion": "0.18.68",
     "defaultLanguage": "nl",
     "languages": [
         "nl",
@@ -661,6 +661,36 @@
                 }
             },
             "sequence_number": 20,
+            "action": "manage"
+        },
+        {
+            "id": 58734,
+            "module": "dispensing-locks.php",
+            "group": "company",
+            "public_visibility": false,
+            "i18n": {
+                "nl": {
+                    "title": "Open receptcorrecties",
+                    "description": "Bekijk open correctiesessies van dit bedrijf. Een lock kan pas worden vrijgegeven na minstens 15 minuten zonder activiteit.",
+                    "keywords": []
+                },
+                "fr": {
+                    "title": "Corrections de prescription ouvertes",
+                    "description": "Consultez les sessions de correction ouvertes pour cette entreprise. Un verrou ne peut être libéré qu’après au moins 15 minutes d’inactivité.",
+                    "keywords": []
+                },
+                "en": {
+                    "title": "Open prescription corrections",
+                    "description": "Review open correction sessions for this company. A lock can only be released after at least 15 minutes without activity.",
+                    "keywords": []
+                },
+                "de": {
+                    "title": "Offene Rezeptkorrekturen",
+                    "description": "Offene Korrektursitzungen dieses Unternehmens anzeigen. Eine Sperre kann erst nach mindestens 15 Minuten ohne Aktivität freigegeben werden.",
+                    "keywords": []
+                }
+            },
+            "sequence_number": 22,
             "action": "manage"
         }
     ],

@@ -1587,6 +1587,11 @@
             status_key: dispenseStatusSelect?.value || page.dataset.dispenseStatus || 'free_sale',
         });
         setCorrectionTitle(session.source_prescription_number, session.source_completed_at);
+        window.setInterval(() => {
+            if (dispensingSessionId !== '') {
+                void sessionRequest('heartbeat').catch(() => {});
+            }
+        }, 60_000);
         try { sessionStorage.setItem(sessionStorageKey, dispensingSessionId); } catch {}
         try {
             const savedCaregivers = JSON.parse(sessionStorage.getItem(prescriptionCaregiversStorageKey()) || '{}');

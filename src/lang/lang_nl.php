@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-10-22 21:20:11
- * @date_mut: Sun 2026-11-29
+ * @date_mut: Sun 2026-11-29 20:21:49
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -1018,6 +1018,25 @@ $arrSubst = array (
   'dispensing_receipt_price_unavailable' => 'Prijs nog niet beschikbaar',
   'dispensing_receipt_enterprise_number' => 'Ondernemingsnummer',
   'dispensing_receipt_vat_number' => 'BTW',
+  'dispensing_locks_title' => 'Open receptcorrecties',
+  'dispensing_locks_intro' => 'Bekijk open correctiesessies van dit bedrijf. Een lock kan pas worden vrijgegeven na minstens 15 minuten zonder activiteit.',
+  'dispensing_locks_empty' => 'Er zijn geen open receptcorrecties.',
+  'dispensing_locks_prescription' => 'Recept',
+  'dispensing_locks_session' => 'Afleversessie',
+  'dispensing_locks_opened_by' => 'Geopend door',
+  'dispensing_locks_last_activity' => 'Laatste activiteit',
+  'dispensing_locks_inactive_duration' => 'Vrijgavegrens',
+  'dispensing_locks_inactive_duration_unit' => 'minuten',
+  'dispensing_locks_inactive_minutes' => '{minutes} min inactief',
+  'dispensing_locks_status' => 'Status',
+  'dispensing_locks_actions' => 'Acties',
+  'dispensing_locks_active' => 'Actief',
+  'dispensing_locks_stale' => 'Hangend',
+  'dispensing_locks_clear' => 'Lock vrijgeven',
+  'dispensing_locks_confirm' => 'Deze hangende lock vrijgeven? De correctiesessie wordt geannuleerd. De afleverhistoriek blijft bewaard.',
+  'dispensing_locks_cleared' => 'De lock is vrijgegeven. De correctiesessie is geannuleerd en de historiek bleef bewaard.',
+  'dispensing_locks_not_stale' => 'Deze sessie is recent actief geweest of werd al vrijgegeven.',
+  'dispensing_locks_failed' => 'De lock kon niet worden vrijgegeven. Probeer later opnieuw.',
   'dispensing_prescriber_label' => 'Voorschrijver',
   'dispense_intro' => 'Aflevering voorbereiden',
   'dispense_status' => 'Status',
