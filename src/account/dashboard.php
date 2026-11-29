@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-10-14 19:35:56
- * @date_mut: Sat 2026-11-28 10:29:18
+ * @date_mut: Sun 2026-11-29
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -41,6 +41,13 @@ if (grompil_can_access_module('company_members.php', $user, $company)) {
         'module_name' => fn_t('module_team'),
         'module_description' => fn_t('company_members_intro'),
         'module_action' => fn_t('company_members_link'),
+    ]);
+}
+if (grompil_can_access_module('company-profile.php', $user, $company)) {
+    $cards .= fn_templateRender('dashboard_company_profile.html', [
+        'module_name' => fn_t('company_profile_title'),
+        'module_description' => fn_t('company_profile_intro'),
+        'module_action' => fn_t('company_profile_action'),
     ]);
 }
 

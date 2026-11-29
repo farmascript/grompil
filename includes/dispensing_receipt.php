@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-11-20 12:50:11
- * @date_mut: Fri 2026-11-27
+ * @date_mut: Sun 2026-11-29
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -37,8 +37,6 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
     $maxChars = (int) ($layout['wrap_characters'] ?? 82);
     $text = [
         'receipt' => fn_tForLanguage('dispensing_receipt_pdf_title', $language),
-        'date' => fn_tForLanguage('dispensing_receipt_date_label', $language),
-        'session' => fn_tForLanguage('dispensing_receipt_session_label', $language),
         'prescription_number' => fn_tForLanguage('dispensing_receipt_prescription_number', $language),
         'subtotal' => fn_tForLanguage('dispensing_receipt_group_subtotal', $language),
         'total' => fn_tForLanguage('dispensing_receipt_total_products', $language),
@@ -46,6 +44,8 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
         'price_na' => fn_tForLanguage('dispensing_receipt_price_unavailable', $language),
         'enterprise' => fn_tForLanguage('dispensing_receipt_enterprise_number', $language),
         'vat' => fn_tForLanguage('dispensing_receipt_vat_number', $language),
+        'apb' => fn_tForLanguage('dispensing_receipt_apb_number', $language),
+        'email' => fn_tForLanguage('dispensing_receipt_email', $language),
     ];
     $items = [];
     $add = static function (string $value, int $size = 10, bool $bold = false) use (&$items, $maxChars): void {
@@ -73,9 +73,10 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
     foreach (['legal_name', 'address'] as $field) $add((string) ($receipt[$field] ?? ''), 9);
     if (($receipt['enterprise_number'] ?? '') !== '') $add($text['enterprise'] . ': ' . $receipt['enterprise_number'], 9);
     if (($receipt['vat_number'] ?? '') !== '') $add($text['vat'] . ': ' . $receipt['vat_number'], 9);
+    if (($receipt['apb_number'] ?? '') !== '') $add($text['apb'] . ': ' . $receipt['apb_number'], 9);
+    if (($receipt['email'] ?? '') !== '') $add($text['email'] . ': ' . $receipt['email'], 9);
     $add($text['receipt'], 13, true);
-    $add($text['date'] . ': ' . (string) ($receipt['date'] ?? ''), 10);
-    $add($text['session'] . ': ' . (string) ($receipt['session_id'] ?? ''), 9);
+    $add((string) ($receipt['date'] ?? ''), 10);
     if (($receipt['prescription_number'] ?? null) !== null) {
         $add($text['prescription_number'] . ': #' . (string) $receipt['prescription_number'], 10, true);
     }

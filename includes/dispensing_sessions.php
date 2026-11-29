@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-11-20 11:24:48
- * @date_mut: Sat 2026-11-28 15:51:24
+ * @date_mut: Sun 2026-11-29
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -1267,9 +1267,15 @@ function grompil_dispensing_receipt_data(int $companyId, string $sessionId, stri
     $companyResult = db_query_params(
         'dispensing.receipt_company',
         'SELECT company.name, company.legal_name, company.enterprise_number, company.vat_number,
+                company.apb_number, billing.email AS billing_email,
                 location.street, location.house_number, location.box_number, location.postal_code,
                 location.city, location.country_code
          FROM bt_companies company
+         LEFT JOIN LATERAL (
+             SELECT contact_value AS email FROM dt_company_contacts
+             WHERE company_id = company.id AND contact_type_key = \'email\' AND purpose_key = \'billing\' AND is_active
+             ORDER BY is_primary DESC, id LIMIT 1
+         ) billing ON TRUE
          LEFT JOIN LATERAL (
              SELECT * FROM dt_company_locations
              WHERE company_id = company.id AND is_active AND is_primary
@@ -1340,6 +1346,8 @@ function grompil_dispensing_receipt_data(int $companyId, string $sessionId, stri
         'legal_name' => (string) ($company['legal_name'] ?? ''),
         'enterprise_number' => trim((string) ($company['enterprise_number'] ?? '')),
         'vat_number' => trim((string) ($company['vat_number'] ?? '')),
+        'apb_number' => trim((string) ($company['apb_number'] ?? '')),
+        'email' => trim((string) ($company['billing_email'] ?? '')),
         'address' => implode(' · ', array_values(array_filter($addressParts, static fn(string $part): bool => $part !== ''))),
         'session_id' => $sessionId,
         'prescription_number' => $session['source_prescription_number'] !== null

@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-10-22 21:20:11
- * @date_mut: Sat 2026-11-28 15:18:44
+ * @date_mut: Sun 2026-11-29
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -1243,5 +1243,16 @@ $arrSubst = array (
   'caregivers_new_address' => 'Add a new address',
   'caregivers_address_lookup_title' => 'Address details',
   'caregivers_admin_description' => 'Manage shared master records for physicians, dentists and other healthcare providers.',
+  'company_profile_title' => 'Manage company details',
+  'company_profile_intro' => 'Edit this company’s administrative details. This page only changes the active company.',
+  'company_profile_action' => 'Edit company details',
+  'company_profile_saved' => 'Company details were saved.',
+  'company_profile_save_failed' => 'Company details could not be saved. Please try again.',
+  'company_profile_invalid' => 'Check the company name, email address, country code and address.',
+  'company_apb_number' => 'APB number',
+  'company_bank_account_number' => 'Bank account (IBAN)',
+  'company_bank_account_invalid' => 'The IBAN is invalid. Please check the account number.',
+  'dispensing_receipt_apb_number' => 'APB',
+  'dispensing_receipt_email' => 'Email',
   'you' => 'You',
 );

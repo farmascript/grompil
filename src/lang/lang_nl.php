@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-10-22 21:20:11
- * @date_mut: Sat 2026-11-28 15:18:44
+ * @date_mut: Sun 2026-11-29
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -1243,5 +1243,16 @@ $arrSubst = array (
   'caregivers_new_address' => 'Nieuw adres toevoegen',
   'caregivers_address_lookup_title' => 'Adresgegevens',
   'caregivers_admin_description' => 'Beheer de gedeelde basisgegevens van artsen, tandartsen en andere zorgverleners.',
+  'company_profile_title' => 'Bedrijfsgegevens beheren',
+  'company_profile_intro' => 'Pas de administratieve gegevens van uw bedrijf aan. Alleen het actieve bedrijf wordt gewijzigd.',
+  'company_profile_action' => 'Bedrijfsgegevens wijzigen',
+  'company_profile_saved' => 'De bedrijfsgegevens zijn opgeslagen.',
+  'company_profile_save_failed' => 'De bedrijfsgegevens konden niet worden opgeslagen. Probeer opnieuw.',
+  'company_profile_invalid' => 'Controleer de bedrijfsnaam, het e-mailadres, de landcode en de adresgegevens.',
+  'company_apb_number' => 'APB-nummer',
+  'company_bank_account_number' => 'Rekeningnummer (IBAN)',
+  'company_bank_account_invalid' => 'Het IBAN-rekeningnummer is ongeldig. Controleer het nummer.',
+  'dispensing_receipt_apb_number' => 'APB',
+  'dispensing_receipt_email' => 'E-mail',
   'you' => 'Jij',
 );

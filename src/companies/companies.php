@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-10-14 22:45:51
- * @date_mut: Thu 2026-11-26
+ * @date_mut: Sun 2026-11-29
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -27,7 +27,35 @@ $companiesQuery = static function (string $operation, string $sql, array $params
     }
 };
 require_once GROMPIL_ROOT . '/includes/company_admin.php';
+require_once GROMPIL_ROOT . '/includes/kbo.php';
 $currentUser = grompil_require_module_access('companies.php');
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'kbo_lookup') {
+    header('Content-Type: application/json; charset=utf-8');
+    if (!hash_equals(csrf_token(), (string) ($_POST['csrf_token'] ?? ''))) {
+        http_response_code(403);
+        echo json_encode(['message' => fn_t('access_denied')]);
+        exit;
+    }
+    $digits = preg_replace('/\D+/', '', (string) ($_POST['number'] ?? '')) ?? '';
+    try {
+        $details = grompil_kbo_lookup($digits);
+        echo json_encode(['kbo' => $details], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    } catch (Throwable $error) {
+        $message = $error->getMessage();
+        $errorKey = match (true) {
+            $message === 'kbo_not_configured' => 'company_kbo_not_configured',
+            $message === 'kbo_weekly_limit_reached' => 'company_kbo_weekly_limit',
+            $message === 'kbo_service_quota_exceeded' => 'company_kbo_service_quota_exceeded',
+            $message === 'kbo_terms_not_accepted' => 'company_kbo_terms_not_accepted',
+            $message === 'kbo_authentication_failed' => 'company_kbo_authentication_failed',
+            str_starts_with($message, 'kbo_transport_error:') || str_starts_with($message, 'kbo_http_error:') => 'company_kbo_service_unavailable',
+            default => 'company_kbo_failed',
+        };
+        http_response_code(503);
+        echo json_encode(['message' => fn_t($errorKey)], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+    exit;
+}
 $messageKey = '';
 $languages = ['NL', 'FR', 'EN', 'DE'];
 $publicEnabled = false;
@@ -58,6 +86,8 @@ $fields = [
     'enterprise_number' => trim((string) ($_POST['enterprise_number'] ?? '')),
     'enterprise_number_status' => trim((string) ($_POST['enterprise_number_status'] ?? 'unknown')),
     'vat_number' => trim((string) ($_POST['vat_number'] ?? '')),
+    'apb_number' => trim((string) ($_POST['apb_number'] ?? '')),
+    'bank_account_number' => trim((string) ($_POST['bank_account_number'] ?? '')),
     'vat_number_status' => trim((string) ($_POST['vat_number_status'] ?? 'unknown')),
     'billing_email' => strtolower(trim((string) ($_POST['billing_email'] ?? ''))),
     'phone' => trim((string) ($_POST['phone'] ?? '')),
@@ -104,6 +134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $numberStatusesValid = $enterpriseStatusValid && $vatStatusValid
             && ($fields['enterprise_number_status'] !== 'known' || $fields['enterprise_number'] !== '')
             && ($fields['vat_number_status'] !== 'known' || $fields['vat_number'] !== '');
+        $normalizedIban = grompil_normalize_valid_iban($fields['bank_account_number']);
         $valid = preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $fields['slug']) === 1
             && strlen($fields['slug']) <= 80
             && $fields['name'] !== ''
@@ -112,6 +143,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             && in_array($fields['default_language'], $languages, true)
             && preg_match('/^[A-Z]{2}$/', $fields['country_code']) === 1
             && ($fields['billing_email'] === '' || filter_var($fields['billing_email'], FILTER_VALIDATE_EMAIL))
+            && $normalizedIban !== null
             && ($companyId > 0 || filter_var($initialAdminEmail, FILTER_VALIDATE_EMAIL))
             && array_key_exists($fields['store_theme'], ['default' => true] + array_fill_keys(array_map(
                 static fn (string $path): string => basename(dirname($path)),
@@ -125,9 +157,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
 
         if (!$valid || !$numberStatusesValid) {
-            $messageKey = $companyId === 0 && !filter_var($initialAdminEmail, FILTER_VALIDATE_EMAIL)
+            $messageKey = $normalizedIban === null
+                ? 'company_bank_account_invalid'
+                : ($companyId === 0 && !filter_var($initialAdminEmail, FILTER_VALIDATE_EMAIL)
                 ? 'company_admin_email_invalid'
-                : (!$numberStatusesValid ? 'company_number_status_invalid' : 'company_invalid');
+                : (!$numberStatusesValid ? 'company_number_status_invalid' : 'company_invalid'));
         } else {
             $values = array_values($fields);
             if ($companyId > 0) {
@@ -135,12 +169,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $result = $transaction ? $companiesQuery(
                     'companies.update',
                     'UPDATE bt_companies SET slug=$1, name=$2, company_classification_id=$3, enterprise_number=$4, enterprise_number_status=$5,
-                        vat_number=$6, vat_number_status=$7, default_language=$8, store_theme=$9,
-                        store_logo_file=$10, store_hero_image_file=$11, is_active=$12, is_public=$13,
-                        updated_at=now() WHERE id=$14',
+                        vat_number=$6, vat_number_status=$7, apb_number=$8, bank_account_number=$9,
+                        default_language=$10, store_theme=$11, store_logo_file=$12, store_hero_image_file=$13,
+                        is_active=$14, is_public=$15, updated_at=now() WHERE id=$16',
                     [
                         $fields['slug'], $fields['name'], $companyClassIds[$fields['company_classification_key']], $fields['enterprise_number'], $fields['enterprise_number_status'],
-                        $fields['vat_number'], $fields['vat_number_status'], $fields['default_language'],
+                        $fields['vat_number'], $fields['vat_number_status'], $fields['apb_number'], $normalizedIban, $fields['default_language'],
                         $fields['store_theme'], $fields['store_logo_file'], $fields['store_hero_image_file'],
                         $isActive, $isPublic, $companyId,
                     ]
@@ -162,12 +196,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'INSERT INTO bt_companies (
                         slug, name, company_classification_id, enterprise_number, enterprise_number_status, vat_number, vat_number_status,
                         default_language, store_theme, store_logo_file, store_hero_image_file,
-                        is_active, is_public
-                    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id',
+                        apb_number, bank_account_number, is_active, is_public
+                    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id',
                     [
                         $fields['slug'], $fields['name'], $companyClassIds[$fields['company_classification_key']], $fields['enterprise_number'], $fields['enterprise_number_status'],
                         $fields['vat_number'], $fields['vat_number_status'], $fields['default_language'],
                         $fields['store_theme'], $fields['store_logo_file'], $fields['store_hero_image_file'],
+                        $fields['apb_number'], $normalizedIban,
                         $isActive, $isPublic,
                     ]
                 ) : false;
@@ -346,6 +381,8 @@ echo fn_templateRender('companies.html', [
         isset($existingNumberStatuses['enterprise_number_status']) ? (string) $existingNumberStatuses['enterprise_number_status'] : null
     ),
     'vat_number_value' => (string) $fields['vat_number'],
+    'apb_number_value' => (string) $fields['apb_number'],
+    'bank_account_number_value' => (string) $fields['bank_account_number'],
     '_vat_number_status_options_html' => $renderNumberStatusOptions(
         (string) $fields['vat_number_status'],
         isset($existingNumberStatuses['vat_number_status']) ? (string) $existingNumberStatuses['vat_number_status'] : null
@@ -400,6 +437,7 @@ echo fn_templateRender('companies.html', [
     )),
     '_company_rows_html' => $rows,
     '_csrf_field_html' => csrf_field(),
+    'kbo_lookup_label' => fn_t('company_kbo_lookup'),
 ]);
 page_end();
 

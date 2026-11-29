@@ -1,0 +1,70 @@
+<!-- 93812 b-->
+
+@_message_html@
+<div class="mb-4">
+    <span class="eyebrow">@workspace_label@</span>
+    <h1 class="h2 mt-2">@company_profile_title@</h1>
+    <p class="text-secondary">@company_profile_intro@</p>
+</div>
+<div class="row">
+    <section class="col-12 col-xl-8 col-xxl-7">
+        <div class="card border-0 shadow-sm company-data-entry-card">
+            <div class="card-body">
+                <h2 class="h5 mb-3">@company_name@</h2>
+                <form method="post" action="company-profile.php" data-company-kbo-form data-kbo-endpoint="company-profile.php">
+                    @_csrf_field_html@
+                    <div class="mb-3">
+                        <label class="form-label" for="company-profile-name">@company_name_label@</label>
+                        <input class="form-control" id="company-profile-name" name="name" maxlength="160" required value="@name_value@">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="company-profile-country">@company_country@</label>
+                        <input class="form-control" id="company-profile-country" name="country_code" maxlength="2" pattern="[A-Za-z]{2}" required value="@country_code_value@">
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="company-profile-enterprise">@company_enterprise_number@</label>
+                            <input class="form-control" id="company-profile-enterprise" name="enterprise_number" maxlength="32" value="@enterprise_number_value@">
+                            <button class="btn btn-sm btn-outline-primary mt-2" type="button" data-kbo-check="company-profile-enterprise">@kbo_lookup_label@</button>
+                            <div class="form-text" data-kbo-result="company-profile-enterprise" aria-live="polite"></div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="company-profile-vat">@company_vat_number@</label>
+                            <input class="form-control" id="company-profile-vat" name="vat_number" maxlength="32" value="@vat_number_value@">
+                            <button class="btn btn-sm btn-outline-primary mt-2" type="button" data-kbo-check="company-profile-vat">@kbo_lookup_label@</button>
+                            <div class="form-text" data-kbo-result="company-profile-vat" aria-live="polite"></div>
+                        </div>
+                    </div>
+                    <div class="row g-3 mt-1">
+                        <div class="col-md-6">
+                            <label class="form-label" for="company-profile-apb">@company_apb_number@</label>
+                            <input class="form-control" id="company-profile-apb" name="apb_number" maxlength="32" value="@apb_number_value@">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="company-profile-iban">@company_bank_account_number@</label>
+                            <input class="form-control" id="company-profile-iban" name="bank_account_number" maxlength="34" autocomplete="off" value="@bank_account_number_value@">
+                        </div>
+                    </div>
+                    <div class="row g-3 mt-1">
+                        <div class="col-md-8">
+                            <label class="form-label" for="company-profile-email">@company_billing_email@</label>
+                            <input class="form-control" id="company-profile-email" name="billing_email" type="email" maxlength="254" value="@billing_email_value@">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="company-profile-phone">@company_phone@</label>
+                            <input class="form-control" id="company-profile-phone" name="phone" maxlength="40" value="@phone_value@">
+                        </div>
+                    </div>
+                    <hr class="my-4">
+                    @_address_fields_html@
+                    <div class="mt-4">
+                        <button class="btn btn-grompil" type="submit">@save@</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </section>
+</div>
+<script src="@_asset_base_href@assets/company-profile.js?v=20261129"></script>
+
+<!-- 93812 e-->

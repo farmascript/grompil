@@ -1,7 +1,7 @@
 /**
  *
  * @date_cre: Wed 2026-10-14 19:27:16
- * @date_mut: Fri 2026-11-27
+ * @date_mut: Sun 2026-11-29
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -62,6 +62,8 @@ CREATE TABLE IF NOT EXISTS bt_companies (
     legal_name VARCHAR(255) NOT NULL DEFAULT '',
     enterprise_number VARCHAR(32) NOT NULL DEFAULT '',
     vat_number VARCHAR(32) NOT NULL DEFAULT '',
+    apb_number VARCHAR(32) NOT NULL DEFAULT '',
+    bank_account_number VARCHAR(34) NOT NULL DEFAULT '',
     default_language VARCHAR(2) NOT NULL DEFAULT 'NL'
         CHECK (default_language IN ('NL', 'FR', 'EN', 'DE')),
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -110,6 +112,8 @@ ALTER TABLE bt_companies ADD COLUMN IF NOT EXISTS legal_name VARCHAR(255) NOT NU
 ALTER TABLE bt_companies ADD COLUMN IF NOT EXISTS store_theme VARCHAR(64) NOT NULL DEFAULT 'default';
 ALTER TABLE bt_companies ADD COLUMN IF NOT EXISTS store_logo_file VARCHAR(128) NOT NULL DEFAULT '';
 ALTER TABLE bt_companies ADD COLUMN IF NOT EXISTS store_hero_image_file VARCHAR(128) NOT NULL DEFAULT '';
+ALTER TABLE bt_companies ADD COLUMN IF NOT EXISTS apb_number VARCHAR(32) NOT NULL DEFAULT '';
+ALTER TABLE bt_companies ADD COLUMN IF NOT EXISTS bank_account_number VARCHAR(34) NOT NULL DEFAULT '';
 
 ALTER TABLE bt_users ADD COLUMN IF NOT EXISTS company_id BIGINT
     REFERENCES bt_companies(id) ON DELETE RESTRICT;
@@ -1183,6 +1187,32 @@ DROP POLICY IF EXISTS companies_platform_write ON bt_companies;
 CREATE POLICY companies_platform_write ON bt_companies
     FOR ALL USING (current_setting('grompil.platform_operator', true) = 'true')
     WITH CHECK (current_setting('grompil.platform_operator', true) = 'true');
+DROP POLICY IF EXISTS companies_company_settings_update ON bt_companies;
+CREATE POLICY companies_company_settings_update ON bt_companies
+    FOR UPDATE USING (
+        id = NULLIF(current_setting('grompil.company_id', true), '')::BIGINT
+        AND EXISTS (
+            SELECT 1 FROM ct_company_users AS cu
+            JOIN ct_company_roles AS cr ON cr.company_id = cu.company_id AND cr.id = cu.company_role_id
+            WHERE cu.company_id = bt_companies.id
+              AND cu.user_code = NULLIF(current_setting('grompil.user_code', true), '')
+              AND cu.is_active AND cu.approval_status = 'approved'
+              AND cr.level > 0 AND cr.level < 100
+              AND cr.permissions ? 'company.settings.manage'
+        )
+    )
+    WITH CHECK (
+        id = NULLIF(current_setting('grompil.company_id', true), '')::BIGINT
+        AND EXISTS (
+            SELECT 1 FROM ct_company_users AS cu
+            JOIN ct_company_roles AS cr ON cr.company_id = cu.company_id AND cr.id = cu.company_role_id
+            WHERE cu.company_id = bt_companies.id
+              AND cu.user_code = NULLIF(current_setting('grompil.user_code', true), '')
+              AND cu.is_active AND cu.approval_status = 'approved'
+              AND cr.level > 0 AND cr.level < 100
+              AND cr.permissions ? 'company.settings.manage'
+        )
+    );
 
 DROP POLICY IF EXISTS company_domains_verified_read ON ct_company_domains;
 CREATE POLICY company_domains_verified_read ON ct_company_domains

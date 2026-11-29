@@ -37,6 +37,10 @@ body {
     background-color: #f0f3ed;
 }
 
+.company-data-entry-card .card-body {
+    background-color: #f1f5f3;
+}
+
 .dispensing-history-filter-card {
     background-color: #f1f5f3;
 }

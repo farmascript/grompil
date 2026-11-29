@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-10-22 21:20:11
- * @date_mut: Sat 2026-11-28 15:18:44
+ * @date_mut: Sun 2026-11-29
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -1243,5 +1243,16 @@ $arrSubst = array (
   'caregivers_new_address' => 'Neue Adresse hinzufügen',
   'caregivers_address_lookup_title' => 'Adressangaben',
   'caregivers_admin_description' => 'Gemeinsame Stammdaten von Ärzten, Zahnärzten und anderen Leistungserbringern verwalten.',
+  'company_profile_title' => 'Firmendaten verwalten',
+  'company_profile_intro' => 'Bearbeiten Sie die Verwaltungsdaten dieses Unternehmens. Diese Seite ändert nur das aktive Unternehmen.',
+  'company_profile_action' => 'Firmendaten ändern',
+  'company_profile_saved' => 'Die Firmendaten wurden gespeichert.',
+  'company_profile_save_failed' => 'Die Firmendaten konnten nicht gespeichert werden. Bitte versuchen Sie es erneut.',
+  'company_profile_invalid' => 'Überprüfen Sie den Firmennamen, die E-Mail-Adresse, den Ländercode und die Adresse.',
+  'company_apb_number' => 'APB-Nummer',
+  'company_bank_account_number' => 'Kontonummer (IBAN)',
+  'company_bank_account_invalid' => 'Die IBAN ist ungültig. Bitte überprüfen Sie die Kontonummer.',
+  'dispensing_receipt_apb_number' => 'APB',
+  'dispensing_receipt_email' => 'E-Mail',
   'you' => 'Sie',
 );
