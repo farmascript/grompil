@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 require GROMPIL_ROOT . '/includes/bootstrap.php';
 require_once GROMPIL_ROOT . '/includes/contact_locations.php';
+require_once GROMPIL_ROOT . '/includes/company_admin.php';
 require_once GROMPIL_ROOT . '/includes/kbo.php';
 
 $user = require_login();
@@ -71,6 +72,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $fields[$field] = trim((string) ($_POST[$field] ?? ''));
     }
     $fields['billing_email'] = strtolower($fields['billing_email']);
+    $normalizedVatNumber = grompil_normalize_be_vat_number($fields['vat_number']);
+    $vatNumberValid = $normalizedVatNumber !== null;
+    if ($vatNumberValid) {
+        $fields['vat_number'] = $normalizedVatNumber;
+    }
     $fields['country_code'] = strtoupper($fields['country_code'] ?: 'BE');
     $fields['lambert72_x'] = grompil_address_coordinate($fields['lambert72_x'], -1000000, 1000000, 3) ?? '';
     $fields['lambert72_y'] = grompil_address_coordinate($fields['lambert72_y'], -1000000, 1000000, 3) ?? '';
@@ -80,11 +86,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $valid = $fields['name'] !== ''
         && (function_exists('mb_strlen') ? mb_strlen($fields['name']) <= 160 : strlen($fields['name']) <= 640)
         && ($fields['billing_email'] === '' || filter_var($fields['billing_email'], FILTER_VALIDATE_EMAIL))
+        && $vatNumberValid
         && preg_match('/^[A-Z]{2}$/D', $fields['country_code']) === 1
         && $iban !== null
         && grompil_address_selection_allowed($fields, isset($_POST['manual_address_without_coordinates']));
     if (!$valid) {
-        $messageKey = $iban === null ? 'company_bank_account_invalid' : 'company_profile_invalid';
+        $messageKey = !$vatNumberValid ? 'company_vat_number_invalid'
+            : ($iban === null ? 'company_bank_account_invalid' : 'company_profile_invalid');
     } else {
         $transaction = (bool) db_query_params('company_profile.save.begin', 'BEGIN');
         $saved = $transaction && (bool) db_query_params(
@@ -141,7 +149,8 @@ echo fn_templateRender('company_profile.html', [
     'company_name' => e((string) $company['name']),
     'name_value' => e($fields['name']),
     'enterprise_number_value' => e($fields['enterprise_number']),
-    'vat_number_value' => e($fields['vat_number']),
+    'vat_number_value' => e($fields['vat_number'] === '' ? 'BE'
+        : (str_starts_with(strtoupper($fields['vat_number']), 'BE') ? strtoupper($fields['vat_number']) : 'BE' . $fields['vat_number'])),
     'apb_number_value' => e($fields['apb_number']),
     'bank_account_number_value' => e($fields['bank_account_number']),
     'billing_email_value' => e($fields['billing_email']),

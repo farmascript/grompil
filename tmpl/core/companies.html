@@ -58,7 +58,7 @@
                             <label class="form-label" for="company-vat">
                                 @company_vat_number@
                             </label>
-                            <input class="form-control" id="company-vat" name="vat_number" maxlength="32" value="@vat_number_value@">
+                            <input class="form-control" id="company-vat" name="vat_number" maxlength="12" pattern="(?:[Bb][Ee][0-9]{10}|[Bb][Ee])?" value="@vat_number_value@">
                             <button class="btn btn-sm btn-outline-primary mt-2" type="button" data-kbo-check="company-vat">@kbo_lookup_label@</button>
                             <div class="form-text" data-kbo-result="company-vat" aria-live="polite"></div>
                             <label class="form-label mt-2" for="company-vat-status">@company_vat_number_status@</label>

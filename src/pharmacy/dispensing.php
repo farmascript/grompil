@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-11-12 11:07:02
- * @date_mut: Sat 2026-11-28 16:56:21
+ * @date_mut: Sun 2026-11-29
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -1150,6 +1150,15 @@ foreach ($dispensingAssetPaths as $assetPath) {
 $dispensingAssetVersion = $dispensingAssetHashes !== []
     ? substr(hash('sha256', implode('|', $dispensingAssetHashes)), 0, 16)
     : '0.18.35';
+$companyDashboardLinkHtml = '';
+if (grompil_can_access_module('company-profile.php', $currentUser, $company)) {
+    $dashboardLabel = fn_t('nav_dashboard');
+    $companyDashboardLinkHtml = '<a class="dispense-dashboard-link" href="' . e(fn_appBaseHref() . 'dashboard.php')
+        . '" title="' . e($dashboardLabel) . '" aria-label="' . e($dashboardLabel) . '">'
+        . '<svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">'
+        . '<path d="M1 14.5V2.8c0-.4.3-.8.8-.8h7.4c.4 0 .8.4.8.8v3.1h4.2c.4 0 .8.4.8.8v7.8h-1.5v-2h-3v2h-9.5ZM3 4.5v1.2h2V4.5H3Zm3.5 0v1.2h2V4.5h-2ZM3 7v1.2h2V7H3Zm3.5 0v1.2h2V7h-2ZM3 9.5v1.2h2V9.5H3Zm3.5 0v1.2h2V9.5h-2Zm4 1.5h3V8.2h-3V11Z"/>'
+        . '</svg></a>';
+}
 header('Cache-Control: no-store, private');
 page_start(fn_t('dispense_title'), $currentUser, $dispensingTemplateVariant === 'wide');
 echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
@@ -1336,6 +1345,7 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     '_customer_profile_modal_html' => $patientProfileModalHtml,
     '_contact_manager_modal_open' => $contactManagerModalOpen && $selectedPatient !== null ? 'true' : 'false',
     '_dispense_brand_html' => $companyBrandHtml,
+    '_dispense_company_admin_dashboard_html' => $companyDashboardLinkHtml,
     '_dispense_alert_html' => $messageHtml,
     '_dispense_function_bar_html' => $functionBarHtml,
     '_dispense_patient_actions_html' => $addPatientButtonHtml,

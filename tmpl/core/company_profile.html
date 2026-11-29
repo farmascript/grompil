@@ -30,7 +30,7 @@
                         </div>
                         <div class="col-md-6">
                             <label class="form-label" for="company-profile-vat">@company_vat_number@</label>
-                            <input class="form-control" id="company-profile-vat" name="vat_number" maxlength="32" value="@vat_number_value@">
+                            <input class="form-control" id="company-profile-vat" name="vat_number" maxlength="12" pattern="(?:[Bb][Ee][0-9]{10}|[Bb][Ee])?" value="@vat_number_value@">
                             <button class="btn btn-sm btn-outline-primary mt-2" type="button" data-kbo-check="company-profile-vat">@kbo_lookup_label@</button>
                             <div class="form-text" data-kbo-result="company-profile-vat" aria-live="polite"></div>
                         </div>

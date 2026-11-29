@@ -1253,6 +1253,7 @@ $arrSubst = array (
   'company_bank_account_number' => 'Kontonummer (IBAN)',
   'company_bank_account_invalid' => 'Die IBAN ist ungültig. Bitte überprüfen Sie die Kontonummer.',
   'company_bank_account_valid' => 'IBAN ist gültig.',
+  'company_vat_number_invalid' => 'Geben Sie eine gültige Umsatzsteuer-ID ein: BE gefolgt von genau 10 Ziffern.',
   'dispensing_receipt_apb_number' => 'APB',
   'dispensing_receipt_email' => 'E-Mail',
   'you' => 'Sie',

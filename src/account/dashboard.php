@@ -19,8 +19,7 @@ declare(strict_types=1);
 require GROMPIL_ROOT . '/includes/bootstrap.php';
 $user = require_login();
 $company = require_company_context($user);
-if (!$company['is_platform_operator']
-    && ($company['company_role_level'] <= 1 || $company['company_role_level'] >= 200)) {
+if (!$company['is_platform_operator'] && !grompil_can_access_module('company-profile.php', $user, $company)) {
     redirect('index.php?c=' . rawurlencode((string) $company['slug']));
 }
 page_start(fn_t('nav_dashboard'), $user);

@@ -1253,6 +1253,7 @@ $arrSubst = array (
   'company_bank_account_number' => 'Rekeningnummer (IBAN)',
   'company_bank_account_invalid' => 'Het IBAN-rekeningnummer is ongeldig. Controleer het nummer.',
   'company_bank_account_valid' => 'IBAN geldig.',
+  'company_vat_number_invalid' => 'Vul een geldig btw-nummer in: BE gevolgd door precies 10 cijfers.',
   'dispensing_receipt_apb_number' => 'APB',
   'dispensing_receipt_email' => 'E-mail',
   'you' => 'Jij',

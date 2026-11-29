@@ -124,6 +124,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             : 'company_public_update_failed';
     } else {
         $companyId = (int) ($_POST['id'] ?? 0);
+        $normalizedVatNumber = grompil_normalize_be_vat_number($fields['vat_number']);
+        $vatNumberValid = $normalizedVatNumber !== null;
+        if ($vatNumberValid) {
+            $fields['vat_number'] = $normalizedVatNumber;
+        }
         $isActive = isset($_POST['is_active']) ? 'true' : 'false';
         $isPublic = isset($_POST['is_public']) ? 'true' : 'false';
         $publicEnabled = isset($_POST['is_public']);
@@ -143,6 +148,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             && in_array($fields['default_language'], $languages, true)
             && preg_match('/^[A-Z]{2}$/', $fields['country_code']) === 1
             && ($fields['billing_email'] === '' || filter_var($fields['billing_email'], FILTER_VALIDATE_EMAIL))
+            && $vatNumberValid
             && $normalizedIban !== null
             && ($companyId > 0 || filter_var($initialAdminEmail, FILTER_VALIDATE_EMAIL))
             && array_key_exists($fields['store_theme'], ['default' => true] + array_fill_keys(array_map(
@@ -157,11 +163,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
 
         if (!$valid || !$numberStatusesValid) {
-            $messageKey = $normalizedIban === null
-                ? 'company_bank_account_invalid'
-                : ($companyId === 0 && !filter_var($initialAdminEmail, FILTER_VALIDATE_EMAIL)
+            $messageKey = !$vatNumberValid
+                ? 'company_vat_number_invalid'
+                : ($normalizedIban === null
+                    ? 'company_bank_account_invalid'
+                    : ($companyId === 0 && !filter_var($initialAdminEmail, FILTER_VALIDATE_EMAIL)
                 ? 'company_admin_email_invalid'
-                : (!$numberStatusesValid ? 'company_number_status_invalid' : 'company_invalid'));
+                : (!$numberStatusesValid ? 'company_number_status_invalid' : 'company_invalid')));
         } else {
             $values = array_values($fields);
             if ($companyId > 0) {
@@ -380,7 +388,8 @@ echo fn_templateRender('companies.html', [
         (string) $fields['enterprise_number_status'],
         isset($existingNumberStatuses['enterprise_number_status']) ? (string) $existingNumberStatuses['enterprise_number_status'] : null
     ),
-    'vat_number_value' => (string) $fields['vat_number'],
+    'vat_number_value' => $fields['vat_number'] === '' ? 'BE'
+        : (str_starts_with(strtoupper($fields['vat_number']), 'BE') ? strtoupper($fields['vat_number']) : 'BE' . $fields['vat_number']),
     'apb_number_value' => (string) $fields['apb_number'],
     'bank_account_number_value' => (string) $fields['bank_account_number'],
     '_vat_number_status_options_html' => $renderNumberStatusOptions(

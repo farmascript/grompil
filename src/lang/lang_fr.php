@@ -1253,6 +1253,7 @@ $arrSubst = array (
   'company_bank_account_number' => 'Numéro de compte (IBAN)',
   'company_bank_account_invalid' => 'Le numéro de compte IBAN est invalide. Vérifiez le numéro.',
   'company_bank_account_valid' => 'IBAN valide.',
+  'company_vat_number_invalid' => 'Saisissez un numéro de TVA valide : BE suivi de 10 chiffres exactement.',
   'dispensing_receipt_apb_number' => 'APB',
   'dispensing_receipt_email' => 'E-mail',
   'you' => 'Vous',

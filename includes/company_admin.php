@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Sun 2026-10-18 20:35:46
- * @date_mut: Thu 2026-11-26
+ * @date_mut: Sun 2026-11-29
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -17,6 +17,24 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/mailer.php';
+
+/**
+ * Normalize a Belgian VAT number to BE plus ten digits.
+ *
+ * @param mixed $value Submitted VAT number.
+ * @return ?string Canonical VAT number, empty string when blank, or null when invalid.
+ */
+function grompil_normalize_be_vat_number(mixed $value): ?string
+{
+    $vatNumber = strtoupper(trim((string) ($value ?? '')));
+    if ($vatNumber === '' || $vatNumber === 'BE') {
+        return '';
+    }
+    if (str_starts_with($vatNumber, 'BE')) {
+        $vatNumber = substr($vatNumber, 2);
+    }
+    return preg_match('/^\d{10}$/D', $vatNumber) === 1 ? 'BE' . $vatNumber : null;
+}
 
 /**
  *  Creates the first company administrator and emails a temporary password.
