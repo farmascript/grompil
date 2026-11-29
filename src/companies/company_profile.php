@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Sun 2026-11-29
- * @date_mut: Sun 2026-11-29
+ * @date_mut: Sun 2026-11-29 21:47:00
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -157,7 +157,9 @@ echo fn_templateRender('company_profile.html', [
     'phone_value' => e($fields['phone']),
     'country_code_value' => e($fields['country_code']),
     '_address_fields_html' => fn_templateRender('address_fields.html', [
-        'address_prefix' => 'company-profile-address', 'address_autosave' => '0',
+        'address_prefix' => 'company-profile-address',
+        'address_autosave' => '0',
+
         'address_title' => fn_t('address_title'), 'address_lookup_flow_help' => fn_t('address_lookup_flow_help'),
         'address_lookup_no_results' => fn_t('address_lookup_no_results'), 'address_postal_reminder' => fn_t('address_postal_reminder'),
         'address_select_required' => fn_t('address_select_required'), 'address_manual_prompt' => fn_t('address_manual_prompt'),

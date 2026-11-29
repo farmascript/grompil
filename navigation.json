@@ -1,7 +1,7 @@
 {
     "schemaVersion": 1,
     "application": "grompil",
-    "applicationVersion": "0.18.68",
+    "applicationVersion": "0.18.70",
     "defaultLanguage": "nl",
     "languages": [
         "nl",

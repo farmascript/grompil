@@ -1,7 +1,7 @@
 /**
  *
  * @date_cre: Sun 2026-10-18 20:35:46
- * @date_mut: Thu 2026-11-12 17:19:20
+ * @date_mut: Sun 2026-11-29 21:47:00
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -9,7 +9,7 @@
  * @copyright: gromPil SaaS - copyright 1981-present - Lieven Maus
  * @info_email: info@grompil.com
  *
- * @description: Adds address suggestions to address forms.
+ * @description: Adds official address suggestions and Google Maps links for certified addresses.
  *
  */
 
@@ -25,6 +25,7 @@ document.querySelectorAll('[data-address-fields]').forEach((group) => {
         .map((input) => [input.dataset.addressCoordinate, input]));
     const municipalityNis = group.querySelector('[data-address-nis-code]');
     const status = group.querySelector('[data-address-status]');
+    const mapLink = group.querySelector('[data-address-map-link]');
     const manualWrap = group.querySelector('[data-address-manual-wrap]');
     const manualConfirm = group.querySelector('[data-address-manual-confirm]');
     const lists = new Map();
@@ -36,6 +37,7 @@ document.querySelectorAll('[data-address-fields]').forEach((group) => {
         Object.values(coordinateFields).forEach((input) => { input.value = ''; });
         if (manualConfirm) manualConfirm.checked = false;
         manualWrap?.classList.add('d-none');
+        updateMapLink();
     };
     const setStatus = (message = '') => {
         if (!status) return;
@@ -52,6 +54,36 @@ document.querySelectorAll('[data-address-fields]').forEach((group) => {
     Object.values(fields).forEach((input) => input.addEventListener('input', clearReference));
 
     const getValue = (role) => fields[role]?.value.trim() ?? '';
+    const updateMapLink = () => {
+        if (!mapLink || !(referenceId?.value.trim() ?? '')) {
+            mapLink?.classList.add('d-none');
+            mapLink?.removeAttribute('href');
+            return;
+        }
+        const latitudeValue = coordinateFields.wgs84_latitude?.value.trim() ?? '';
+        const longitudeValue = coordinateFields.wgs84_longitude?.value.trim() ?? '';
+        const latitude = Number(latitudeValue);
+        const longitude = Number(longitudeValue);
+        let query = '';
+        if (latitudeValue !== '' && longitudeValue !== '' && Number.isFinite(latitude) && Number.isFinite(longitude)
+            && latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180) {
+            query = `${latitude},${longitude}`;
+        } else {
+            query = ['street', 'house', 'box', 'postal', 'city']
+                .map((role) => getValue(role))
+                .filter(Boolean)
+                .join(', ');
+        }
+        if (!query) {
+            mapLink.classList.add('d-none');
+            mapLink.removeAttribute('href');
+            return;
+        }
+        mapLink.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+        mapLink.classList.remove('d-none');
+    };
+    updateMapLink();
+
     const cancelSearch = (input) => {
         clearTimeout(timers.get(input));
         requestSequence.set(input, (requestSequence.get(input) ?? 0) + 1);
@@ -278,6 +310,7 @@ document.querySelectorAll('[data-address-fields]').forEach((group) => {
         fields.city.value = item.city;
         if (referenceId) referenceId.value = item.id;
         Object.entries(coordinateFields).forEach(([key, input]) => { input.value = item[key] || ''; });
+        updateMapLink();
         if (manualConfirm) manualConfirm.checked = false;
         manualWrap?.classList.add('d-none');
         setStatus('');

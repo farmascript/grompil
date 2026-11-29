@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-11-27 11:02:00
- * @date_mut: Fri 2026-11-27 21:29:28
+ * @date_mut: Sun 2026-11-29 21:51:00
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -676,6 +676,7 @@ if ($selected !== null) {
                 $addressFields = fn_templateRender('address_fields.html', [
                     'address_prefix' => 'caregiver-address-' . (int) $detail['id'],
                     'address_autosave' => '0',
+                    
                     'address_title' => fn_t('caregivers_address_lookup_title'),
                     'address_lookup_flow_help' => fn_t('address_lookup_flow_help'),
                     'address_lookup_no_results' => fn_t('address_lookup_no_results'),
@@ -741,6 +742,7 @@ if ($selected !== null) {
             $addressFields = fn_templateRender('address_fields.html', [
                 'address_prefix' => 'caregiver-address-new',
                 'address_autosave' => '0',
+                
                 'address_title' => fn_t('caregivers_address_lookup_title'),
                 'address_lookup_flow_help' => fn_t('address_lookup_flow_help'),
                 'address_lookup_no_results' => fn_t('address_lookup_no_results'),
