@@ -2,7 +2,7 @@
 /**
  *
  * @date_cre: Sun 2026-11-29 19:55:03
- * @date_mut: Sun 2026-11-29 20:21:49
+ * @date_mut: Sun 2026-11-29 21:09:25
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -74,12 +74,16 @@ try {
     $result = db_query_params(
         'dispensing_locks.list_open_corrections',
         'SELECT session.id, session.created_by_user_code, session.created_at, session.updated_at,
+                opened_by.display_name AS opened_by_name,
                 history.prescription_number,
                 GREATEST(0, floor(EXTRACT(EPOCH FROM (now() - session.updated_at))))::BIGINT AS inactive_seconds
          FROM dt_dispensing_sessions AS session
          JOIN st_dispensing_history AS history
            ON history.company_id = session.company_id
           AND history.id = session.source_history_id
+         LEFT JOIN bt_users AS opened_by
+           ON opened_by.company_id = session.company_id
+          AND opened_by.user_code = session.created_by_user_code
          WHERE session.company_id = $1
            AND session.state = \'open\'
            AND session.source_history_id IS NOT NULL
@@ -121,6 +125,7 @@ foreach ($locks as $lock) {
         'prescription_number' => (string) $lock['prescription_number'],
         'session_id' => (string) $lock['id'],
         'opened_by' => (string) $lock['created_by_user_code'],
+        'opened_by_name' => (string) ($lock['opened_by_name'] ?? ''),
         'last_activity' => $lastActivity,
         'inactive_duration' => $inactiveLabel,
         'status_class' => $isStale ? 'text-bg-warning' : 'text-bg-success',
