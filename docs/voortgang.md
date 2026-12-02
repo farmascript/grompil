@@ -2,7 +2,7 @@
 /**
  *
  * @date_cre: Sun 2026-10-18 20:35:46
- * @date_mut: Sun 2026-11-29 21:47:00
+ * @date_mut: Wed 2026-12-02
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -16,6 +16,19 @@
 -->
 
 # Voortgang Grompil
+
+## 2 december 2026
+
+### Functietoetsen per pagina en company-overrides
+
+- De functietoetsbalk is uitgebreid van de aflevermodule naar alle geregistreerde applicatiepagina’s. Platformbeheerders stellen F1–F12, Ctrl+F1–Ctrl+F12 en Shift+F1–Shift+F12 per pagina in.
+- Company-beheerders met `company.settings.manage` beheren Shift+F1–Shift+F12 per pagina vanuit **Eigen functietoetsen** op het dashboard. Een toets op **Platforminstelling overnemen** gebruikt de platformtoewijzing.
+- Het vinkje **Propageren** kopieert een rij naar dezelfde toets op andere pagina’s waar geen bruikbare functie is ingesteld. Bestaande toewijzingen worden overgeslagen; acties die op een doelpagina niet beschikbaar zijn, gelden voor deze controle als niet ingesteld.
+- Bij **Modulepagina openen** bepaalt de paginakeuze waar de sneltoets geldt; het modulepad bepaalt de bestemming. Paginabestemmingen zijn geregistreerd in `grompil_module_access_rules()` en blijven hun eigen toegangscontrole uitvoeren. `dashboard.php` is toegevoegd als companybeheerbestemming met `company.settings.manage`.
+- De onderste balk toont op desktop de actieve F-laag; Ctrl- en Shift-lagen worden getoond zolang de modifier is ingedrukt. Touchapparaten zonder hover krijgen laagknoppen.
+- De modulebestemming gebruikt nu een URL die relatief aan de applicatiebasis wordt opgelost. De cacheversie van `assets/function-keys.js` is verhoogd zodat browsers de reparatie ophalen.
+- De volledige beheerworkflow, bediening, registratie en migratie staan in `docs/function-keys.md`; de dispensingdocumentatie verwijst ernaar.
+- Bestaande databases moeten de nog niet uitgevoerde functietoetsmigraties in volgorde uitvoeren, waaronder `migrations/20261202_150449_page_function_keys.sql`.
 
 ## 29 november 2026
 

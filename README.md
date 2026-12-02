@@ -21,6 +21,8 @@ Procedurele PHP 8-app voor bedrijven. PostgreSQL gebruikt de pgsql-extensie; de 
 
 De losse browsergebaseerde URL-manager staat in `url-manager/`. Zie [docs/url-manager.md](docs/url-manager.md) voor gebruik en de JSON-catalogusgenerator.
 
+De functietoetsbalk is per pagina instelbaar; company-beheerders kunnen hun Shift-toetsen van platforminstellingen laten overnemen of overrulen. Zie [docs/function-keys.md](docs/function-keys.md) voor de beheerworkflow, propagatie en paginaregistratie.
+
 ## Vereisten
 
 - PHP 8.1+ met de pgsql-, json- en curl-extensies
