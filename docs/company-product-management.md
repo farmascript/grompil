@@ -1,0 +1,58 @@
+<!--
+/**
+ * @date_cre: Wed 2026-12-02 18:32:15
+ * @date_mut: Wed 2026-12-02 18:32:15
+ *
+ * @credit_software: Lieven Maus
+ * @credit_code: ChatGPT, Codex
+ *
+ * @copyright: gromPil SaaS - copyright 1981-present - Lieven Maus
+ * @info_email: info@grompil.com
+ *
+ * @description: Documents the company product, stock, location, and price management workflow.
+ */
+-->
+
+# Company product management
+
+## Scope of this first implementation
+
+The shared catalog stays company-independent. The application searches `xt_prod`, `xt_sam_public_products`, and `xt_chem` when those source tables are installed. A company creates a product association only when it starts managing that CNK. A CNK not found in the available sources can still be entered manually with a company-side description. No full catalog is copied into every company.
+
+The company administrator opens **Artikelbeheer** from the company dashboard or the navigation. The page can:
+
+1. Search the available catalog by exact CNK or by at least three description characters.
+2. Add a catalog CNK to the active company, or enter a seven-digit CNK and description manually.
+3. Assign multiple company-specific location codes to one CNK.
+4. Configure minimum stock, reorder threshold, order quantity, and a preferred supplier.
+5. Record an opening balance, receipt, dispensing, return, or signed correction. The current stock is the sum of those movements; movements can optionally be assigned to a location.
+6. Record price versions for base purchase price, public price, maximum public price, or another price. Each version captures its VAT category, source, supplier where relevant, validity start, and legal notes. Adding a replacement closes the active version with the same price type and supplier; previous versions remain visible.
+
+All company-owned rows carry `company_id`, use composite product references, and have row-level security. The page is currently limited to users who can manage company settings.
+
+## Data model
+
+| Table | Use |
+|---|---|
+| `ct_company_products` | Sparse company-to-CNK association and local description fallback |
+| `dt_company_product_stock_settings` | Minimum/reorder/order quantities and preferred supplier |
+| `dt_company_product_locations` | Multiple active location codes per company CNK |
+| `st_company_product_stock_movements` | Append-only operational stock ledger, optionally tied to a location |
+| `dt_company_product_prices` | Versioned company price, VAT, source, supplier and legal notes |
+
+Amounts are stored as numeric values, not formatted strings. CNKs are text so leading zeroes are retained. The source catalog is not changed by company-specific editing.
+
+Shared read/write entry points for later modules are in `includes/company_products.php`: find a company CNK, calculate stock for the whole item or a location, resolve price versions for a date, and append a stock movement. New modules should call these helpers instead of maintaining separate stock or price logic.
+
+## Boundaries and next integrations
+
+This module stores and displays company-specific data. It does not yet change the dispensing screen, calculate a retail price, create supplier orders, check prescription or reimbursement rules, or validate legal price limits. A `public_maximum` price is a recorded ceiling, not an automatic rule applied to the company's public price. Those behaviors must be added through reusable product/price/stock services so every module reads the same company-scoped data.
+
+Supplier names are plain company-specific text in this first version. A supplier registry and ordered/incoming quantities can be introduced when purchase orders are implemented. The stock ledger is the source of truth; do not directly update a stock total when adding future workflows.
+
+## Database and translation workflow
+
+For an existing database, back it up and apply `migrations/20261202_183215_company_product_management.sql` as a database administrator before deploying the page. The migration enables tenant row-level security and grants the detected application role access. New databases receive the same structure from `schema.sql`.
+
+After deploying the language files, open **Vertalingen beheren**, import missing texts, and publish the language files. Then sign in as a company administrator and use **Artikelbeheer** from the dashboard. No catalog source is required to exercise manual CNK entry; catalog search results depend on which source catalogs are installed and populated.
+

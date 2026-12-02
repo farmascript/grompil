@@ -1,0 +1,223 @@
+<?php
+/**
+ * @date_cre: Wed 2026-12-02 18:32:15
+ * @date_mut: Wed 2026-12-02 18:32:15
+ *
+ * @credit_software: Lieven Maus
+ * @credit_code: ChatGPT, Codex
+ *
+ * @copyright: gromPil SaaS - copyright 1981-present - Lieven Maus
+ * @info_email: info@grompil.com
+ *
+ * @description: Provides reusable tenant-scoped company product and catalog helpers.
+ *
+ * https://dw.grompil.com/!saas/doku.php?id=broncode:includes:company_products
+ */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/bootstrap.php';
+
+/**
+ * Return the installed shared catalog sources used to describe CNK records.
+ *
+ * @return list<string>
+ */
+function grompil_company_product_catalog_sources(): array
+{
+    static $sources = null;
+    if ($sources !== null) {
+        return $sources;
+    }
+    $sources = [];
+    $result = db_query_params(
+        'company_products.catalog_sources',
+        "SELECT
+            to_regclass('public.xt_prod') IS NOT NULL AS xt_prod,
+            to_regclass('public.xt_sam_public_products') IS NOT NULL AS sam_products,
+            to_regclass('public.xt_chem') IS NOT NULL AS xt_chem"
+    );
+    $row = pg_fetch_assoc($result);
+    if (!$row) {
+        return $sources;
+    }
+    foreach (['xt_prod', 'sam_products', 'xt_chem'] as $source) {
+        if (($row[$source] ?? 'f') === 't') {
+            $sources[] = $source;
+        }
+    }
+    return $sources;
+}
+
+/**
+ * Build a fixed-source catalog union for CNKs and their best available label.
+ *
+ * @return string
+ */
+function grompil_company_product_catalog_union_sql(): string
+{
+    $parts = [];
+    foreach (grompil_company_product_catalog_sources() as $source) {
+        $parts[] = match ($source) {
+            'xt_prod' => "SELECT cnk, COALESCE(NULLIF(description_nl, ''), NULLIF(description_fr, ''), '') AS description FROM public.xt_prod",
+            'sam_products' => "SELECT cnk, COALESCE(NULLIF(prescription_name_nl, ''), NULLIF(name_nl, ''), NULLIF(official_name, ''), NULLIF(pack_display_nl, ''), NULLIF(prescription_name_fr, ''), NULLIF(name_fr, ''), '') AS description FROM public.xt_sam_public_products WHERE (amp_status = 'AUTHORIZED' AND ampp_status = 'AUTHORIZED') OR amp_status IS NULL OR ampp_status IS NULL",
+            'xt_chem' => "SELECT cnk, COALESCE(NULLIF(omschr, ''), '') AS description FROM public.xt_chem WHERE standaard = 'Y' AND taalcode IN ('N', 'F')",
+        };
+    }
+    return $parts === []
+        ? "SELECT NULL::VARCHAR(7) AS cnk, NULL::TEXT AS description WHERE FALSE"
+        : 'SELECT cnk, MAX(description) AS description FROM (' . implode(' UNION ALL ', $parts) . ') catalog_rows GROUP BY cnk';
+}
+
+/**
+ * Search the installed shared catalog by CNK or description, preserving CNK zeroes.
+ *
+ * @param string $query Search term.
+ * @param int $limit Maximum rows.
+ * @return list<array<string, string|null>>
+ */
+function grompil_company_product_catalog_search(string $query, int $limit = 25): array
+{
+    $query = trim($query);
+    if ($query === '' || strlen($query) > 160) {
+        return [];
+    }
+    $cnkQuery = preg_match('/^[0-9 .-]+$/', $query) === 1
+        ? (preg_replace('/[ .-]/', '', $query) ?? '')
+        : '';
+    $sql = grompil_company_product_catalog_union_sql();
+    $result = db_query_params(
+        'company_products.catalog_search',
+        "SELECT cnk, description FROM ({$sql}) catalog
+         WHERE ($1 <> '' AND cnk = $1)
+            OR (length($2) >= 3 AND strpos(lower(description), lower($2)) > 0)
+         ORDER BY CASE WHEN cnk = $1 AND $1 <> '' THEN 0 ELSE 1 END, lower(description), cnk
+         LIMIT $3",
+        [$cnkQuery, $query, max(1, min($limit, 100))]
+    );
+    $rows = [];
+    while ($result && $row = pg_fetch_assoc($result)) {
+        $rows[] = ['cnk' => (string) $row['cnk'], 'description' => (string) $row['description']];
+    }
+    return $rows;
+}
+
+/**
+ * Find the active company association for one CNK.
+ *
+ * @param int $companyId Tenant identifier.
+ * @param string $cnk Seven-digit CNK.
+ * @return ?array<string, string>
+ */
+function grompil_company_product_find(int $companyId, string $cnk): ?array
+{
+    $result = db_query_params(
+        'company_products.find',
+        'SELECT id, company_id, cnk, description FROM ct_company_products
+         WHERE company_id=$1 AND cnk=$2 AND is_active',
+        [$companyId, $cnk]
+    );
+    $row = $result ? pg_fetch_assoc($result) : false;
+    return $row ?: null;
+}
+
+/**
+ * Calculate the current ledger balance for the whole CNK or one location.
+ *
+ * @param int $companyId Tenant identifier.
+ * @param int $companyProductId Company product identifier.
+ * @param ?int $locationId Optional location identifier.
+ * @return string Numeric balance without display formatting.
+ */
+function grompil_company_product_stock_balance(int $companyId, int $companyProductId, ?int $locationId = null): string
+{
+    $result = db_query_params(
+        'company_products.stock_balance',
+        'SELECT COALESCE(SUM(quantity_delta), 0)::TEXT AS balance
+         FROM st_company_product_stock_movements
+         WHERE company_id=$1 AND company_product_id=$2
+           AND ($3::BIGINT IS NULL OR location_id=$3)',
+        [$companyId, $companyProductId, $locationId]
+    );
+    return (string) (pg_fetch_result($result, 0, 'balance') ?: '0');
+}
+
+/**
+ * Return the price versions applicable on a given date.
+ *
+ * @param int $companyId Tenant identifier.
+ * @param int $companyProductId Company product identifier.
+ * @param ?string $date ISO date; defaults to today.
+ * @return list<array<string, string>>
+ */
+function grompil_company_product_effective_prices(int $companyId, int $companyProductId, ?string $date = null): array
+{
+    $date ??= date('Y-m-d');
+    $result = db_query_params(
+        'company_products.effective_prices',
+        'SELECT id, price_type, amount::TEXT, currency_code, vat_category, price_origin,
+                supplier_name, legal_restrictions, valid_from::TEXT, valid_until::TEXT
+         FROM dt_company_product_prices
+         WHERE company_id=$1 AND company_product_id=$2 AND is_active
+           AND valid_from <= $3::DATE AND (valid_until IS NULL OR valid_until >= $3::DATE)
+         ORDER BY price_type, lower(supplier_name), valid_from DESC, id DESC',
+        [$companyId, $companyProductId, $date]
+    );
+    $prices = [];
+    while ($result && $price = pg_fetch_assoc($result)) {
+        $prices[] = $price;
+    }
+    return $prices;
+}
+
+/**
+ * Append a company-scoped stock movement and leave all existing ledger rows intact.
+ *
+ * @param int $companyId Tenant identifier.
+ * @param int $companyProductId Company product identifier.
+ * @param string $movementType Allowed stock event type.
+ * @param string $quantityDelta Signed decimal quantity.
+ * @param string $note Optional audit note.
+ * @param string $userCode Actor's user code.
+ * @param ?int $locationId Optional active company location.
+ * @return bool Whether a row was recorded.
+ */
+function grompil_company_product_record_stock_movement(
+    int $companyId,
+    int $companyProductId,
+    string $movementType,
+    string $quantityDelta,
+    string $note,
+    string $userCode,
+    ?int $locationId = null
+): bool {
+    $quantityDelta = str_replace(',', '.', trim($quantityDelta));
+    $allowedTypes = ['opening', 'receipt', 'dispense', 'return', 'correction'];
+    $quantityPattern = $movementType === 'correction'
+        ? '/^-?\d{1,9}(?:\.\d{1,3})?$/D'
+        : '/^\d{1,9}(?:\.\d{1,3})?$/D';
+    if (!in_array($movementType, $allowedTypes, true)
+        || preg_match($quantityPattern, $quantityDelta) !== 1
+        || (float) $quantityDelta === 0.0
+        || ($movementType === 'dispense' && (float) $quantityDelta > 0)
+        || (in_array($movementType, ['opening', 'receipt', 'return'], true) && (float) $quantityDelta < 0)
+        || strlen($note) > 500) {
+        return false;
+    }
+    $result = db_query_params(
+        'company_products.record_stock_movement',
+        'INSERT INTO st_company_product_stock_movements
+            (company_id, company_product_id, location_id, movement_type, quantity_delta, note, created_by_user_code)
+         SELECT $1, cp.id, $3, $4, $5::NUMERIC, $6, $7
+         FROM ct_company_products cp
+         WHERE cp.company_id=$1 AND cp.id=$2 AND cp.is_active
+           AND ($3::BIGINT IS NULL OR EXISTS (
+               SELECT 1 FROM dt_company_product_locations location
+               WHERE location.company_id=$1 AND location.company_product_id=$2
+                 AND location.id=$3 AND location.is_active
+           ))',
+        [$companyId, $companyProductId, $locationId, $movementType, $quantityDelta, $note, $userCode]
+    );
+    return $result && pg_affected_rows($result) > 0;
+}
+

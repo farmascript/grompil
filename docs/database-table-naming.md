@@ -70,6 +70,9 @@ The prefix and level answer different questions. For example, `ct_company_users`
 | `sam_atc_classifications` | `xt_sam_atc_classifications` | 0 |
 | `pharmacies` | `xt_pharmacies` | 0 |
 | shared CNK product master | `xt_prod` | 0 |
+| sparse company-to-product association | `ct_company_products` | 1 |
+| company product locations, stock settings and prices | `dt_company_product_*` | 1 |
+| company stock movement ledger | `st_company_product_stock_movements` | Outside |
 
 There is currently no pure Level 2 table. If one is introduced, use the `rt_` family. External SAM and AFMPS source mirrors remain `xt_`. The shared canonical product catalogue is `xt_prod`, keyed by CNK; Grompil-owned products without an external CNK can use `bt_products` if and when that need arises.
 

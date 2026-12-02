@@ -52,6 +52,13 @@ if (grompil_can_access_module('company-profile.php', $user, $company)) {
         'module_action' => fn_t('company_profile_action'),
     ]);
 }
+if (grompil_can_access_module('company-products.php', $user, $company)) {
+    $cards .= fn_templateRender('dashboard_company_products.html', [
+        'module_name' => fn_t('company_products_title'),
+        'module_description' => fn_t('company_products_intro'),
+        'module_action' => fn_t('company_products_action'),
+    ]);
+}
 if (grompil_can_access_module('company-function-keys.php', $user, $company)) {
     $cards .= fn_templateRender('dashboard_company_function_keys.html', [
         'module_name' => fn_t('company_function_keys_title'),

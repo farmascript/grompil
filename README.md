@@ -23,6 +23,8 @@ De losse browsergebaseerde URL-manager staat in `url-manager/`. Zie [docs/url-ma
 
 De functietoetsbalk is per pagina instelbaar; company-beheerders kunnen hun Shift-toetsen van platforminstellingen laten overnemen of overrulen. Zie [docs/function-keys.md](docs/function-keys.md) voor de beheerworkflow, propagatie en paginaregistratie.
 
+Companybeheerders beheren alleen de CNK-producten die hun bedrijf gebruikt, met eigen locaties, voorraadbewegingen, bestelinstellingen en prijsversies. Zie [docs/company-product-management.md](docs/company-product-management.md) voor de workflow, tabellen en grenzen van deze eerste versie.
+
 ## Vereisten
 
 - PHP 8.1+ met de pgsql-, json- en curl-extensies

@@ -1,0 +1,33 @@
+<!-- 71426 b-->
+
+@_company_products_feedback_html@
+<header class="mb-4">
+    <span class="eyebrow">@workspace_label@</span>
+    <h1 class="h2 mt-2">@company_products_title@</h1>
+    <p class="text-secondary">@company_products_intro@</p>
+</header>
+
+@_company_products_catalog_search_html@
+
+<section class="card shadow-sm mb-4">
+    <div class="card-header fw-semibold">@company_products_list_title@</div>
+    <div class="table-responsive">
+        <table class="table table-striped align-middle mb-0">
+            <thead>
+                <tr>
+                    <th scope="col">CNK</th>
+                    <th scope="col">@company_products_description@</th>
+                    <th scope="col" class="text-end">@company_products_current_stock@</th>
+                    <th scope="col" class="text-end">@company_products_manage@</th>
+                </tr>
+            </thead>
+            <tbody>
+                @_company_products_product_rows_html@
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@_company_products_details_html@
+
+<!-- 71426 e-->

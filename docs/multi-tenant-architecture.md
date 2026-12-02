@@ -2,7 +2,7 @@
 /**
  *
  * @date_cre: Wed 2026-10-14 21:21:01
- * @date_mut: Wed 2026-10-21 09:38:39
+ * @date_mut: Wed 2026-12-02
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -27,7 +27,7 @@ The public root (`index.php`) is the Grompil SaaS marketing site. A public tenan
 
 Row-level security is enabled for the tenant boundary tables. The application database user must not own those tables and must not have `BYPASSRLS`; set up the schema with an administrative database account and use the restricted `grompil_app` user only for the application. This foundation has not yet been reviewed against a deployed database or subjected to an isolation/security test. Do not expose it to production until that review is completed.
 
-The existing installation's companies are used as tenants; no new company is inferred or created automatically. Confirm the intended company and its membership after applying the schema. Company-specific product offers, stock, patient files, carts, orders, branding, and audit history are future modules and must use the tenant key and composite foreign keys described below.
+The existing installation's companies are used as tenants; no new company is inferred or created automatically. Confirm the intended company and its membership after applying the schema. Company-specific product associations, stock, locations and prices are implemented as a sparse tenant-scoped layer. Patient files, carts, orders, branding, and audit history remain separate company-owned modules and must use the tenant key and composite foreign keys described below.
 
 ## Tenant boundary
 
@@ -51,7 +51,7 @@ General application templates live in `tmpl/core/`. Public company-site layouts 
 
 ## Catalogue, patient files, and history
 
-Keep a shared product master in `xt_prod`, keyed by CNK, for company-independent descriptions and the source of the current canonical record. `xt_sam_public_products` remains the detailed, versioned SAM source mirror; other supplier and manufacturer feeds can later be reconciled into `xt_prod`. Do not copy the entire master catalog once per company. Company-specific assortment, prices, stock and locations belong in separate company-scoped tables keyed by `(company_id, cnk)` (or by a product reference plus `company_id`). Orders store an immutable price and product-description snapshot so later price or catalog imports cannot rewrite historical receipts. If several sources provide different identifiers or names for the same CNK, retain their source-specific alternatives in a separate source/alias table rather than overwriting the canonical description without trace.
+Keep a shared product master in `xt_prod`, keyed by CNK, for company-independent descriptions and the source of the current canonical record. `xt_sam_public_products` remains the detailed, versioned SAM source mirror; other supplier and manufacturer feeds can later be reconciled into `xt_prod`. Do not copy the entire master catalog once per company. The sparse `ct_company_products` association is created only when a company starts managing a CNK. Company-specific stock settings, multiple locations and versioned price rows live in `dt_company_product_*` tables; append-only stock movements live in `st_company_product_stock_movements`. Composite company/product foreign keys and row-level security enforce tenant isolation. The first module records these values but does not yet connect them to dispensing prices or supplier orders. Orders, when implemented, must store an immutable price and product-description snapshot so later price or catalog imports cannot rewrite historical receipts. If several sources provide different identifiers or names for the same CNK, retain their source-specific alternatives in a separate source/alias table rather than overwriting the canonical description without trace.
 
 Keep patient files separate from public webshop accounts. A patient may be known to more than one pharmacy, but their profile, medication/dispensing history, and staff access remain pharmacy-scoped. Do not create a shared cross-pharmacy clinical profile by default. Dispensing history is an append-only, pharmacy-scoped event history with strict staff permissions and access auditing; operational corrections should add a traceable correction event rather than silently rewriting the original event. The online shop's customer identity should not automatically reveal or link to a pharmacy's patient record.
 
@@ -73,7 +73,7 @@ For online sale of allowed non-prescription medicines, the pharmacy must be elig
 
 1. Review the schema migration and RLS behavior on a backup of the current database; confirm the restricted application role is not the table owner.
 2. Confirm the existing companies, staff memberships, and tenant roles; create and verify domain mappings before using production hostnames.
-3. Add generic company storefront configuration and product catalogue, followed by tenant-aware stock and patient modules.
+3. Extend the implemented sparse company product layer with shared supplier records, purchase orders and dispensing integrations when those workflows are ready.
 4. Add product eligibility and pharmacy registration controls before checkout, then implement cart, payment, delivery/pickup, and order administration.
 
 Treat all future company-owned records as tenant-scoped from their first migration. Do not rely on a frontend selector as a security boundary; every route and query must derive and verify tenant context.
