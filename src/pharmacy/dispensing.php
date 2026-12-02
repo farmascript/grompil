@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-11-12 11:07:02
- * @date_mut: Wed 2026-12-02
+ * @date_mut: Wed 2026-12-02 20:36:00
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -32,6 +32,7 @@ if ($company === null || !grompil_can_access_module('dispense.php', $currentUser
 
 $companyId = (int) $company['id'];
 $actorCode = (string) $currentUser['user_code'];
+$canManageCompanyProducts = grompil_can_access_module('company-products.php', $currentUser, $company);
 $contactManagerModalOpen = (string) ($_GET['contacts'] ?? '') === '1';
 $contactManagerStatus = (string) ($_GET['contact_status'] ?? '');
 $contactAction = (string) ($_POST['contact_action'] ?? '');
@@ -1262,6 +1263,20 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     'dispense_logo_url' => $companyLogo,
     'dispense_query_value' => $query,
     'dispense_product_endpoint' => fn_appBaseHref() . 'dispense.php',
+    'dispense_company_product_location_endpoint' => fn_appBaseHref() . 'company-products.php?location_api=1',
+    'dispense_company_product_location_manage' => $canManageCompanyProducts ? 'true' : 'false',
+    'dispense_company_product_locations_title' => fn_t('company_products_locations'),
+    'dispense_company_product_location_empty' => fn_t('company_products_no_locations'),
+    'dispense_company_product_location_code' => fn_t('company_products_location_code'),
+    'dispense_company_product_location_description' => fn_t('company_products_location_description'),
+    'dispense_company_product_location_stock' => fn_t('company_products_location_stock'),
+    'dispense_company_product_location_add' => fn_t('company_products_location_add'),
+    'dispense_company_product_location_save' => fn_t('save'),
+    'dispense_company_product_location_remove' => fn_t('company_products_remove'),
+    'dispense_company_product_location_close' => fn_t('close'),
+    'dispense_company_product_location_saved' => fn_t('company_products_saved'),
+    'dispense_company_product_location_failed' => fn_t('company_products_failed'),
+    'dispense_company_product_location_in_use' => fn_t('company_products_location_in_use'),
     'dispense_session_endpoint' => fn_appBaseHref() . 'dispense.php?dispensing_session_api=1',
     'dispense_company_id' => (string) $companyId,
     'dispense_actor_code' => $actorCode,

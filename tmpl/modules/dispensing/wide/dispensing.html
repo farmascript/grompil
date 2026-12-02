@@ -70,6 +70,30 @@
     </div></div>
 </div>
 
+<div class="modal fade" id="dispensingProductLocationsModal" tabindex="-1" aria-labelledby="dispensingProductLocationsModalLabel" aria-hidden="true"
+     data-company-product-location-modal data-endpoint="@dispense_company_product_location_endpoint@" data-manage="@dispense_company_product_location_manage@"
+     data-label-code="@dispense_company_product_location_code@" data-label-description="@dispense_company_product_location_description@"
+     data-label-stock="@dispense_company_product_location_stock@" data-label-add="@dispense_company_product_location_add@"
+     data-label-save="@dispense_company_product_location_save@" data-label-remove="@dispense_company_product_location_remove@"
+     data-title-label="@dispense_company_product_locations_title@" data-empty-label="@dispense_company_product_location_empty@"
+     data-label-close="@dispense_company_product_location_close@" data-message-saved="@dispense_company_product_location_saved@"
+     data-message-failed="@dispense_company_product_location_failed@" data-message-in-use="@dispense_company_product_location_in_use@">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+        <div class="modal-header"><h2 class="modal-title fs-5" id="dispensingProductLocationsModalLabel">@dispense_company_product_locations_title@</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@dispense_company_product_location_close@"></button></div>
+        <div class="modal-body bg-body-tertiary">
+            <div class="alert alert-danger d-none" role="alert" data-location-error></div>
+            <div class="alert alert-success d-none" role="status" data-location-feedback></div>
+            <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>@dispense_company_product_location_code@</th><th>@dispense_company_product_location_description@</th><th>@dispense_company_product_location_stock@</th><th></th></tr></thead><tbody data-company-product-location-rows></tbody></table></div>
+            <form class="border rounded p-3 bg-white" data-company-product-location-add-form>
+                <div class="row g-2 align-items-end"><div class="col-md-4"><label class="form-label" for="dispensing-location-new-code">@dispense_company_product_location_code@</label><input class="form-control" id="dispensing-location-new-code" maxlength="80" required data-new-location-code></div>
+                <div class="col-md-5"><label class="form-label" for="dispensing-location-new-description">@dispense_company_product_location_description@</label><input class="form-control" id="dispensing-location-new-description" maxlength="160" data-new-location-description></div>
+                <div class="col-md-3"><button class="btn btn-outline-primary w-100" type="submit">@dispense_company_product_location_add@</button></div></div>
+            </form>
+        </div>
+        <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">@dispense_company_product_location_close@</button></div>
+    </div></div>
+</div>
+
 <div class="modal fade" id="dispensingDiscardConfirmModal" tabindex="-1" aria-labelledby="dispensingDiscardConfirmModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
         <div class="modal-header"><h2 class="modal-title fs-5" id="dispensingDiscardConfirmModalLabel">@dispense_discard_action@</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@close@"></button></div>

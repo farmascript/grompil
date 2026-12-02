@@ -248,6 +248,13 @@
     const withdrawnToggle = document.querySelector('[data-include-revoked]');
     const suggestions = document.querySelector('[data-product-suggestions]');
     const rows = document.querySelector('[data-basket-rows]');
+    const productLocationModal = document.querySelector('[data-company-product-location-modal]');
+    const productLocationRows = productLocationModal?.querySelector('[data-company-product-location-rows]');
+    const productLocationAddForm = productLocationModal?.querySelector('[data-company-product-location-add-form]');
+    const newLocationCode = productLocationModal?.querySelector('[data-new-location-code]');
+    const newLocationDescription = productLocationModal?.querySelector('[data-new-location-description]');
+    const productLocationError = productLocationModal?.querySelector('[data-location-error]');
+    const productLocationFeedback = productLocationModal?.querySelector('[data-location-feedback]');
     const count = document.querySelector('[data-basket-count]');
     const currentItemsTitle = document.querySelector('[data-current-items-title]');
     const defaultCurrentItemsTitle = currentItemsTitle?.textContent || '';
@@ -1819,7 +1826,18 @@
                 stockCell.textContent = formatCompanyStock(product);
                 const locationCell = document.createElement('td');
                 locationCell.className = 'dispense-line-location';
-                locationCell.textContent = product.company_locations || '—';
+                if (productLocationModal?.dataset.manage === 'true') {
+                    const locationButton = document.createElement('button');
+                    locationButton.type = 'button';
+                    locationButton.className = 'dispense-location-trigger';
+                    locationButton.textContent = product.company_locations || '—';
+                    locationButton.title = productLocationModal.querySelector('#dispensingProductLocationsModalLabel')?.textContent || '';
+                    locationButton.setAttribute('aria-label', `${locationButton.title}: ${product.company_locations || '—'}`);
+                    locationButton.addEventListener('click', () => openProductLocations(product));
+                    locationCell.append(locationButton);
+                } else {
+                    locationCell.textContent = product.company_locations || '—';
+                }
                 if (hasNonzeroCompanyStock(product)) {
                     stockCell.classList.add('is-nonzero');
                     locationCell.classList.add('is-nonzero');
@@ -1925,6 +1943,153 @@
                 rows.append(tr);
         }
     }
+
+    function setLocationAlert(element, message, visible) {
+        if (!element) return;
+        element.textContent = message || '';
+        element.classList.toggle('d-none', !visible);
+    }
+
+    function syncProductLocationInfo(product, data) {
+        for (const line of basket.values()) {
+            if (String(line.cnk) !== String(product.cnk)) continue;
+            line.company_stock = String(data.stock ?? '0');
+            line.company_locations = String(data.location_summary ?? '');
+        }
+        renderBasket();
+    }
+
+    function renderProductLocations(locations) {
+        if (!productLocationRows || !productLocationModal) return;
+        productLocationRows.replaceChildren();
+        if (!locations.length) {
+            const row = document.createElement('tr');
+            const cell = document.createElement('td');
+            cell.colSpan = 4;
+            cell.className = 'text-secondary';
+            cell.textContent = productLocationModal.dataset.emptyLabel || '—';
+            row.append(cell);
+            productLocationRows.append(row);
+            return;
+        }
+        for (const location of locations) {
+            const row = document.createElement('tr');
+            const codeCell = document.createElement('td');
+            const codeInput = document.createElement('input');
+            codeInput.className = 'form-control form-control-sm';
+            codeInput.maxLength = 80;
+            codeInput.required = true;
+            codeInput.value = String(location.location_code || '');
+            codeInput.setAttribute('aria-label', productLocationModal.dataset.labelCode || '');
+            codeCell.append(codeInput);
+
+            const descriptionCell = document.createElement('td');
+            const descriptionInput = document.createElement('input');
+            descriptionInput.className = 'form-control form-control-sm';
+            descriptionInput.maxLength = 160;
+            descriptionInput.value = String(location.description || '');
+            descriptionInput.setAttribute('aria-label', productLocationModal.dataset.labelDescription || '');
+            descriptionCell.append(descriptionInput);
+
+            const stockCell = document.createElement('td');
+            stockCell.className = 'text-nowrap';
+            stockCell.textContent = String(location.current_stock ?? '0');
+
+            const actionCell = document.createElement('td');
+            actionCell.className = 'text-end text-nowrap';
+            const saveButton = document.createElement('button');
+            saveButton.type = 'button';
+            saveButton.className = 'btn btn-sm btn-outline-primary me-1';
+            saveButton.textContent = productLocationModal.dataset.labelSave || '';
+            saveButton.addEventListener('click', () => saveProductLocation({
+                action: 'update', location_id: location.id, location_code: codeInput.value, description: descriptionInput.value,
+            }));
+            const removeButton = document.createElement('button');
+            removeButton.type = 'button';
+            removeButton.className = 'btn btn-sm btn-outline-danger';
+            removeButton.textContent = productLocationModal.dataset.labelRemove || '';
+            removeButton.disabled = Number(location.current_stock) !== 0;
+            removeButton.title = removeButton.disabled ? (productLocationModal.dataset.messageInUse || '') : '';
+            removeButton.addEventListener('click', () => saveProductLocation({ action: 'remove', location_id: location.id }));
+            actionCell.append(saveButton, removeButton);
+            row.append(codeCell, descriptionCell, stockCell, actionCell);
+            productLocationRows.append(row);
+        }
+    }
+
+    async function requestProductLocations(product, payload = null) {
+        const endpoint = new URL(productLocationModal.dataset.endpoint, window.location.href);
+        endpoint.searchParams.set('cnk', String(product.cnk || ''));
+        const response = await fetch(endpoint, {
+            method: payload ? 'POST' : 'GET',
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: payload
+                ? { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': page.dataset.csrfToken || '' }
+                : { Accept: 'application/json' },
+            body: payload ? JSON.stringify({ ...payload, cnk: String(product.cnk || '') }) : undefined,
+        });
+        const data = await response.json();
+        if (!response.ok) {
+            const error = new Error(data.error || 'failed');
+            error.code = data.error || 'failed';
+            throw error;
+        }
+        return data;
+    }
+
+    async function openProductLocations(product) {
+        if (!productLocationModal || !window.bootstrap || productLocationModal.dataset.manage !== 'true') return;
+        productLocationModal.dataset.activeCnk = String(product.cnk || '');
+        productLocationModal.dataset.activeProductId = String(product.id || '');
+        productLocationModal.querySelector('#dispensingProductLocationsModalLabel').textContent =
+            `${productLocationModal.dataset.titleLabel || ''} · ${product.cnk}`;
+        setLocationAlert(productLocationError, '', false);
+        setLocationAlert(productLocationFeedback, '', false);
+        productLocationRows?.replaceChildren();
+        bootstrap.Modal.getOrCreateInstance(productLocationModal).show();
+        try {
+            const data = await requestProductLocations(product);
+            renderProductLocations(data.locations || []);
+            syncProductLocationInfo(product, data);
+        } catch {
+            setLocationAlert(productLocationError, productLocationModal.dataset.messageFailed, true);
+        }
+    }
+
+    async function saveProductLocation(payload) {
+        if (!productLocationModal) return;
+        const product = Array.from(basket.values()).find((line) => String(line.cnk) === productLocationModal.dataset.activeCnk);
+        if (!product) return;
+        setLocationAlert(productLocationError, '', false);
+        setLocationAlert(productLocationFeedback, '', false);
+        try {
+            const data = await requestProductLocations(product, payload);
+            renderProductLocations(data.locations || []);
+            syncProductLocationInfo(product, data);
+            setLocationAlert(productLocationFeedback, productLocationModal.dataset.messageSaved, true);
+            if (payload.action === 'add' && newLocationCode && newLocationDescription) {
+                newLocationCode.value = '';
+                newLocationDescription.value = '';
+                newLocationCode.focus();
+            }
+        } catch (error) {
+            const message = error.code === 'location_in_use'
+                ? productLocationModal.dataset.messageInUse
+                : productLocationModal.dataset.messageFailed;
+            setLocationAlert(productLocationError, message, true);
+        }
+    }
+
+    productLocationAddForm?.addEventListener('submit', (event) => {
+        event.preventDefault();
+        saveProductLocation({
+            action: 'add',
+            location_code: newLocationCode?.value || '',
+            description: newLocationDescription?.value || '',
+        });
+    });
+    productLocationModal?.addEventListener('shown.bs.modal', () => newLocationCode?.focus());
 
     function openLineEdit(product) {
         if (!lineEditModalElement || !lineEditParty || !lineEditStatus || !lineEditQuantity || !window.bootstrap) return;

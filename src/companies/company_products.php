@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-12-02 18:32:15
- * @date_mut: Wed 2026-12-02 20:12:41
+ * @date_mut: Wed 2026-12-02 20:36:00
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -26,6 +26,152 @@ if (!grompil_can_access_module('company-products.php', $actor, $company)) {
 }
 $companyId = (int) $company['id'];
 $userCode = (string) $actor['user_code'];
+$locationApiRequested = is_scalar($_GET['location_api'] ?? null) && (string) $_GET['location_api'] === '1';
+if ($locationApiRequested) {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store, private');
+    $respond = static function (int $status, array $payload): never {
+        http_response_code($status);
+        echo json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        exit;
+    };
+    $apiBody = $_SERVER['REQUEST_METHOD'] === 'POST'
+        ? json_decode((string) file_get_contents('php://input'), true)
+        : null;
+    $apiBody = is_array($apiBody) ? $apiBody : [];
+    $cnkSource = $_SERVER['REQUEST_METHOD'] === 'POST' ? ($apiBody['cnk'] ?? '') : ($_GET['cnk'] ?? '');
+    $cnk = is_scalar($cnkSource) ? preg_replace('/[ .-]/', '', trim((string) $cnkSource)) : '';
+    if (!is_string($cnk) || preg_match('/^[0-9]{7}$/D', $cnk) !== 1) {
+        $respond(400, ['error' => 'invalid']);
+    }
+    try {
+        $requestedAction = (string) ($apiBody['action'] ?? '');
+        $product = grompil_company_product_find($companyId, $cnk);
+        if ($product === null && $_SERVER['REQUEST_METHOD'] === 'POST' && $requestedAction === 'add') {
+            $token = (string) ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+            if ($token === '' || !hash_equals(csrf_token(), $token)) {
+                $respond(403, ['error' => 'csrf']);
+            }
+            $locationCode = trim(is_scalar($apiBody['location_code'] ?? null) ? (string) $apiBody['location_code'] : '');
+            $locationDescription = trim(is_scalar($apiBody['description'] ?? null) ? (string) $apiBody['description'] : '');
+            if ($locationCode === '' || strlen($locationCode) > 80 || strlen($locationDescription) > 160) {
+                $respond(422, ['error' => 'invalid']);
+            }
+            $catalogProduct = null;
+            foreach (grompil_company_product_catalog_search($cnk, 1) as $catalogRow) {
+                if ((string) ($catalogRow['cnk'] ?? '') === $cnk) {
+                    $catalogProduct = $catalogRow;
+                    break;
+                }
+            }
+            if ($catalogProduct === null) {
+                $respond(404, ['error' => 'not_found']);
+            }
+            db_query_params(
+                'company_products.dispensing_location_register_product',
+                'INSERT INTO ct_company_products (company_id, cnk, description, created_by_user_code, updated_by_user_code)
+                 VALUES ($1, $2, $3, $4, $4) ON CONFLICT (company_id, cnk) DO NOTHING',
+                [$companyId, $cnk, (string) ($catalogProduct['description'] ?? ''), $userCode]
+            );
+            $product = grompil_company_product_find($companyId, $cnk);
+        }
+        if ($product === null) {
+            if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+                $respond(200, ['locations' => [], 'stock' => '0', 'location_summary' => '']);
+            }
+            $respond(404, ['error' => 'not_found']);
+        }
+        $productId = (int) $product['id'];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $body = $apiBody;
+            $token = (string) ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+            if ($token === '' || !hash_equals(csrf_token(), $token)) {
+                $respond(403, ['error' => 'csrf']);
+            }
+            $action = (string) ($body['action'] ?? '');
+            if ($action === 'add' || $action === 'update') {
+                $locationCode = trim(is_scalar($body['location_code'] ?? null) ? (string) $body['location_code'] : '');
+                $description = trim(is_scalar($body['description'] ?? null) ? (string) $body['description'] : '');
+                if ($locationCode === '' || strlen($locationCode) > 80 || strlen($description) > 160) {
+                    $respond(422, ['error' => 'invalid']);
+                }
+                if ($action === 'add') {
+                    $saved = db_query_params(
+                        'company_products.dispensing_location_add',
+                        'INSERT INTO dt_company_product_locations (company_id, company_product_id, location_code, description)
+                         VALUES ($1, $2, $3, $4)',
+                        [$companyId, $productId, $locationCode, $description]
+                    );
+                } else {
+                    $locationId = filter_var($body['location_id'] ?? 0, FILTER_VALIDATE_INT);
+                    if (!is_int($locationId) || $locationId <= 0) {
+                        $respond(422, ['error' => 'invalid']);
+                    }
+                    $saved = db_query_params(
+                        'company_products.dispensing_location_update',
+                        'UPDATE dt_company_product_locations SET location_code=$4, description=$5, updated_at=now()
+                         WHERE company_id=$1 AND company_product_id=$2 AND id=$3 AND is_active',
+                        [$companyId, $productId, $locationId, $locationCode, $description]
+                    );
+                    if (!$saved || pg_affected_rows($saved) === 0) {
+                        $respond(404, ['error' => 'not_found']);
+                    }
+                }
+                if (!$saved) {
+                    $respond(500, ['error' => 'failed']);
+                }
+            } elseif ($action === 'remove') {
+                $locationId = filter_var($body['location_id'] ?? 0, FILTER_VALIDATE_INT);
+                if (!is_int($locationId) || $locationId <= 0) {
+                    $respond(422, ['error' => 'invalid']);
+                }
+                $saved = db_query_params(
+                    'company_products.dispensing_location_remove',
+                    'UPDATE dt_company_product_locations SET is_active=FALSE, updated_at=now()
+                     WHERE company_id=$1 AND company_product_id=$2 AND id=$3 AND is_active
+                       AND COALESCE((SELECT SUM(quantity_delta) FROM st_company_product_stock_movements
+                                     WHERE company_id=$1 AND company_product_id=$2 AND location_id=$3), 0) = 0',
+                    [$companyId, $productId, $locationId]
+                );
+                if (!$saved || pg_affected_rows($saved) === 0) {
+                    $respond(409, ['error' => 'location_in_use']);
+                }
+            } else {
+                $respond(422, ['error' => 'invalid']);
+            }
+        } elseif ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+            header('Allow: GET, POST');
+            $respond(405, ['error' => 'method_not_allowed']);
+        }
+
+        $locationResult = db_query_params(
+            'company_products.dispensing_locations',
+            'SELECT location.id, location.location_code, location.description,
+                    COALESCE(SUM(movement.quantity_delta), 0)::TEXT AS current_stock
+             FROM dt_company_product_locations location
+             LEFT JOIN st_company_product_stock_movements movement
+               ON movement.company_id=location.company_id AND movement.company_product_id=location.company_product_id
+              AND movement.location_id=location.id
+             WHERE location.company_id=$1 AND location.company_product_id=$2 AND location.is_active
+             GROUP BY location.id ORDER BY location.sort_order, lower(location.location_code), location.id',
+            [$companyId, $productId]
+        );
+        $locations = [];
+        while ($locationResult && $row = pg_fetch_assoc($locationResult)) {
+            $locations[] = [
+                'id' => (int) $row['id'],
+                'location_code' => (string) $row['location_code'],
+                'description' => (string) $row['description'],
+                'current_stock' => (string) $row['current_stock'],
+            ];
+        }
+        $info = grompil_company_product_dispensing_info($companyId, [$cnk])[$cnk] ?? ['stock' => '0', 'locations' => ''];
+        $respond(200, ['locations' => $locations, 'stock' => $info['stock'], 'location_summary' => $info['locations']]);
+    } catch (Throwable $error) {
+        error_log('Company product location API failed: ' . $error->getMessage());
+        $respond(500, ['error' => 'failed']);
+    }
+}
 $rawSuggest = $_GET['catalog_suggest'] ?? '';
 if (is_scalar($rawSuggest) && (string) $rawSuggest === '1') {
     header('Content-Type: application/json; charset=utf-8');
