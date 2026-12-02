@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-11-19 10:52:55
- * @date_mut: Thu 2026-11-26
+ * @date_mut: Wed 2026-12-02
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -9,7 +9,7 @@
  * @copyright: gromPil SaaS - copyright 1981-present - Lieven Maus
  * @info_email: info@grompil.com
  *
- * @description: Platform-wide function-key assignments for the dispensing module.
+ * @description: Platform-wide function-key assignments scoped to application pages.
  *
  * https://dw.grompil.com/!saas/doku.php?id=broncode:src:admin:platform_dispensing_shortcuts
  */
@@ -34,6 +34,16 @@ if (!in_array($language, ['NL', 'FR', 'EN', 'DE'], true)) {
     $language = 'NL';
 }
 $actions = fn_dispensingShortcutActions();
+$moduleTargets = fn_dispensingShortcutModuleTargets();
+$modulePath = is_scalar($_GET['module'] ?? $_POST['module_path'] ?? null)
+    ? trim((string) ($_GET['module'] ?? $_POST['module_path'] ?? 'dispense.php'))
+    : 'dispense.php';
+if (!in_array($modulePath, $moduleTargets, true)) {
+    $modulePath = in_array('dispense.php', $moduleTargets, true) ? 'dispense.php' : (string) ($moduleTargets[0] ?? '');
+}
+$actionsForPage = $modulePath === 'dispense.php'
+    ? $actions
+    : array_intersect_key($actions, array_flip(['none', 'open_module', 'open_url', 'focus_element', 'click_element']));
 $slots = fn_dispensingShortcutSlots();
 $message = '';
 
@@ -50,6 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $actionKey = is_scalar($posted['action_key'] ?? null) ? (string) $posted['action_key'] : '';
         $moduleTarget = is_scalar($posted['module_target'] ?? null) ? trim((string) $posted['module_target']) : '';
         $urlTarget = is_scalar($posted['url_target'] ?? null) ? trim((string) $posted['url_target']) : '';
+        $elementId = is_scalar($posted['element_id'] ?? null) ? trim((string) $posted['element_id']) : '';
         $newTab = isset($posted['new_tab']) && is_scalar($posted['new_tab'])
             && in_array((string) $posted['new_tab'], ['1', 'true', 'on'], true);
         $moduleTargetValid = $actionKey !== 'open_module'
@@ -58,19 +69,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $actionKey = 'open_page:' . $moduleTarget;
         }
         $urlTargetValid = $actionKey !== 'open_url' || fn_isSafeDispensingShortcutUrl($urlTarget);
+        $elementTargetValid = !in_array($actionKey, ['focus_element', 'click_element'], true)
+            || preg_match('/^[A-Za-z][A-Za-z0-9_:.-]{0,99}$/D', $elementId) === 1;
         $title = is_scalar($posted['title'] ?? null) ? trim((string) $posted['title']) : '';
         $tooltip = is_scalar($posted['tooltip'] ?? null) ? trim((string) $posted['tooltip']) : '';
         $titleLength = function_exists('mb_strlen') ? mb_strlen($title) : strlen($title);
         $tooltipLength = function_exists('mb_strlen') ? mb_strlen($tooltip) : strlen($tooltip);
         $isModuleAction = fn_dispensingShortcutModulePath($actionKey) !== null;
-        if (!$moduleTargetValid || !$urlTargetValid || (!array_key_exists($actionKey, $actions) && !$isModuleAction) || strlen($actionKey) > 80 || $titleLength > 80 || $tooltipLength > 250) {
+        if (!$moduleTargetValid || !$urlTargetValid || !$elementTargetValid || (!array_key_exists($actionKey, $actionsForPage) && !$isModuleAction) || strlen($actionKey) > 80 || $titleLength > 80 || $tooltipLength > 250) {
             $valid = false;
         }
         $validated[$keyCode] = [
             'action_key' => $actionKey,
             'action_config' => $actionKey === 'open_url'
                 ? ['url' => $urlTarget, 'new_tab' => $newTab]
-                : [],
+                : (in_array($actionKey, ['focus_element', 'click_element'], true) ? ['element_id' => $elementId] : []),
             'title' => $title,
             'tooltip' => $tooltip,
         ];
@@ -79,7 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$valid) {
         $message = '<div class="alert alert-danger" role="alert">' . e(fn_t('platform_dispensing_shortcuts_invalid')) . '</div>';
     } else {
-        $configuration = fn_loadDispensingShortcutConfiguration();
+        $configuration = fn_loadDispensingShortcutConfiguration($modulePath);
         $saved = $configuration !== false;
         $transactionStarted = false;
         if ($saved) {
@@ -114,15 +127,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $result = db_query_params(
                     'platform_dispensing_shortcuts.save',
                     'INSERT INTO ft_platform_dispensing_function_keys
-                        (key_code, action_key, action_config, labels, updated_by_user_code, updated_at)
-                     VALUES ($1, $2, $3::jsonb, $4::jsonb, $5, now())
-                     ON CONFLICT (key_code) DO UPDATE
+                        (module_path, key_code, action_key, action_config, labels, updated_by_user_code, updated_at)
+                     VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, now())
+                     ON CONFLICT (module_path, key_code) DO UPDATE
                      SET action_key = EXCLUDED.action_key,
                          action_config = EXCLUDED.action_config,
                          labels = EXCLUDED.labels,
                          updated_by_user_code = EXCLUDED.updated_by_user_code,
                          updated_at = now()',
-                    [$keyCode, $validated[$keyCode]['action_key'], $actionConfigJson, $labelsJson, (string) $currentUser['user_code']]
+                    [$modulePath, $keyCode, $validated[$keyCode]['action_key'], $actionConfigJson, $labelsJson, (string) $currentUser['user_code']]
                 );
             } catch (GrompilDatabaseQueryException) {
                 $result = false;
@@ -144,32 +157,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$configuration = fn_loadDispensingShortcutConfiguration();
+$configuration = fn_loadDispensingShortcutConfiguration($modulePath);
 if ($configuration === false) {
     $configuration = [];
     $message = '<div class="alert alert-danger" role="alert">' . e(fn_t('platform_settings_unavailable')) . '</div>';
 }
 
-$moduleTargets = fn_dispensingShortcutModuleTargets();
 $moduleTargetOptions = '';
 foreach ($moduleTargets as $moduleTarget) {
     $moduleTargetOptions .= '<option value="' . e($moduleTarget) . '"></option>';
 }
+$modulePageOptions = '';
+foreach ($moduleTargets as $moduleTarget) {
+    $modulePageOptions .= '<option value="' . e($moduleTarget) . '"' . ($moduleTarget === $modulePath ? ' selected' : '')
+        . '>' . e($moduleTarget) . '</option>';
+}
 $rowsByLayer = ['normal' => '', 'ctrl' => '', 'shift' => ''];
 foreach ($slots as $slot) {
     $keyCode = $slot['key_code'];
-    $config = $configuration[$keyCode] ?? ['action_key' => 'none', 'labels' => []];
+    $config = $configuration[$keyCode] ?? ['action_key' => 'none', 'action_config' => [], 'labels' => []];
     $storedActionKey = (string) ($config['action_key'] ?? 'none');
     $storedActionConfig = is_array($config['action_config'] ?? null) ? $config['action_config'] : [];
     $storedModuleTarget = fn_dispensingShortcutModulePath($storedActionKey);
     $actionKey = $storedModuleTarget !== null
         ? 'open_module'
-        : (array_key_exists($storedActionKey, $actions) ? $storedActionKey : 'none');
+        : (array_key_exists($storedActionKey, $actionsForPage) ? $storedActionKey : 'none');
     $actionDefaults = $actions[$actionKey] ?? $actions['none'];
     $labels = $config['labels'][$language] ?? [];
     $labels = is_array($labels) ? $labels : [];
     $selectedOptions = '';
-    foreach ($actions as $optionKey => $action) {
+    foreach ($actionsForPage as $optionKey => $action) {
         $selected = $optionKey === $actionKey ? ' selected' : '';
         $optionLabel = match ($optionKey) {
             'none' => fn_t($action['title']),
@@ -180,6 +197,9 @@ foreach ($slots as $slot) {
                 ? (string) $storedActionConfig['url']
                 : fn_t($action['title']),
             'open_company_website' => 'index.php?c={company_slug}',
+            'focus_element', 'click_element' => $optionKey === $actionKey && ($storedActionConfig['element_id'] ?? '') !== ''
+                ? (string) $storedActionConfig['element_id']
+                : fn_t($action['title']),
             default => 'assets/dispensing.js · ' . $optionKey,
         };
         $selectedOptions .= '<option value="' . e($optionKey) . '"'
@@ -198,6 +218,8 @@ foreach ($slots as $slot) {
         'shortcut_module_target_visibility' => $actionKey === 'open_module' ? '' : 'd-none',
         'shortcut_url_target_visibility' => $actionKey === 'open_url' ? '' : 'd-none',
         'shortcut_url_target_value' => e((string) ($storedActionConfig['url'] ?? '')),
+        'shortcut_element_target_visibility' => in_array($actionKey, ['focus_element', 'click_element'], true) ? '' : 'd-none',
+        'shortcut_element_id_value' => e((string) ($storedActionConfig['element_id'] ?? '')),
         'shortcut_url_target_aria_label' => e(fn_t('platform_dispensing_shortcuts_url_target')),
         'shortcut_url_target_placeholder' => e(fn_t('platform_dispensing_shortcuts_url_placeholder')),
         'shortcut_new_tab_checked' => ($storedActionConfig['new_tab'] ?? true) === true ? ' checked' : '',
@@ -230,13 +252,19 @@ echo fn_templateRender('platform_dispensing_shortcuts.html', [
     'platform_dispensing_shortcuts_url_help' => fn_t('platform_dispensing_shortcuts_url_help'),
     'platform_dispensing_shortcuts_title_label' => fn_t('platform_dispensing_shortcuts_title_label'),
     'platform_dispensing_shortcuts_tooltip' => fn_t('platform_dispensing_shortcuts_tooltip'),
+    'platform_dispensing_shortcuts_page' => fn_t('platform_dispensing_shortcuts_page'),
+    'platform_dispensing_shortcuts_default_none' => fn_t('platform_dispensing_shortcuts_default_none'),
+    'function_key_element_id_placeholder' => fn_t('function_key_element_id_placeholder'),
+    'function_key_element_id_help' => fn_t('function_key_element_id_help'),
     'platform_settings_save' => fn_t('save'),
     'shortcut_label_language' => e($language),
+    'module_path_value' => e($modulePath),
     '_csrf_field_html' => csrf_field(),
     '_message_html' => $message,
     '_normal_rows_html' => $rowsByLayer['normal'],
     '_ctrl_rows_html' => $rowsByLayer['ctrl'],
     '_shift_rows_html' => $rowsByLayer['shift'],
     '_module_target_options_html' => $moduleTargetOptions,
+    '_module_page_options_html' => $modulePageOptions,
 ]);
 page_end();

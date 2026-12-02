@@ -914,4 +914,19 @@ body {
 .customer-deceased-check{display:inline-flex;align-items:center;gap:.2rem;white-space:nowrap}.customer-deceased-check .form-check-input{margin:0}.customer-deceased-check .form-check-label{font-weight:700;color:#526c67}.customer-deceased-option{background-color:#f4eeee!important;border-color:#dfcaca!important;color:#533b3b!important}.customer-deceased-option .text-secondary,.customer-deceased-date{color:#765f5f!important}
 .user-context-label{max-width:min(36vw,22rem);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:576px){.user-context-label{max-width:30vw;font-size:.7rem!important}}
 
-:root {
+body:has(.app-function-bar){padding-bottom:6rem}
+.app-function-bar{position:fixed;z-index:1030;inset:auto 0 0;padding:.35rem .75rem .45rem;background:#173b52;color:#fff;box-shadow:0 -3px 14px #122b3a30}
+.app-function-bar__hint{font-size:.66rem;line-height:1.2;color:#d2e1e8;text-align:center;margin-bottom:.25rem}
+.app-function-bar__touch-controls{display:flex;justify-content:center;gap:.35rem;margin-bottom:.35rem}
+.app-function-bar__layer-select{padding:.22rem .7rem;border:1px solid #ffffff50;border-radius:999px;background:#ffffff12;color:#fff;font-size:.76rem}
+.app-function-bar__layer-select.is-active{background:#fff;color:#173b52;font-weight:700}
+.app-function-bar.has-touch-controls .app-function-bar__hint{display:none}
+.app-function-bar__layer{display:grid;grid-template-columns:repeat(12,minmax(4.25rem,1fr));gap:.25rem;overflow-x:auto}
+.app-function-key{min-width:0;min-height:2.65rem;padding:.18rem .3rem;border:1px solid #ffffff40;border-radius:.35rem;background:#ffffff12;color:#fff;text-align:center}
+.app-function-key:hover,.app-function-key:focus-visible{background:#ffffff27;border-color:#fff;outline-color:#8bd5ff}
+.app-function-key__code,.app-function-key__title{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-function-key__code{font-size:.65rem;font-weight:750;color:#d4e5ec}
+.app-function-key__title{font-size:.72rem}
+.app-function-key[data-action-key="none"]{opacity:.55}
+@media(max-width:760px){.app-function-bar__layer{grid-template-columns:repeat(12,minmax(4.5rem,1fr))}.app-function-bar__hint{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+@media(hover:none) and (pointer:coarse){body:has(.app-function-bar){padding-bottom:7rem}}

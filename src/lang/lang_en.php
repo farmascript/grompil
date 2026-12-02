@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-10-22 21:20:11
- * @date_mut: Sun 2026-11-29 20:21:49
+ * @date_mut: Wed 2026-12-02
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -133,8 +133,10 @@ $arrSubst = array (
   'platform_settings_invalid' => 'Choose 1 to 10 requests and a period of 1 to 1440 minutes.',
   'platform_settings_saved' => 'System parameters saved.',
   'platform_settings_unavailable' => 'System parameters are temporarily unavailable. Check whether the database update has been applied.',
-  'platform_dispensing_shortcuts_title' => 'Dispensing function keys',
-  'platform_dispensing_shortcuts_intro' => 'Assign actions to F1–F12, Ctrl+F1–Ctrl+F12 and Shift+F1–Shift+F12. You can assign a built-in action, a registered module page, or a web address. Titles and tooltips are configured for the selected language.',
+  'platform_dispensing_shortcuts_title' => 'Function keys per page',
+  'platform_dispensing_shortcuts_intro' => 'Configure F1–F12 and Ctrl+F1–Ctrl+F12 for each page. The platform administrator also sets the defaults for Shift+F1–Shift+F12; company administrators can override those Shift keys per company.',
+  'platform_dispensing_shortcuts_page' => 'Page',
+  'platform_dispensing_shortcuts_default_none' => 'New and unconfigured keys default to Unassigned.',
   'platform_dispensing_shortcuts_language' => 'Labels for the current language:',
   'platform_dispensing_shortcuts_normal' => 'F1–F12',
   'platform_dispensing_shortcuts_ctrl' => 'Ctrl+F1–Ctrl+F12',
@@ -151,6 +153,18 @@ $arrSubst = array (
   'platform_dispensing_shortcuts_tooltip' => 'Tooltip',
   'platform_dispensing_shortcuts_saved' => 'Function-key assignments saved.',
   'platform_dispensing_shortcuts_invalid' => 'Check the actions and web addresses. Use only HTTP(S) addresses or internal paths; keep titles under 81 and tooltips under 251 characters.',
+  'function_key_action_focus_element' => 'Focus an input',
+  'function_key_action_focus_element_help' => 'Focus an input by entering its HTML id.',
+  'function_key_action_click_element' => 'Activate a button',
+  'function_key_action_click_element_help' => 'Activate a button on this page by its HTML id.',
+  'function_key_element_id_placeholder' => 'Element HTML id',
+  'function_key_element_id_help' => 'Enter the id attribute without the # character.',
+  'company_function_keys_title' => 'Company function keys',
+  'company_function_keys_intro' => 'Company administrators can configure Shift+F1–Shift+F12 per page. Leave a key set to Inherit to use the platform assignment.',
+  'company_function_keys_action' => 'Configure function keys',
+  'company_function_keys_saved' => 'Company function keys saved.',
+  'function_key_company_inherit' => 'Inherit platform setting',
+  'function_key_company_inherit_help' => 'No company override; this Shift key uses the platform assignment for this page.',
   'platform_leave_company' => 'Back to platform administration',
   'platform_leave_company_warning' => 'You will remain signed in as a platform administrator. The active company context will also be cleared in other tabs in this browser. Continue?',
   'platform_context_for' => 'For:',

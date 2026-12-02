@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-10-22 21:20:11
- * @date_mut: Sun 2026-11-29 20:21:49
+ * @date_mut: Wed 2026-12-02
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -133,8 +133,10 @@ $arrSubst = array (
   'platform_settings_invalid' => 'Choisissez de 1 à 10 demandes et une période de 1 à 1440 minutes.',
   'platform_settings_saved' => 'Les paramètres système ont été enregistrés.',
   'platform_settings_unavailable' => 'Les paramètres système sont temporairement indisponibles. Vérifiez si la mise à jour de la base de données a été appliquée.',
-  'platform_dispensing_shortcuts_title' => 'Touches de fonction du module de délivrance',
-  'platform_dispensing_shortcuts_intro' => 'Attribuez des actions aux touches F1–F12, Ctrl+F1–Ctrl+F12 et Maj+F1–Maj+F12. Vous pouvez choisir une action intégrée, une page de module enregistrée ou une adresse web. Les titres et info-bulles sont définis pour la langue sélectionnée.',
+  'platform_dispensing_shortcuts_title' => 'Touches de fonction par page',
+  'platform_dispensing_shortcuts_intro' => 'Configurez F1–F12 et Ctrl+F1–Ctrl+F12 pour chaque page. L’administrateur de la plateforme définit aussi les valeurs par défaut de Maj+F1–Maj+F12 ; les administrateurs de société peuvent remplacer ces touches Maj pour leur société.',
+  'platform_dispensing_shortcuts_page' => 'Page',
+  'platform_dispensing_shortcuts_default_none' => 'Les nouvelles touches et celles qui ne sont pas configurées ont par défaut la fonction Non attribuée.',
   'platform_dispensing_shortcuts_language' => 'Libellés pour la langue actuelle :',
   'platform_dispensing_shortcuts_normal' => 'F1–F12',
   'platform_dispensing_shortcuts_ctrl' => 'Ctrl+F1–Ctrl+F12',
@@ -151,6 +153,18 @@ $arrSubst = array (
   'platform_dispensing_shortcuts_tooltip' => 'Info-bulle',
   'platform_dispensing_shortcuts_saved' => 'Les raccourcis sont enregistrés.',
   'platform_dispensing_shortcuts_invalid' => 'Vérifiez les actions et les adresses web. Utilisez uniquement HTTP(S) ou des chemins internes ; limitez les titres à 80 caractères et les info-bulles à 250 caractères.',
+  'function_key_action_focus_element' => 'Placer le focus dans un champ',
+  'function_key_action_focus_element_help' => 'Placez le curseur dans un champ en indiquant son identifiant HTML.',
+  'function_key_action_click_element' => 'Activer un bouton',
+  'function_key_action_click_element_help' => 'Activez un bouton de cette page à l’aide de son identifiant HTML.',
+  'function_key_element_id_placeholder' => 'Identifiant HTML de l’élément',
+  'function_key_element_id_help' => 'Saisissez l’attribut id sans le caractère #.',
+  'company_function_keys_title' => 'Touches de fonction de la société',
+  'company_function_keys_intro' => 'Les administrateurs de société peuvent configurer Maj+F1–Maj+F12 par page. Choisissez Hériter pour utiliser le réglage de la plateforme.',
+  'company_function_keys_action' => 'Configurer les touches de fonction',
+  'company_function_keys_saved' => 'Les touches de fonction de la société ont été enregistrées.',
+  'function_key_company_inherit' => 'Hériter du réglage de la plateforme',
+  'function_key_company_inherit_help' => 'Aucun réglage de société : cette touche Maj utilise le réglage de la plateforme pour cette page.',
   'platform_leave_company' => 'Retour à l’administration de la plateforme',
   'platform_leave_company_warning' => 'Vous resterez connecté en tant qu’administrateur de la plateforme. Le contexte de société sera également quitté dans les autres onglets de ce navigateur. Continuer ?',
   'platform_context_for' => 'Pour :',

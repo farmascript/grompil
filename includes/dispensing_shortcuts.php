@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-11-19 10:52:55
- * @date_mut: Thu 2026-11-26
+ * @date_mut: Wed 2026-12-02
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -60,6 +60,8 @@ function fn_dispensingShortcutActions(): array
         'open_module' => ['title' => 'dispensing_shortcut_open_module', 'tooltip' => 'dispensing_shortcut_open_module_help'],
         'open_url' => ['title' => 'dispensing_shortcut_open_url', 'tooltip' => 'dispensing_shortcut_open_url_help'],
         'open_company_website' => ['title' => 'dispensing_shortcut_company_website', 'tooltip' => 'dispensing_shortcut_company_website_help'],
+        'focus_element' => ['title' => 'function_key_action_focus_element', 'tooltip' => 'function_key_action_focus_element_help'],
+        'click_element' => ['title' => 'function_key_action_click_element', 'tooltip' => 'function_key_action_click_element_help'],
     ];
 }
 
@@ -145,13 +147,15 @@ function fn_dispensingShortcutModulePath(string $actionKey): ?string
  *
  * @return array<string, array{action_key:string, action_config:array, labels:array}>|false The resulting data.
  */
-function fn_loadDispensingShortcutConfiguration(): array|false
+function fn_loadDispensingShortcutConfiguration(string $modulePath = 'dispense.php'): array|false
 {
     try {
         $result = db_query_params(
             'dispensing.shortcuts.load',
             'SELECT key_code, action_key, action_config, labels
-             FROM ft_platform_dispensing_function_keys'
+             FROM ft_platform_dispensing_function_keys
+             WHERE module_path = $1',
+            [$modulePath]
         );
     } catch (GrompilDatabaseQueryException) {
         return false;
@@ -171,4 +175,161 @@ function fn_loadDispensingShortcutConfiguration(): array|false
         ];
     }
     return $configuration;
+}
+
+/**
+ * Load company-specific Shift function-key overrides for one page.
+ *
+ * @param int $companyId The active company identifier.
+ * @param string $modulePath The registered application page.
+ * @return array<string, array{action_key:string, action_config:array, labels:array}>|false
+ */
+function fn_loadCompanyFunctionKeyOverrides(int $companyId, string $modulePath): array|false
+{
+    try {
+        $result = db_query_params(
+            'company_function_keys.load',
+            'SELECT key_code, action_key, action_config, labels
+             FROM ct_company_dispensing_function_keys
+             WHERE company_id = $1 AND module_path = $2',
+            [$companyId, $modulePath]
+        );
+    } catch (GrompilDatabaseQueryException) {
+        return false;
+    }
+    if (!$result) {
+        return false;
+    }
+
+    $configuration = [];
+    while ($row = pg_fetch_assoc($result)) {
+        $labels = json_decode((string) ($row['labels'] ?? '{}'), true);
+        $actionConfig = json_decode((string) ($row['action_config'] ?? '{}'), true);
+        $configuration[(string) $row['key_code']] = [
+            'action_key' => (string) $row['action_key'],
+            'action_config' => is_array($actionConfig) ? $actionConfig : [],
+            'labels' => is_array($labels) ? $labels : [],
+        ];
+    }
+    return $configuration;
+}
+
+/**
+ * Resolve platform defaults and company overrides for the active page.
+ *
+ * @param string $modulePath The registered application page.
+ * @param int $companyId The active company identifier, or zero in platform context.
+ * @return array<string, array{action_key:string, action_config:array, labels:array}>|false
+ */
+function fn_loadEffectiveFunctionKeyConfiguration(string $modulePath, int $companyId = 0): array|false
+{
+    $configuration = fn_loadDispensingShortcutConfiguration($modulePath);
+    if ($configuration === false) {
+        return false;
+    }
+    if ($companyId < 1) {
+        return $configuration;
+    }
+    $overrides = fn_loadCompanyFunctionKeyOverrides($companyId, $modulePath);
+    if ($overrides === false) {
+        return false;
+    }
+    foreach ($overrides as $keyCode => $override) {
+        $configuration[$keyCode] = $override;
+    }
+    return $configuration;
+}
+
+/**
+ * Resolve the registered PHP page serving the current request.
+ *
+ * @return ?string The registered page path, or null when the request is not a module page.
+ */
+function fn_currentFunctionKeyModulePath(): ?string
+{
+    $targets = fn_dispensingShortcutModuleTargets();
+    $scriptFile = realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? ''));
+    $root = defined('GROMPIL_ROOT') ? realpath(GROMPIL_ROOT) : false;
+    if (is_string($scriptFile) && is_string($root)) {
+        $prefix = rtrim($root, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+        if (str_starts_with(strtolower($scriptFile), strtolower($prefix))) {
+            $relativePath = str_replace(DIRECTORY_SEPARATOR, '/', substr($scriptFile, strlen($prefix)));
+            if (in_array($relativePath, $targets, true)) {
+                return $relativePath;
+            }
+        }
+    }
+
+    $scriptName = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? ''));
+    $basename = basename($scriptName);
+    return in_array($basename, $targets, true) ? $basename : null;
+}
+
+/**
+ * Render the shared fixed function-key bar for an application page.
+ *
+ * @param string $modulePath The registered application page.
+ * @param ?array $company The active company context.
+ * @return string The rendered navigation bar.
+ */
+function fn_renderPageFunctionKeyBar(string $modulePath, ?array $company): string
+{
+    $configuration = fn_loadEffectiveFunctionKeyConfiguration($modulePath, (int) ($company['id'] ?? 0));
+    if ($configuration === false) {
+        $configuration = [];
+    }
+    $actions = fn_dispensingShortcutActions();
+    $language = strtoupper((string) ($_SESSION['language'] ?? 'NL'));
+    $layers = ['normal' => '', 'ctrl' => '', 'shift' => ''];
+    foreach (fn_dispensingShortcutSlots() as $slot) {
+        $shortcut = $configuration[$slot['key_code']] ?? ['action_key' => 'none', 'action_config' => [], 'labels' => []];
+        $storedActionKey = (string) ($shortcut['action_key'] ?? 'none');
+        $moduleTarget = fn_dispensingShortcutModulePath($storedActionKey);
+        $actionKey = $moduleTarget !== null
+            ? $storedActionKey
+            : (array_key_exists($storedActionKey, $actions) ? $storedActionKey : 'none');
+        if ($modulePath !== 'dispense.php'
+            && !in_array($actionKey, ['none', 'open_url', 'open_company_website', 'focus_element', 'click_element'], true)
+            && $moduleTarget === null) {
+            $actionKey = 'none';
+        }
+        $actionDefinitionKey = $moduleTarget !== null ? 'open_module' : $actionKey;
+        $actionDefinition = $actions[$actionDefinitionKey] ?? $actions['none'];
+        $labelsByLanguage = is_array($shortcut['labels'] ?? null) ? $shortcut['labels'] : [];
+        $labels = is_array($labelsByLanguage[$language] ?? null) ? $labelsByLanguage[$language] : [];
+        $title = trim((string) ($labels['title'] ?? '')) ?: fn_t($actionDefinition['title']);
+        $tooltip = trim((string) ($labels['tooltip'] ?? '')) ?: fn_t($actionDefinition['tooltip']);
+        $actionConfig = is_array($shortcut['action_config'] ?? null) ? $shortcut['action_config'] : [];
+        if ($actionKey === 'open_company_website') {
+            $actionConfig = [
+                'url' => fn_appBaseHref() . 'index.php?c=' . rawurlencode((string) ($company['slug'] ?? '')),
+                'new_tab' => true,
+            ];
+        }
+        $ariaKey = $slot['layer'] === 'ctrl'
+            ? 'Control+F' . $slot['number']
+            : ($slot['layer'] === 'shift' ? 'Shift+F' . $slot['number'] : 'F' . $slot['number']);
+        $layers[$slot['layer']] .= fn_templateRender('function_key_button.html', [
+            'shortcut_key_code' => e($slot['key_code']),
+            'shortcut_action_key' => e($actionKey),
+            'shortcut_action_config' => e((string) json_encode($actionConfig, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)),
+            'shortcut_aria_key' => e($ariaKey),
+            'shortcut_accessible_label' => e($slot['key_label'] . ': ' . $title . '. ' . $tooltip),
+            'shortcut_key_label' => e($slot['key_label']),
+            'shortcut_title' => e($title),
+            'shortcut_tooltip' => e($tooltip),
+        ]);
+    }
+
+    return fn_templateRender('function_key_bar.html', [
+        'dispensing_shortcuts_bar_aria' => e(fn_t('dispensing_shortcuts_bar_aria')),
+        'dispensing_shortcuts_bar_help' => e(fn_t('dispensing_shortcuts_bar_help')),
+        'dispensing_shortcuts_touch_layers_aria' => e(fn_t('dispensing_shortcuts_touch_layers_aria')),
+        'dispensing_shortcuts_layer_normal' => e(fn_t('dispensing_shortcuts_layer_normal')),
+        'dispensing_shortcuts_layer_ctrl' => e(fn_t('dispensing_shortcuts_layer_ctrl')),
+        'dispensing_shortcuts_layer_shift' => e(fn_t('dispensing_shortcuts_layer_shift')),
+        '_normal_function_keys_html' => $layers['normal'],
+        '_ctrl_function_keys_html' => $layers['ctrl'],
+        '_shift_function_keys_html' => $layers['shift'],
+    ]);
 }

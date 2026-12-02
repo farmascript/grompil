@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-10-22 21:20:11
- * @date_mut: Sun 2026-11-29 20:21:49
+ * @date_mut: Wed 2026-12-02
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -133,8 +133,10 @@ $arrSubst = array (
   'platform_settings_invalid' => 'Kies 1 tot 10 aanvragen en een periode van 1 tot 1440 minuten.',
   'platform_settings_saved' => 'De systeemparameters zijn opgeslagen.',
   'platform_settings_unavailable' => 'De systeemparameters zijn tijdelijk niet beschikbaar. Controleer of de database-update is uitgevoerd.',
-  'platform_dispensing_shortcuts_title' => 'Functietoetsen aflevermodule',
-  'platform_dispensing_shortcuts_intro' => 'Wijs acties toe aan F1–F12, Ctrl+F1–Ctrl+F12 en Shift+F1–Shift+F12. Je kunt een ingebouwde actie, een geregistreerde modulepagina of een webadres toewijzen. Titels en tooltips stel je in voor de geselecteerde taal.',
+  'platform_dispensing_shortcuts_title' => 'Functietoetsen per pagina',
+  'platform_dispensing_shortcuts_intro' => 'Stel per pagina de toetsen F1–F12 en Ctrl+F1–Ctrl+F12 in. De platformbeheerder beheert ook de standaard voor Shift+F1–Shift+F12; bedrijfsbeheerders kunnen die laatste toetsen per bedrijf overschrijven.',
+  'platform_dispensing_shortcuts_page' => 'Pagina',
+  'platform_dispensing_shortcuts_default_none' => 'Nieuwe en niet-ingestelde toetsen hebben standaard de functie Geen functie.',
   'platform_dispensing_shortcuts_language' => 'Labels voor de huidige taal:',
   'platform_dispensing_shortcuts_normal' => 'F1–F12',
   'platform_dispensing_shortcuts_ctrl' => 'Ctrl+F1–Ctrl+F12',
@@ -151,6 +153,18 @@ $arrSubst = array (
   'platform_dispensing_shortcuts_tooltip' => 'Tooltip',
   'platform_dispensing_shortcuts_saved' => 'De functietoetsen zijn opgeslagen.',
   'platform_dispensing_shortcuts_invalid' => 'Controleer de acties en webadressen. Gebruik alleen HTTP(S)-adressen of interne paden; houd titels onder 81 en tooltips onder 251 tekens.',
+  'function_key_action_focus_element' => 'Focus naar invoerveld',
+  'function_key_action_focus_element_help' => 'Plaats de cursor in een invoerveld door het HTML-id in te vullen.',
+  'function_key_action_click_element' => 'Knop activeren',
+  'function_key_action_click_element_help' => 'Activeer een knop op deze pagina met het HTML-id.',
+  'function_key_element_id_placeholder' => 'HTML-id van het element',
+  'function_key_element_id_help' => 'Vul het id-attribuut in, zonder #-teken.',
+  'company_function_keys_title' => 'Eigen functietoetsen',
+  'company_function_keys_intro' => 'Bedrijfsbeheerders kunnen Shift+F1–Shift+F12 per pagina instellen. Laat een toets op Overnemen staan om de platforminstelling te gebruiken.',
+  'company_function_keys_action' => 'Functietoetsen instellen',
+  'company_function_keys_saved' => 'De bedrijfsfunctietoetsen zijn opgeslagen.',
+  'function_key_company_inherit' => 'Platforminstelling overnemen',
+  'function_key_company_inherit_help' => 'Geen bedrijfsinstelling; de Shift-toets gebruikt de platforminstelling voor deze pagina.',
   'platform_leave_company' => 'Terug naar platformbeheer',
   'platform_leave_company_warning' => 'Je blijft ingelogd als platformbeheerder. De actieve company wordt ook in andere tabbladen van deze browser verlaten. Doorgaan?',
   'platform_context_for' => 'Voor:',

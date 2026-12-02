@@ -5,8 +5,15 @@
     <p class="text-secondary">@platform_dispensing_shortcuts_intro@</p>
 </div>
 @_message_html@
+<form method="get" class="card shadow-sm mb-3">
+    <div class="card-body d-flex align-items-end gap-3 flex-wrap">
+        <div><label class="form-label" for="function-key-page">@platform_dispensing_shortcuts_page@</label><select class="form-select" id="function-key-page" name="module" onchange="this.form.submit()">@_module_page_options_html@</select></div>
+        <span class="text-secondary small">@platform_dispensing_shortcuts_default_none@</span>
+    </div>
+</form>
 <form method="post" class="card shadow-sm">
     @_csrf_field_html@
+    <input type="hidden" name="module_path" value="@module_path_value@">
     <div class="card-body">
         <p class="text-secondary">@platform_dispensing_shortcuts_language@ <strong>@shortcut_label_language@</strong></p>
         <datalist id="dispensing-shortcut-module-targets">@_module_target_options_html@</datalist>
@@ -51,14 +58,18 @@
         const modulePath = target.querySelector('input');
         const urlTarget = row.querySelector('[data-url-target-wrap]');
         const urlInput = urlTarget.querySelector('input[type="text"]');
+        const elementTarget = row.querySelector('[data-element-target-wrap]');
+        const elementId = elementTarget.querySelector('input');
         const title = row.querySelector('input[name$="[title]"]');
         const tooltip = row.querySelector('input[name$="[tooltip]"]');
         const update = () => {
             const option = action.selectedOptions[0];
             const isModule = action.value === 'open_module';
             const isUrl = action.value === 'open_url';
+            const isElement = action.value === 'focus_element' || action.value === 'click_element';
             target.classList.toggle('d-none', !isModule);
             urlTarget.classList.toggle('d-none', !isUrl);
+            elementTarget.classList.toggle('d-none', !isElement);
             title.placeholder = option.dataset.defaultTitle || '';
             tooltip.placeholder = option.dataset.defaultTooltip || '';
             if (isModule) {
@@ -70,6 +81,7 @@
         action.addEventListener('change', update);
         modulePath.addEventListener('input', update);
         urlInput.addEventListener('input', update);
+        elementId.addEventListener('input', update);
         update();
     });
 </script>

@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-10-22 21:20:11
- * @date_mut: Sun 2026-11-29 20:21:49
+ * @date_mut: Wed 2026-12-02
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -133,8 +133,10 @@ $arrSubst = array (
   'platform_settings_invalid' => 'Wählen Sie 1 bis 10 Anfragen und einen Zeitraum von 1 bis 1440 Minuten.',
   'platform_settings_saved' => 'Systemparameter gespeichert.',
   'platform_settings_unavailable' => 'Systemparameter sind vorübergehend nicht verfügbar. Prüfen Sie, ob das Datenbankupdate ausgeführt wurde.',
-  'platform_dispensing_shortcuts_title' => 'Funktionstasten für die Abgabe',
-  'platform_dispensing_shortcuts_intro' => 'Weisen Sie F1–F12, Strg+F1–Strg+F12 und Umschalt+F1–Umschalt+F12 Aktionen zu. Sie können eine integrierte Aktion, eine registrierte Modulseite oder eine Webadresse zuweisen. Titel und Tooltips werden für die ausgewählte Sprache gepflegt.',
+  'platform_dispensing_shortcuts_title' => 'Funktionstasten pro Seite',
+  'platform_dispensing_shortcuts_intro' => 'Konfigurieren Sie F1–F12 und Strg+F1–Strg+F12 für jede Seite. Der Plattformadministrator legt auch die Standardbelegung für Umschalt+F1–Umschalt+F12 fest; Unternehmensadministratoren können diese Umschalttasten je Unternehmen überschreiben.',
+  'platform_dispensing_shortcuts_page' => 'Seite',
+  'platform_dispensing_shortcuts_default_none' => 'Neue und nicht konfigurierte Tasten haben standardmäßig die Funktion Nicht zugewiesen.',
   'platform_dispensing_shortcuts_language' => 'Beschriftungen für die aktuelle Sprache:',
   'platform_dispensing_shortcuts_normal' => 'F1–F12',
   'platform_dispensing_shortcuts_ctrl' => 'Strg+F1–Strg+F12',
@@ -151,6 +153,18 @@ $arrSubst = array (
   'platform_dispensing_shortcuts_tooltip' => 'Tooltip',
   'platform_dispensing_shortcuts_saved' => 'Die Funktionstasten wurden gespeichert.',
   'platform_dispensing_shortcuts_invalid' => 'Prüfen Sie die Aktionen und Webadressen. Verwenden Sie nur HTTP(S)-Adressen oder interne Pfade; Titel dürfen höchstens 80 und Tooltips höchstens 250 Zeichen enthalten.',
+  'function_key_action_focus_element' => 'Eingabefeld fokussieren',
+  'function_key_action_focus_element_help' => 'Setzen Sie den Cursor in ein Eingabefeld, indem Sie dessen HTML-id angeben.',
+  'function_key_action_click_element' => 'Schaltfläche aktivieren',
+  'function_key_action_click_element_help' => 'Aktivieren Sie eine Schaltfläche auf dieser Seite über ihre HTML-id.',
+  'function_key_element_id_placeholder' => 'HTML-id des Elements',
+  'function_key_element_id_help' => 'Geben Sie das id-Attribut ohne #-Zeichen ein.',
+  'company_function_keys_title' => 'Unternehmens-Funktionstasten',
+  'company_function_keys_intro' => 'Unternehmensadministratoren können Umschalt+F1–Umschalt+F12 pro Seite konfigurieren. Wählen Sie Übernehmen, um die Plattformbelegung zu verwenden.',
+  'company_function_keys_action' => 'Funktionstasten konfigurieren',
+  'company_function_keys_saved' => 'Die Funktionstasten des Unternehmens wurden gespeichert.',
+  'function_key_company_inherit' => 'Plattformbelegung übernehmen',
+  'function_key_company_inherit_help' => 'Keine Unternehmensbelegung: Diese Umschalttaste verwendet die Plattformbelegung für diese Seite.',
   'platform_leave_company' => 'Zurück zur Plattformverwaltung',
   'platform_leave_company_warning' => 'Sie bleiben als Plattformadministrator angemeldet. Der aktive Unternehmenskontext wird auch in den anderen Tabs dieses Browsers beendet. Fortfahren?',
   'platform_context_for' => 'Für:',

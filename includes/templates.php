@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-10-14 21:01:27
- * @date_mut: Fri 2026-11-27 12:51:00
+ * @date_mut: Wed 2026-12-02
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -872,6 +872,9 @@ function fn_companyStoreThemeOptions(string $selected = 'default'): string
 function page_start(string $title, array $user, bool $fullWidth = false): void
 {
     $company = current_company_context($user);
+    $GLOBALS['grompilPageUser'] = $user;
+    $GLOBALS['grompilPageCompany'] = $company;
+    $GLOBALS['grompilPageFunctionKeyModule'] = fn_currentFunctionKeyModulePath();
     if (!isset($_SESSION['bookmark_sync_nonce']) || !is_string($_SESSION['bookmark_sync_nonce'])
         || preg_match('/^[a-f0-9]{32}$/', $_SESSION['bookmark_sync_nonce']) !== 1) {
         $_SESSION['bookmark_sync_nonce'] = bin2hex(random_bytes(16));
@@ -966,6 +969,13 @@ function page_start(string $title, array $user, bool $fullWidth = false): void
  */
 function page_end(): void
 {
+    $functionKeyModule = $GLOBALS['grompilPageFunctionKeyModule'] ?? null;
+    $functionKeyBarHtml = is_string($functionKeyModule)
+        ? fn_renderPageFunctionKeyBar($functionKeyModule, $GLOBALS['grompilPageCompany'] ?? null)
+        : '';
+    if ($functionKeyBarHtml !== '') {
+        echo $functionKeyBarHtml;
+    }
     $ipHtml = '';
     if (!empty($GLOBALS['grompilPageFooterShowIp'])) {
         $ipAddress = grompil_client_ip_address();
@@ -977,6 +987,9 @@ function page_end(): void
         . '<span>&copy; 1981–' . e(date('Y')) . ' Grompil</span>' . $ipHtml
         . '</div></footer>';
     echo fn_templateRender('cookie_footer.html');
+    if ($functionKeyBarHtml !== '' && $functionKeyModule !== 'dispense.php') {
+        echo '<script src="' . e(fn_appBaseHref() . 'assets/function-keys.js?v=1') . '"></script>';
+    }
     echo fn_templateRender('html_foot.html');
 }
 

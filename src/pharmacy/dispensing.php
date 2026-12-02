@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-11-12 11:07:02
- * @date_mut: Sun 2026-11-29 21:40:05
+ * @date_mut: Wed 2026-12-02
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -1075,65 +1075,6 @@ $patientPanelHtml = fn_moduleTemplateRender('dispensing', 'dispensing_patient_pa
         'dispense_status_key' => e($dispenseStatusKey),
     ]);
 
-$shortcutConfiguration = fn_loadDispensingShortcutConfiguration();
-$shortcutConfiguration = $shortcutConfiguration === false ? [] : $shortcutConfiguration;
-$shortcutActions = fn_dispensingShortcutActions();
-$shortcutLanguage = strtoupper((string) ($_SESSION['language'] ?? 'NL'));
-$functionKeysByLayer = ['normal' => '', 'ctrl' => '', 'shift' => ''];
-foreach (fn_dispensingShortcutSlots() as $shortcutSlot) {
-    $keyCode = $shortcutSlot['key_code'];
-    $shortcut = $shortcutConfiguration[$keyCode] ?? ['action_key' => 'none', 'labels' => []];
-    $storedActionKey = (string) ($shortcut['action_key'] ?? 'none');
-    $actionConfig = is_array($shortcut['action_config'] ?? null) ? $shortcut['action_config'] : [];
-    if ($storedActionKey === 'open_company_website') {
-        $actionConfig = [
-            'url' => fn_appBaseHref() . 'index.php?c=' . rawurlencode((string) ($company['slug'] ?? '')),
-            'new_tab' => true,
-        ];
-    }
-    $moduleTarget = fn_dispensingShortcutModulePath($storedActionKey);
-    $actionKey = $moduleTarget !== null
-        ? $storedActionKey
-        : (array_key_exists($storedActionKey, $shortcutActions) ? $storedActionKey : 'none');
-    $actionDefinitionKey = $moduleTarget !== null ? 'open_module' : $actionKey;
-    $labels = $shortcut['labels'][$shortcutLanguage] ?? [];
-    $labels = is_array($labels) ? $labels : [];
-    $shortcutTitle = trim((string) ($labels['title'] ?? ''));
-    if ($shortcutTitle === '') {
-        $shortcutTitle = fn_t($shortcutActions[$actionDefinitionKey]['title']);
-    }
-    $shortcutTooltip = trim((string) ($labels['tooltip'] ?? ''));
-    if ($shortcutTooltip === '') {
-        $shortcutTooltip = fn_t($shortcutActions[$actionDefinitionKey]['tooltip']);
-    }
-    $ariaKey = $shortcutSlot['layer'] === 'ctrl'
-        ? 'Control+F' . $shortcutSlot['number']
-        : ($shortcutSlot['layer'] === 'shift'
-            ? 'Shift+F' . $shortcutSlot['number']
-            : 'F' . $shortcutSlot['number']);
-    $functionKeysByLayer[$shortcutSlot['layer']] .= fn_moduleTemplateRender('dispensing', 'dispensing_function_key.html', [
-        'shortcut_key_code' => $keyCode,
-        'shortcut_action_key' => $actionKey,
-        'shortcut_action_config' => (string) json_encode($actionConfig, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
-        'shortcut_aria_key' => $ariaKey,
-        'shortcut_accessible_label' => $shortcutSlot['key_label'] . ': ' . $shortcutTitle . '. ' . $shortcutTooltip,
-        'shortcut_key_label' => $shortcutSlot['key_label'],
-        'shortcut_title' => $shortcutTitle,
-        'shortcut_tooltip' => $shortcutTooltip,
-    ]);
-}
-$functionBarHtml = fn_moduleTemplateRender('dispensing', 'dispensing_function_bar.html', [
-    'dispensing_shortcuts_bar_aria' => fn_t('dispensing_shortcuts_bar_aria'),
-    'dispensing_shortcuts_bar_help' => fn_t('dispensing_shortcuts_bar_help'),
-    'dispensing_shortcuts_touch_layers_aria' => fn_t('dispensing_shortcuts_touch_layers_aria'),
-    'dispensing_shortcuts_layer_normal' => fn_t('dispensing_shortcuts_layer_normal'),
-    'dispensing_shortcuts_layer_ctrl' => fn_t('dispensing_shortcuts_layer_ctrl'),
-    'dispensing_shortcuts_layer_shift' => fn_t('dispensing_shortcuts_layer_shift'),
-    '_normal_function_keys_html' => $functionKeysByLayer['normal'],
-    '_ctrl_function_keys_html' => $functionKeysByLayer['ctrl'],
-    '_shift_function_keys_html' => $functionKeysByLayer['shift'],
-]);
-
 $dispensingTemplateVariant = fn_moduleTemplateVariant('dispensing');
 $dispensingAssetPaths = [
     GROMPIL_ROOT . '/assets/dispensing.css',
@@ -1347,7 +1288,6 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     '_dispense_brand_html' => $companyBrandHtml,
     '_dispense_company_admin_dashboard_html' => $companyDashboardLinkHtml,
     '_dispense_alert_html' => $messageHtml,
-    '_dispense_function_bar_html' => $functionBarHtml,
     '_dispense_patient_actions_html' => $addPatientButtonHtml,
     '_dispense_patient_panel_html' => $patientPanelHtml,
 ]);

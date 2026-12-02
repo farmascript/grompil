@@ -1,0 +1,58 @@
+<div class="mb-4">
+    <h1 class="h2">@company_function_keys_title@</h1>
+    <p class="text-secondary">@company_function_keys_intro@</p>
+</div>
+@_message_html@
+<form method="get" class="card shadow-sm mb-3">
+    <div class="card-body d-flex align-items-end gap-3 flex-wrap">
+        <div><label class="form-label" for="company-function-key-page">@company_function_keys_page@</label><select class="form-select" id="company-function-key-page" name="module" onchange="this.form.submit()">@_module_page_options_html@</select></div>
+        <span class="text-secondary small">@company_function_keys_inherit_help@</span>
+    </div>
+</form>
+<form method="post" class="card shadow-sm">
+    @_csrf_field_html@
+    <input type="hidden" name="module_path" value="@module_path_value@">
+    <div class="card-body">
+        <p class="text-secondary">@company_name@ · @company_function_keys_shift@</p>
+        <datalist id="company-function-key-module-targets">@_module_target_options_html@</datalist>
+        <div class="table-responsive">
+            <table class="table align-middle mb-4">
+                <thead><tr><th>@platform_dispensing_shortcuts_key@</th><th>@platform_dispensing_shortcuts_action@</th><th>@platform_dispensing_shortcuts_title_label@</th><th>@platform_dispensing_shortcuts_tooltip@</th></tr></thead>
+                <tbody>@_shift_rows_html@</tbody>
+            </table>
+        </div>
+        <button class="btn btn-primary" type="submit">@platform_settings_save@</button>
+    </div>
+</form>
+<script>
+    document.querySelectorAll('[data-shortcut-row]').forEach((row) => {
+        const action = row.querySelector('select[name$="[action_key]"]');
+        const moduleWrap = row.querySelector('[data-module-target-wrap]');
+        const modulePath = moduleWrap.querySelector('input');
+        const urlWrap = row.querySelector('[data-url-target-wrap]');
+        const urlInput = urlWrap.querySelector('input[type="text"]');
+        const elementWrap = row.querySelector('[data-element-target-wrap]');
+        const elementId = elementWrap.querySelector('input');
+        const title = row.querySelector('input[name$="[title]"]');
+        const tooltip = row.querySelector('input[name$="[tooltip]"]');
+        const update = () => {
+            const option = action.selectedOptions[0];
+            const isModule = action.value === 'open_module';
+            const isUrl = action.value === 'open_url';
+            const isElement = action.value === 'focus_element' || action.value === 'click_element';
+            moduleWrap.classList.toggle('d-none', !isModule);
+            urlWrap.classList.toggle('d-none', !isUrl);
+            elementWrap.classList.toggle('d-none', !isElement);
+            title.placeholder = option.dataset.defaultTitle || '';
+            tooltip.placeholder = option.dataset.defaultTooltip || '';
+            if (isModule) option.textContent = modulePath.value.trim() || option.dataset.actionDisplay || '';
+            else if (isUrl) option.textContent = urlInput.value.trim() || option.dataset.actionDisplay || '';
+            else if (isElement) option.textContent = elementId.value.trim() || option.dataset.actionDisplay || '';
+        };
+        action.addEventListener('change', update);
+        modulePath.addEventListener('input', update);
+        urlInput.addEventListener('input', update);
+        elementId.addEventListener('input', update);
+        update();
+    });
+</script>

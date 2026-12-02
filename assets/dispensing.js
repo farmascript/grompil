@@ -2630,6 +2630,15 @@
                 return;
             }
 
+            if (actionKey === 'focus_element' || actionKey === 'click_element') {
+                const elementId = String(actionConfig.element_id || '');
+                if (!/^[A-Za-z][A-Za-z0-9_:.-]{0,99}$/.test(elementId)) return;
+                const element = document.getElementById(elementId);
+                if (actionKey === 'focus_element' && element instanceof HTMLElement && typeof element.focus === 'function') element.focus();
+                if (actionKey === 'click_element' && element instanceof HTMLElement && typeof element.click === 'function') element.click();
+                return;
+            }
+
             switch (actionKey) {
                 case 'focus_customer_search':
                     patientInput?.focus();

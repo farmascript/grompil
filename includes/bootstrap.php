@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-10-14 19:34:29
- * @date_mut: Thu 2026-11-26
+ * @date_mut: Wed 2026-12-02
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -839,6 +839,7 @@ function verify_csrf(): void
 
 require_once __DIR__ . '/module_access.php';
 require_once __DIR__ . '/templates.php';
+require_once __DIR__ . '/dispensing_shortcuts.php';
 $platformAuthenticatorPath = __DIR__ . '/platform_authenticator.php';
 if (is_file($platformAuthenticatorPath)) {
     require_once $platformAuthenticatorPath;

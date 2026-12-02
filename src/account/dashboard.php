@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-10-14 19:35:56
- * @date_mut: Sun 2026-11-29
+ * @date_mut: Wed 2026-12-02
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -20,6 +20,9 @@ require GROMPIL_ROOT . '/includes/bootstrap.php';
 $user = require_login();
 $company = require_company_context($user);
 if (!grompil_is_company_administrator($user, $company)) {
+    if (grompil_can_access_module('dispense.php', $user, $company)) {
+        redirect('dispense.php');
+    }
     redirect('index.php?c=' . rawurlencode((string) $company['slug']));
 }
 page_start(fn_t('nav_dashboard'), $user);
@@ -47,6 +50,13 @@ if (grompil_can_access_module('company-profile.php', $user, $company)) {
         'module_name' => fn_t('company_profile_title'),
         'module_description' => fn_t('company_profile_intro'),
         'module_action' => fn_t('company_profile_action'),
+    ]);
+}
+if (grompil_can_access_module('company-function-keys.php', $user, $company)) {
+    $cards .= fn_templateRender('dashboard_company_function_keys.html', [
+        'module_name' => fn_t('company_function_keys_title'),
+        'module_description' => fn_t('company_function_keys_intro'),
+        'module_action' => fn_t('company_function_keys_action'),
     ]);
 }
 
