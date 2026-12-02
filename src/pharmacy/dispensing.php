@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-11-12 11:07:02
- * @date_mut: Wed 2026-12-02 20:36:00
+ * @date_mut: Wed 2026-12-02 21:00:00
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -1220,6 +1220,9 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     'dispense_posology_error' => fn_t('dispense_posology_error'),
     'dispense_posology_favorite_added' => fn_t('dispense_posology_favorite_added'),
     'dispense_posology_favorite_removed' => fn_t('dispense_posology_favorite_removed'),
+    'dispense_posology_link_cnk' => fn_t('dispense_posology_link_cnk'),
+    'dispense_posology_update_cnk' => fn_t('dispense_posology_update_cnk'),
+    'dispense_posology_linked_cnk' => fn_t('dispense_posology_linked_cnk'),
     'dispense_caregiver_search' => fn_t('dispense_caregiver_search'),
     'dispense_caregiver_minimum' => fn_t('dispense_caregiver_minimum'),
     'dispense_caregiver_unavailable' => fn_t('dispense_caregiver_unavailable'),

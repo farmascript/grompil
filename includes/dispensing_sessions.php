@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-11-20 11:24:48
- * @date_mut: Wed 2026-12-02
+ * @date_mut: Wed 2026-12-02 21:00:00
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -830,10 +830,23 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             if (!in_array($languageCode, ['NL', 'FR', 'EN', 'DE'], true)) {
                 $languageCode = 'NL';
             }
+            $cnk = trim((string) ($payload['cnk'] ?? ''));
+            $cnkPosology = null;
+            if (preg_match('/^[0-9]{7}$/D', $cnk) === 1) {
+                $cnkResult = db_query_params(
+                    'dispensing.posology_cnk_get',
+                    'SELECT posology_text, language_code FROM dt_posology_templates
+                     WHERE company_id = $1 AND cnk = $2 AND language_code = $3 AND is_active',
+                    [$companyId, $cnk, $languageCode]
+                );
+                if ($cnkRow = pg_fetch_assoc($cnkResult)) {
+                    $cnkPosology = ['text' => (string) $cnkRow['posology_text'], 'language_code' => (string) $cnkRow['language_code']];
+                }
+            }
             $favoritesResult = db_query_params(
                 'dispensing.posology_templates_list',
                 'SELECT id, posology_text FROM dt_posology_templates
-                 WHERE company_id = $1 AND language_code = $2 AND is_active
+                 WHERE company_id = $1 AND language_code = $2 AND is_active AND cnk IS NULL
                  ORDER BY id DESC LIMIT 100',
                 [$companyId, $languageCode]
             );
@@ -860,7 +873,35 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             while ($row = pg_fetch_assoc($recentResult)) {
                 $recent[] = (string) $row['posology_text'];
             }
-            $respond(['favorites' => $favorites, 'recent' => $recent]);
+            $respond(['favorites' => $favorites, 'recent' => $recent, 'cnk_posology' => $cnkPosology]);
+        }
+
+        if ($action === 'posology_cnk_save') {
+            $cnk = trim((string) ($payload['cnk'] ?? ''));
+            $posologyText = trim((string) ($payload['posology_text'] ?? ''));
+            $languageCode = strtoupper(trim((string) ($payload['language_code'] ?? $_SESSION['language'] ?? 'NL')));
+            $posologyLength = function_exists('mb_strlen') ? mb_strlen($posologyText, 'UTF-8') : strlen($posologyText);
+            if (preg_match('/^[0-9]{7}$/D', $cnk) !== 1 || $posologyText === '' || $posologyLength > 1000
+                || !in_array($languageCode, ['NL', 'FR', 'EN', 'DE'], true)) {
+                $respond(['error' => 'invalid_posology'], 400);
+            }
+            $saved = db_query_params(
+                'dispensing.posology_cnk_save',
+                'INSERT INTO dt_posology_templates (
+                    company_id, cnk, language_code, posology_text, created_by_user_code
+                 ) VALUES ($1, $2, $3, $4, $5)
+                 ON CONFLICT (company_id, cnk, language_code) WHERE cnk IS NOT NULL DO UPDATE SET
+                    posology_text = EXCLUDED.posology_text,
+                    is_active = TRUE
+                 RETURNING cnk, language_code, posology_text',
+                [$companyId, $cnk, $languageCode, $posologyText, $actorCode]
+            );
+            $row = pg_fetch_assoc($saved);
+            $respond(['cnk_posology' => [
+                'cnk' => (string) $row['cnk'],
+                'language_code' => (string) $row['language_code'],
+                'text' => (string) $row['posology_text'],
+            ]]);
         }
 
         if ($action === 'posology_template_save') {
@@ -875,7 +916,7 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                 'dispensing.posology_template_save',
                 'INSERT INTO dt_posology_templates (company_id, language_code, posology_text, created_by_user_code)
                  VALUES ($1, $2, $3, $4)
-                 ON CONFLICT (company_id, language_code, posology_text)
+                 ON CONFLICT (company_id, language_code, posology_text) WHERE cnk IS NULL
                  DO UPDATE SET is_active = TRUE
                  RETURNING id, posology_text',
                 [$companyId, $languageCode, $posologyText, $actorCode]
@@ -892,7 +933,7 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             $deleted = db_query_params(
                 'dispensing.posology_template_delete',
                 'UPDATE dt_posology_templates SET is_active = FALSE
-                 WHERE id = $1 AND company_id = $2 AND is_active RETURNING id',
+                 WHERE id = $1 AND company_id = $2 AND is_active AND cnk IS NULL RETURNING id',
                 [$templateId, $companyId]
             );
             $respond(['deleted' => pg_affected_rows($deleted) === 1]);

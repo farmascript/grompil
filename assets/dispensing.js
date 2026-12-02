@@ -289,9 +289,14 @@
     const posologyError = document.querySelector('[data-posology-error]');
     const posologyFeedback = document.querySelector('[data-posology-feedback]');
     const posologySave = document.querySelector('[data-posology-save]');
+    const posologyCnkSave = document.querySelector('[data-posology-cnk-save]');
     const posologyFavoriteSave = document.querySelector('[data-posology-favorite-save]');
     const posologyFavoriteDelete = document.querySelector('[data-posology-favorite-delete]');
     let editingPosologyLine = null;
+    let posologyCnkMapping = null;
+    let posologyTextBaseline = '';
+    let posologyTextChanged = false;
+    let lineAlreadyHadPosology = false;
     let posologyFavoriteRows = [];
     let posologyRecentRows = [];
     const lineCaregiverWrap = document.querySelector('[data-line-caregiver-wrap]');
@@ -2215,11 +2220,43 @@
         posologySearch?.setAttribute('aria-expanded', 'true');
     }
 
-    async function loadPosologyChoices() {
+    function updatePosologyCnkButton() {
+        if (!posologyCnkSave || !posologyText) return;
+        const currentText = posologyText.value.trim();
+        const mappedText = String(posologyCnkMapping?.text || '').trim();
+        if (mappedText && currentText === mappedText) {
+            posologyCnkSave.textContent = posologyCnkSave.dataset.linkedLabel || '';
+            posologyCnkSave.disabled = true;
+            return;
+        }
+        if (mappedText && posologyTextChanged) {
+            posologyCnkSave.textContent = posologyCnkSave.dataset.updateLabel || '';
+        } else {
+            posologyCnkSave.textContent = posologyCnkSave.dataset.linkLabel || '';
+        }
+        posologyCnkSave.disabled = currentText === '';
+    }
+
+    function notePosologyTextChange() {
+        if (!posologyText) return;
+        posologyTextChanged = posologyText.value !== posologyTextBaseline;
+        updatePosologyCnkButton();
+    }
+
+    async function loadPosologyChoices(allowCnkPrefill = false) {
         const languageCode = String(posologyLanguage?.value || page.dataset.lang || 'NL').toUpperCase();
-        const options = await sessionRequest('posology_options', { language_code: languageCode });
+        const options = await sessionRequest('posology_options', {
+            language_code: languageCode,
+            cnk: editingPosologyLine?.cnk || '',
+        });
         posologyFavoriteRows = options.favorites || [];
         posologyRecentRows = options.recent || [];
+        posologyCnkMapping = options.cnk_posology || null;
+        if (allowCnkPrefill && !posologyTextChanged && !lineAlreadyHadPosology && posologyText) {
+            posologyText.value = posologyCnkMapping?.text || '';
+            posologyTextBaseline = posologyText.value;
+        }
+        notePosologyTextChange();
         renderPosologyChoices();
     }
 
@@ -2227,6 +2264,10 @@
         if (!posologyModalElement || !posologyText || !posologyLanguage || !window.bootstrap || product.pending) return;
         editingPosologyLine = product;
         posologyText.value = product.posology_text || '';
+        lineAlreadyHadPosology = Boolean(product.posology_text);
+        posologyTextBaseline = posologyText.value;
+        posologyTextChanged = false;
+        posologyCnkMapping = null;
         posologyLanguage.value = product.posology_language_code || String(page.dataset.lang || 'NL').toUpperCase();
         if (posologyTitle) {
             const productName = (language === 'fr' ? product.name_fr : product.name_nl)
@@ -2236,10 +2277,11 @@
         setPosologyError();
         if (posologyFeedback) posologyFeedback.textContent = '';
         if (posologyFavoriteDelete) posologyFavoriteDelete.disabled = true;
+        updatePosologyCnkButton();
         bootstrap.Modal.getOrCreateInstance(posologyModalElement).show();
         try {
             await sessionReady;
-            await loadPosologyChoices();
+            await loadPosologyChoices(true);
         } catch {
             setPosologyError(t.posologyError || '');
         }
@@ -2255,11 +2297,13 @@
             const recent = posologyRecentRows[Number.parseInt(value.slice(7), 10)];
             if (recent && posologyText) posologyText.value = recent;
         }
+        notePosologyTextChange();
         if (posologyFavoriteDelete) posologyFavoriteDelete.disabled = !value.startsWith('favorite:');
     });
+    posologyText?.addEventListener('input', notePosologyTextChange);
     posologySearch?.addEventListener('input', renderPosologyChoices);
     posologyLanguage?.addEventListener('change', () => {
-        void loadPosologyChoices().catch(() => setPosologyError(t.posologyError || ''));
+        void loadPosologyChoices(true).catch(() => setPosologyError(t.posologyError || ''));
     });
     posologyFavoriteSave?.addEventListener('click', async () => {
         const text = posologyText?.value.trim() || '';
@@ -2322,6 +2366,28 @@
             setPosologyError(t.posologyError || '');
         } finally {
             posologySave.disabled = false;
+        }
+    });
+    posologyCnkSave?.addEventListener('click', async () => {
+        if (!editingPosologyLine || !posologyText || !posologyLanguage || !posologyCnkSave) return;
+        const text = posologyText.value.trim();
+        if (!text) return;
+        posologyCnkSave.disabled = true;
+        setPosologyError();
+        try {
+            const result = await sessionRequest('posology_cnk_save', {
+                cnk: editingPosologyLine.cnk,
+                posology_text: text,
+                language_code: posologyLanguage.value || 'NL',
+            });
+            posologyCnkMapping = result.cnk_posology || { text, language_code: posologyLanguage.value };
+            posologyTextBaseline = posologyText.value;
+            posologyTextChanged = false;
+            if (posologyFeedback) posologyFeedback.textContent = posologyCnkSave.dataset.linkedLabel || '';
+            updatePosologyCnkButton();
+        } catch {
+            setPosologyError(t.posologyError || '');
+            posologyCnkSave.disabled = false;
         }
     });
 
