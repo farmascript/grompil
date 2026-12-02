@@ -59,14 +59,14 @@ function grompil_company_product_catalog_union_sql(): string
     $parts = [];
     foreach (grompil_company_product_catalog_sources() as $source) {
         $parts[] = match ($source) {
-            'xt_prod' => "SELECT cnk, COALESCE(NULLIF(description_nl, ''), NULLIF(description_fr, ''), '') AS description FROM public.xt_prod",
-            'sam_products' => "SELECT cnk, COALESCE(NULLIF(prescription_name_nl, ''), NULLIF(name_nl, ''), NULLIF(official_name, ''), NULLIF(pack_display_nl, ''), NULLIF(prescription_name_fr, ''), NULLIF(name_fr, ''), '') AS description FROM public.xt_sam_public_products WHERE (amp_status = 'AUTHORIZED' AND ampp_status = 'AUTHORIZED') OR amp_status IS NULL OR ampp_status IS NULL",
-            'xt_chem' => "SELECT cnk, COALESCE(NULLIF(omschr, ''), '') AS description FROM public.xt_chem WHERE standaard = 'Y' AND taalcode IN ('N', 'F')",
+            'xt_prod' => "SELECT cnk, COALESCE(NULLIF(description_nl, ''), NULLIF(description_fr, ''), '') AS description, ''::TEXT AS package_display FROM public.xt_prod",
+            'sam_products' => "SELECT cnk, COALESCE(NULLIF(prescription_name_nl, ''), NULLIF(name_nl, ''), NULLIF(official_name, ''), NULLIF(pack_display_nl, ''), NULLIF(prescription_name_fr, ''), NULLIF(name_fr, ''), '') AS description, COALESCE(NULLIF(pack_display_nl, ''), NULLIF(pack_display_fr, ''), '') AS package_display FROM public.xt_sam_public_products WHERE (amp_status = 'AUTHORIZED' AND ampp_status = 'AUTHORIZED') OR amp_status IS NULL OR ampp_status IS NULL",
+            'xt_chem' => "SELECT cnk, COALESCE(NULLIF(omschr, ''), '') AS description, ''::TEXT AS package_display FROM public.xt_chem WHERE standaard = 'Y' AND taalcode IN ('N', 'F')",
         };
     }
     return $parts === []
-        ? "SELECT NULL::VARCHAR(7) AS cnk, NULL::TEXT AS description WHERE FALSE"
-        : 'SELECT cnk, MAX(description) AS description FROM (' . implode(' UNION ALL ', $parts) . ') catalog_rows GROUP BY cnk';
+        ? "SELECT NULL::VARCHAR(7) AS cnk, NULL::TEXT AS description, NULL::TEXT AS package_display WHERE FALSE"
+        : 'SELECT cnk, MAX(description) AS description, MAX(package_display) AS package_display FROM (' . implode(' UNION ALL ', $parts) . ') catalog_rows GROUP BY cnk';
 }
 
 /**
@@ -88,7 +88,7 @@ function grompil_company_product_catalog_search(string $query, int $limit = 25):
     $sql = grompil_company_product_catalog_union_sql();
     $result = db_query_params(
         'company_products.catalog_search',
-        "SELECT cnk, description FROM ({$sql}) catalog
+        "SELECT cnk, description, package_display FROM ({$sql}) catalog
          WHERE ($1 <> '' AND cnk = $1)
             OR (length($2) >= 3 AND strpos(lower(description), lower($2)) > 0)
          ORDER BY CASE WHEN cnk = $1 AND $1 <> '' THEN 0 ELSE 1 END, lower(description), cnk
@@ -97,7 +97,11 @@ function grompil_company_product_catalog_search(string $query, int $limit = 25):
     );
     $rows = [];
     while ($result && $row = pg_fetch_assoc($result)) {
-        $rows[] = ['cnk' => (string) $row['cnk'], 'description' => (string) $row['description']];
+        $rows[] = [
+            'cnk' => (string) $row['cnk'],
+            'description' => (string) $row['description'],
+            'package_display' => (string) ($row['package_display'] ?? ''),
+        ];
     }
     return $rows;
 }

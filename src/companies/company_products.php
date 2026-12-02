@@ -230,6 +230,7 @@ $productResult = db_query_params(
     'company_products.list',
     "SELECT cp.id, cp.cnk,
             COALESCE(NULLIF(catalog.description, ''), NULLIF(cp.description, ''), '') AS description,
+            COALESCE(catalog.package_display, '') AS package_display,
             COALESCE(stock.current_stock, 0) AS current_stock
      FROM ct_company_products cp
      LEFT JOIN ({$catalogSql}) catalog ON catalog.cnk=cp.cnk
@@ -252,6 +253,7 @@ if ($selectedId > 0) {
         'company_products.selected',
         "SELECT cp.id, cp.cnk,
                 COALESCE(NULLIF(catalog.description, ''), NULLIF(cp.description, ''), '') AS description,
+                COALESCE(catalog.package_display, '') AS package_display,
                 COALESCE(stock.current_stock, 0) AS current_stock,
                 COALESCE(settings.minimum_stock, 0) AS minimum_stock,
                 COALESCE(settings.reorder_threshold, 0) AS reorder_threshold,
@@ -295,18 +297,18 @@ $productRowsHtml = '';
 foreach ($companyProducts as $product) {
     $active = (int) $product['id'] === $selectedId;
     $productRowsHtml .= '<tr' . ($active ? ' class="table-primary"' : '') . '><td><code>' . e((string) $product['cnk']) . '</code></td>'
-        . '<td>' . e((string) ($product['description'] ?: '—')) . '</td><td class="text-end">' . e((string) $product['current_stock']) . '</td>'
+        . '<td>' . e((string) ($product['description'] ?: '—')) . '</td><td>' . e((string) $product['package_display']) . '</td><td class="text-end">' . e((string) $product['current_stock']) . '</td>'
         . '<td class="text-end"><a class="btn btn-sm btn-outline-primary" href="company-products.php?product_id=' . (int) $product['id'] . '">' . e(fn_t('company_products_manage')) . '</a></td></tr>';
 }
 if ($productRowsHtml === '') {
-    $productRowsHtml = '<tr><td colspan="4" class="text-center text-secondary py-3">' . e(fn_t('company_products_empty')) . '</td></tr>';
+    $productRowsHtml = '<tr><td colspan="5" class="text-center text-secondary py-3">' . e(fn_t('company_products_empty')) . '</td></tr>';
 }
 
 $catalogRowsHtml = '';
 $listedCnks = array_column($companyProducts, 'cnk');
 foreach ($catalogMatches as $match) {
     $alreadyAdded = in_array($match['cnk'], $listedCnks, true);
-    $catalogRowsHtml .= '<tr><td><code>' . e($match['cnk']) . '</code></td><td>' . e($match['description'] ?: '—') . '</td><td class="text-end">';
+    $catalogRowsHtml .= '<tr><td><code>' . e($match['cnk']) . '</code></td><td>' . e($match['description'] ?: '—') . '</td><td>' . e($match['package_display'] ?: '—') . '</td><td class="text-end">';
     if ($alreadyAdded) {
         $catalogRowsHtml .= '<span class="badge text-bg-secondary">' . e(fn_t('company_products_already_managed')) . '</span>';
     } else {
@@ -323,7 +325,7 @@ $catalogSearchHtml = '<section class="card shadow-sm mb-4"><div class="card-body
     . e(fn_t('company_products_search_placeholder')) . '"></div><div class="col-md-3"><button class="btn btn-outline-primary w-100" type="submit">' . e(fn_t('company_products_search')) . '</button></div></form>';
 if ($catalogMatches !== []) {
     $catalogSearchHtml .= '<div class="table-responsive mt-3"><table class="table table-sm table-striped align-middle mb-0"><thead><tr><th>CNK</th><th>'
-        . e(fn_t('company_products_description')) . '</th><th></th></tr></thead><tbody>' . $catalogRowsHtml . '</tbody></table></div>';
+        . e(fn_t('company_products_description')) . '</th><th>' . e(fn_t('company_products_packaging')) . '</th><th></th></tr></thead><tbody>' . $catalogRowsHtml . '</tbody></table></div>';
 } elseif ($query !== '' && !$catalogError) {
     $catalogSearchHtml .= '<p class="text-secondary mt-3 mb-0">' . e(fn_t('company_products_no_catalog_results')) . '</p>';
 }
@@ -422,7 +424,8 @@ if ($selectedProduct) {
         . '<div class="col-md-9"><label class="form-label" for="price-restrictions">' . e(fn_t('company_products_legal_restrictions')) . '</label><input class="form-control" id="price-restrictions" name="legal_restrictions" maxlength="4000"></div>'
         . '<div class="col-12"><button class="btn btn-outline-primary" type="submit">' . e(fn_t('company_products_price_add')) . '</button></div></form></details></div></section>';
 
-    $detailsHtml = '<section class="mb-4"><h2 class="h4">' . e((string) $selectedProduct['description']) . ' <code class="fs-6">' . e((string) $selectedProduct['cnk']) . '</code></h2></section>'
+    $detailsHtml = '<section class="mb-4"><h2 class="h4">' . e((string) $selectedProduct['description']) . ' <code class="fs-6">' . e((string) $selectedProduct['cnk']) . '</code></h2>'
+        . ($selectedProduct['package_display'] !== '' ? '<p class="text-secondary mb-0">' . e(fn_t('company_products_packaging')) . ': ' . e((string) $selectedProduct['package_display']) . '</p>' : '') . '</section>'
         . $settingsForm . $locationsHtml . $movementHtml . $pricesHtml;
 }
 
@@ -437,6 +440,7 @@ echo fn_templateRender('company_products.html', [
     'company_products_list_title' => fn_t('company_products_list_title'),
     'company_products_current_stock' => fn_t('company_products_current_stock'),
     'company_products_description' => fn_t('company_products_description'),
+    'company_products_packaging' => fn_t('company_products_packaging'),
     'company_products_manage' => fn_t('company_products_manage'),
 ]);
 page_end();

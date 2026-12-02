@@ -1300,6 +1300,7 @@ $arrSubst = array (
   'company_products_search_placeholder' => 'CNK oder mindestens 3 Buchstaben',
   'company_products_search' => 'Suchen',
   'company_products_description' => 'Bezeichnung',
+  'company_products_packaging' => 'Packungsgröße',
   'company_products_add' => 'Hinzufügen',
   'company_products_manual_add' => 'CNK manuell hinzufügen',
   'company_products_already_managed' => 'Bereits verwaltet',
