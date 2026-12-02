@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-11-25
- * @date_mut: Sat 2026-11-28 10:39:09
+ * @date_mut: Wed 2026-12-02
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -391,14 +391,21 @@ if ($notes === []) {
     foreach ($notes as $note) {
         $wikiPageId = trim((string) ($note['wiki_page_id'] ?? ''));
         $displayId = $wikiPageId !== '' ? $wikiPageId : (string) $note['id'];
-        $wikiLink = $wikiPageId !== '' ? fn_dokuwikiIcon('users', $wikiPageId) : '';
-        $messageHtml = (string) $note['message']['html'];
-        if ($wikiLink !== '') {
-            $messageHtml = preg_replace('~</(p|li)>~i', $wikiLink . '</$1>', $messageHtml) ?? $messageHtml;
-            if (!preg_match('~</(?:p|li)>~i', $messageHtml)) {
-                $messageHtml .= $wikiLink;
+        $wikiLink = '';
+        if ($wikiPageId !== '') {
+            $wikiUrl = fn_dokuwikiUrl('users', $wikiPageId);
+            if ($wikiUrl !== '') {
+                $wikiLabel = fn_t('release_notes_wiki_link');
+                $wikiLink = '<a class="btn btn-sm btn-outline-primary" href="' . e($wikiUrl)
+                    . '" target="_blank" rel="noopener noreferrer" title="' . e($wikiLabel)
+                    . '" aria-label="' . e($wikiLabel) . '">'
+                    . '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
+                    . '<path d="M3 2.75h8.5a1.75 1.75 0 0 1 1.75 1.75v9H4.25A2.25 2.25 0 0 1 2 11.25V3.75A1 1 0 0 1 3 2.75Z"/>'
+                    . '<path d="M2 11.25A2.25 2.25 0 0 1 4.25 9H13.25M5 5.5h5.5M5 7.25h4"/>'
+                    . '</svg></a>';
             }
         }
+        $messageHtml = (string) $note['message']['html'];
         $adminActions = '';
         if ($isPublisher) {
             $editUrl = 'release-notes.php?' . http_build_query([
@@ -416,6 +423,13 @@ if ($notes === []) {
                 . '<button class="btn btn-sm btn-outline-danger" type="submit" title="' . e(fn_t('release_notes_delete'))
                 . '" aria-label="' . e(fn_t('release_notes_delete')) . '"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
                 . '<path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/><path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1 0-2H5.5l.5-.5h4l.5.5h3A1 1 0 0 1 14.5 3M4 4v9a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4z"/></svg></button></form></div>';
+        }
+        if ($wikiLink !== '') {
+            if ($adminActions !== '') {
+                $adminActions = str_replace('<div class="d-flex gap-2 ms-auto">', '<div class="d-flex gap-2 ms-auto">' . $wikiLink, $adminActions);
+            } else {
+                $adminActions = '<div class="d-flex gap-2 ms-auto">' . $wikiLink . '</div>';
+            }
         }
         echo '<article class="card mb-3"><div class="card-body"><div class="d-flex align-items-center gap-2 small text-secondary mb-2">'
             . '<strong class="text-body">' . e($displayId) . '</strong> · '
