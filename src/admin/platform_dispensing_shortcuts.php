@@ -145,9 +145,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             foreach ($targetModulePaths as $targetModulePath) {
                 if ($targetModulePath !== $modulePath) {
                     $targetAction = (string) ($propagationConfigurations[$targetModulePath][$keyCode]['action_key'] ?? 'none');
-                    if ($targetAction !== 'none') {
-                        continue;
+                    if (fn_dispensingShortcutActionAvailableOnPage($targetAction, $targetModulePath)) {
+                        if ($targetAction !== 'none') {
+                            continue;
+                        }
+                    } else {
+                        // Keep the stored unsupported action as the conflict guard value below.
                     }
+                    $replaceableAction = $targetAction;
+                } else {
+                    $replaceableAction = 'none';
                 }
                 try {
                     $result = db_query_params(
@@ -161,8 +168,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                              labels = EXCLUDED.labels,
                              updated_by_user_code = EXCLUDED.updated_by_user_code,
                              updated_at = now()
-                         WHERE NOT $7::boolean OR ft_platform_dispensing_function_keys.action_key = \'none\'',
-                        [$targetModulePath, $keyCode, $validated[$keyCode]['action_key'], $actionConfigJson, $labelsJson, (string) $currentUser['user_code'], $targetModulePath !== $modulePath ? 'true' : 'false']
+                         WHERE NOT $7::boolean OR ft_platform_dispensing_function_keys.action_key = $8',
+                        [$targetModulePath, $keyCode, $validated[$keyCode]['action_key'], $actionConfigJson, $labelsJson, (string) $currentUser['user_code'], $targetModulePath !== $modulePath ? 'true' : 'false', $replaceableAction]
                     );
                 } catch (GrompilDatabaseQueryException) {
                     $result = false;

@@ -143,6 +143,22 @@ function fn_dispensingShortcutModulePath(string $actionKey): ?string
 }
 
 /**
+ * Determine whether a shortcut action is available on an application page.
+ *
+ * @param string $actionKey The configured action key.
+ * @param string $modulePath The page where the action is assigned.
+ * @return bool Whether the action can run on the page.
+ */
+function fn_dispensingShortcutActionAvailableOnPage(string $actionKey, string $modulePath): bool
+{
+    if ($modulePath === 'dispense.php' || fn_dispensingShortcutModulePath($actionKey) !== null) {
+        return true;
+    }
+
+    return in_array($actionKey, ['none', 'open_url', 'open_company_website', 'focus_element', 'click_element'], true);
+}
+
+/**
  * Load dispensing shortcut configuration.
  *
  * @return array<string, array{action_key:string, action_config:array, labels:array}>|false The resulting data.
@@ -288,9 +304,7 @@ function fn_renderPageFunctionKeyBar(string $modulePath, ?array $company): strin
         $actionKey = $moduleTarget !== null
             ? $storedActionKey
             : (array_key_exists($storedActionKey, $actions) ? $storedActionKey : 'none');
-        if ($modulePath !== 'dispense.php'
-            && !in_array($actionKey, ['none', 'open_url', 'open_company_website', 'focus_element', 'click_element'], true)
-            && $moduleTarget === null) {
+        if (!fn_dispensingShortcutActionAvailableOnPage($actionKey, $modulePath)) {
             $actionKey = 'none';
         }
         $actionDefinitionKey = $moduleTarget !== null ? 'open_module' : $actionKey;
