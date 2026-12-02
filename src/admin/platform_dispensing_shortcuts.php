@@ -95,6 +95,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $configuration = fn_loadDispensingShortcutConfiguration($modulePath);
         $saved = $configuration !== false;
+        $propagationConfigurations = [];
+        foreach ($slots as $slot) {
+            if (!$validated[$slot['key_code']]['propagate']) {
+                continue;
+            }
+            foreach ($moduleTargets as $targetModulePath) {
+                if ($targetModulePath === $modulePath || array_key_exists($targetModulePath, $propagationConfigurations)) {
+                    continue;
+                }
+                $targetConfiguration = fn_loadDispensingShortcutConfiguration($targetModulePath);
+                if ($targetConfiguration === false) {
+                    $saved = false;
+                    break 2;
+                }
+                $propagationConfigurations[$targetModulePath] = $targetConfiguration;
+            }
+        }
         $transactionStarted = false;
         if ($saved) {
             try {
@@ -126,6 +143,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $targetModulePaths = $validated[$keyCode]['propagate'] ? $moduleTargets : [$modulePath];
             foreach ($targetModulePaths as $targetModulePath) {
+                if ($targetModulePath !== $modulePath) {
+                    $targetAction = (string) ($propagationConfigurations[$targetModulePath][$keyCode]['action_key'] ?? 'none');
+                    if ($targetAction !== 'none') {
+                        continue;
+                    }
+                }
                 try {
                     $result = db_query_params(
                         'platform_dispensing_shortcuts.save',
@@ -137,8 +160,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                              action_config = EXCLUDED.action_config,
                              labels = EXCLUDED.labels,
                              updated_by_user_code = EXCLUDED.updated_by_user_code,
-                             updated_at = now()',
-                        [$targetModulePath, $keyCode, $validated[$keyCode]['action_key'], $actionConfigJson, $labelsJson, (string) $currentUser['user_code']]
+                             updated_at = now()
+                         WHERE NOT $7::boolean OR ft_platform_dispensing_function_keys.action_key = 'none',
+                        [$targetModulePath, $keyCode, $validated[$keyCode]['action_key'], $actionConfigJson, $labelsJson, (string) $currentUser['user_code'], $targetModulePath !== $modulePath ? 'true' : 'false']
                     );
                 } catch (GrompilDatabaseQueryException) {
                     $result = false;

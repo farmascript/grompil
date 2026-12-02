@@ -98,6 +98,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $existing = fn_loadCompanyFunctionKeyOverrides($companyId, $modulePath);
         $saved = $existing !== false;
+        $propagationCompanyConfigurations = [];
+        $propagationPlatformConfigurations = [];
+        foreach ($slots as $slot) {
+            if (!$validated[$slot['key_code']]['propagate']) {
+                continue;
+            }
+            foreach ($moduleTargets as $targetModulePath) {
+                if ($targetModulePath === $modulePath || array_key_exists($targetModulePath, $propagationCompanyConfigurations)) {
+                    continue;
+                }
+                $targetCompanyConfiguration = fn_loadCompanyFunctionKeyOverrides($companyId, $targetModulePath);
+                $targetPlatformConfiguration = fn_loadDispensingShortcutConfiguration($targetModulePath);
+                if ($targetCompanyConfiguration === false || $targetPlatformConfiguration === false) {
+                    $saved = false;
+                    break 2;
+                }
+                $propagationCompanyConfigurations[$targetModulePath] = $targetCompanyConfiguration;
+                $propagationPlatformConfigurations[$targetModulePath] = $targetPlatformConfiguration;
+            }
+        }
         $transactionStarted = false;
         if ($saved) {
             try {
@@ -116,11 +136,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $targetModulePaths = $item['propagate'] ? $moduleTargets : [$modulePath];
             if ($item['action_key'] === 'inherit') {
                 foreach ($targetModulePaths as $targetModulePath) {
+                    if ($targetModulePath !== $modulePath) {
+                        $platformAction = (string) ($propagationPlatformConfigurations[$targetModulePath][$keyCode]['action_key'] ?? 'none');
+                        $companyOverride = $propagationCompanyConfigurations[$targetModulePath][$keyCode] ?? null;
+                        $currentCompanyAction = $companyOverride === null ? $platformAction : (string) ($companyOverride['action_key'] ?? 'none');
+                        if ($currentCompanyAction !== 'none' || $platformAction !== 'none') {
+                            continue;
+                        }
+                    }
                     try {
                         $result = db_query_params(
                             'company_function_keys.inherit',
-                            'DELETE FROM ct_company_dispensing_function_keys WHERE company_id = $1 AND module_path = $2 AND key_code = $3',
-                            [$companyId, $targetModulePath, $keyCode]
+                            'DELETE FROM ct_company_dispensing_function_keys WHERE company_id = $1 AND module_path = $2 AND key_code = $3 AND (NOT $4::boolean OR action_key = \'none\')',
+                            [$companyId, $targetModulePath, $keyCode, $targetModulePath !== $modulePath ? 'true' : 'false']
                         );
                     } catch (GrompilDatabaseQueryException) {
                         $result = false;
@@ -143,6 +171,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
             }
             foreach ($targetModulePaths as $targetModulePath) {
+                if ($targetModulePath !== $modulePath) {
+                    $platformAction = (string) ($propagationPlatformConfigurations[$targetModulePath][$keyCode]['action_key'] ?? 'none');
+                    $companyOverride = $propagationCompanyConfigurations[$targetModulePath][$keyCode] ?? null;
+                    $currentCompanyAction = $companyOverride === null ? $platformAction : (string) ($companyOverride['action_key'] ?? 'none');
+                    if ($currentCompanyAction !== 'none') {
+                        continue;
+                    }
+                }
                 try {
                     $result = db_query_params(
                         'company_function_keys.save',
@@ -154,8 +190,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                              action_config = EXCLUDED.action_config,
                              labels = EXCLUDED.labels,
                              updated_by_user_code = EXCLUDED.updated_by_user_code,
-                             updated_at = now()',
-                        [$companyId, $targetModulePath, $keyCode, $item['action_key'], $actionConfigJson, $labelsJson, (string) $user['user_code']]
+                             updated_at = now()
+                         WHERE NOT $8::boolean OR ct_company_dispensing_function_keys.action_key = 'none',
+                        [$companyId, $targetModulePath, $keyCode, $item['action_key'], $actionConfigJson, $labelsJson, (string) $user['user_code'], $targetModulePath !== $modulePath ? 'true' : 'false']
                     );
                 } catch (GrompilDatabaseQueryException) {
                     $result = false;
