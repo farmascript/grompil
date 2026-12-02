@@ -161,7 +161,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                              labels = EXCLUDED.labels,
                              updated_by_user_code = EXCLUDED.updated_by_user_code,
                              updated_at = now()
-                         WHERE NOT $7::boolean OR ft_platform_dispensing_function_keys.action_key = 'none',
+                         WHERE NOT $7::boolean OR ft_platform_dispensing_function_keys.action_key = \'none\'',
                         [$targetModulePath, $keyCode, $validated[$keyCode]['action_key'], $actionConfigJson, $labelsJson, (string) $currentUser['user_code'], $targetModulePath !== $modulePath ? 'true' : 'false']
                     );
                 } catch (GrompilDatabaseQueryException) {
