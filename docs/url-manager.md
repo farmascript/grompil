@@ -17,6 +17,10 @@
 
 # Universele URL-manager
 
+## Volgnummer van modules
+
+Een volgnummer kan een subnummer krijgen wanneer het hoofdnummer al in gebruik is. Gebruik bijvoorbeeld `10.1` naast `10`. De generator valideert ieder segment en sorteert ze numeriek; de URL-manager toont het subnummer en houdt de items in de bedoelde volgorde. Dit voorkomt dat modules alleen voor een uniek nummer naar een andere plek moeten worden verplaatst.
+
 ## Generator
 
 Run the catalog generator from the Grompil project root:
@@ -49,7 +53,7 @@ sequence_number: 1
 */
 ```
 
-`id`, `group`, `group_title` and `title` are required. IDs are positive integers no greater than JavaScript's safe integer limit and must be unique across all discovered NAV blocks. The technical group ID is lowercase and language-neutral. `action`, `description` and `keywords` are optional. `public_visibility` defaults to `true` and remains in the catalog for compatibility; online visibility is determined by the actual module access rules described below. `sequence_number` is an optional fixed number from 1 to 99. Fixed numbers must be unique. Modules without one receive a deterministic number starting at 100 when the catalog is generated. The manager displays two-digit padding for numbers below 100. Translatable values must each be one existing `@keyword@` token. A keyword translation is split on `|` and emitted as a JSON array; omit `keywords` when there are no search terms. One NAV block per PHP file is supported in this first version.
+`id`, `group`, `group_title` and `title` are required. IDs are positive integers no greater than JavaScript's safe integer limit and must be unique across all discovered NAV blocks. The technical group ID is lowercase and language-neutral. `action`, `description` and `keywords` are optional. `public_visibility` defaults to `true` and remains in the catalog for compatibility; online visibility is determined by the actual module access rules described below. `sequence_number` is optional and accepts numeric segments from 1 to 99 separated by dots, such as `10`, `10.1`, or `10.1.2`. Use a dotted subnumber when a fixed number is already assigned; the generator sorts segments numerically, so `10`, `10.1`, `10.2`, `11` remains in that order. The complete sequence must be unique. Modules without one receive a deterministic number starting at 100 when the catalog is generated. The manager displays two-digit padding on the first segment only. Translatable values must each be one existing `@keyword@` token. A keyword translation is split on `|` and emitted as a JSON array; omit `keywords` when there are no search terms. One NAV block per PHP file is supported in this first version.
 
 Group titles used by modules sharing a group must resolve to the same text in every language. Missing or blank translations fall back in this order: requested language, English, Dutch. If a token has no nonempty value in any language array, the generator uses `!keyword!` for that language and reports a warning. Add the actual values to the general translations and export the language files to replace these placeholders. Existing `!keyword!` values are treated as intentional translations and remain visible for that language.
 
@@ -119,5 +123,5 @@ De ontwikkel-extensie in `browser-extensions/grompil-bookmarks/` maakt twee mapp
 
 Standaardnamen zoals `blad2` worden in de gekozen taal getoond. Eigen bestaande namen blijven behouden. Bij hernoemen wordt de nieuwe naam voor de huidige taal opgeslagen, zoals bij bedrijfsblokken; via de taalkeuze kun je dus per taal een andere bladnaam instellen. De werkbalk groeit mee wanneer de knoppen over meerdere regels worden verdeeld. De bladen staan in een afzonderlijke rij met eigen witruimte en scheidingslijn.
 
-Managertegels tonen het `sequence_number` uit de catalogus: vaste Grompil-functies gebruiken vaste nummers van 01 tot en met 99. Modules zonder expliciet nummer krijgen bij generatie een nummer vanaf 100. Bedrijfslinks krijgen een blijvend nummer vanaf 100, zodat gebruikers en ontwikkelaars naar dezelfde link kunnen verwijzen.
+Managertegels tonen het `sequence_number` uit de catalogus: vaste Grompil-functies gebruiken nummers met segmenten van 01 tot en met 99, bijvoorbeeld `15` en `15.1`. Subnummers lossen dubbele paginanummers op zonder de bestaande volgorde te verstoren. Modules zonder expliciet nummer krijgen bij generatie een nummer vanaf 100. Bedrijfslinks krijgen een blijvend nummer vanaf 100, zodat gebruikers en ontwikkelaars naar dezelfde link kunnen verwijzen.
 

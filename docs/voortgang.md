@@ -19,6 +19,20 @@
 
 ## 2 december 2026
 
+### Subnummers voor URL-managermodules
+
+- `sequence_number` ondersteunt nu hiërarchische waarden zoals `10.1` en `10.1.2`. De generator controleert unieke waarden en sorteert de onderdelen numeriek.
+- De URL-manager toont subnummers met padding op het hoofdnummer, bijvoorbeeld `10.1` of `05.1`.
+- Bestaande dubbele paginanummers zijn opgelost met subnummers: `select-company.php` 12.1, `dd-varia.php` 15.1, `sam-products-test.php` 16.1, `mb_caregivers.php` 17.1 en `release-notes.php` 21.1.
+- Softwareversie verhoogd naar `0.18.72`.
+
+### Catalogus zoeken in Artikelbeheer
+
+- De productcatalogus in Artikelbeheer gebruikt nu type-ahead vanaf drie tekens, met debounce, annuleerbare verzoeken, toetsenbordnavigatie en een expliciete zoekknop als fallback.
+- Productnamen en verpakkingsinformatie worden in de suggesties getoond. De gedeelde zoekfunctie `grompil_company_product_catalog_search()` blijft in `includes/company_products.php`, zodat andere modules dezelfde catalogusopvraag kunnen hergebruiken.
+- De zoekfunctie ondersteunt woorddelen over naam en verpakkingsgrootte, bijvoorbeeld `dafalg fort 32`. De verpakkingsgrootte gebruikt de taal van de sessie waar die beschikbaar is en valt terug op de andere SAM-taal.
+- Softwareversie verhoogd naar `0.18.71`.
+
 ### Functietoetsen per pagina en company-overrides
 
 - De functietoetsbalk is uitgebreid van de aflevermodule naar alle geregistreerde applicatiepagina’s. Platformbeheerders stellen F1–F12, Ctrl+F1–Ctrl+F12 en Shift+F1–Shift+F12 per pagina in.

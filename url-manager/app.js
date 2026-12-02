@@ -461,13 +461,13 @@
     function groupKey(group) { return `catalog:${group.id}`; }
     function canEditPlatformLayout() { return remoteSync.isPlatformOperator; }
     function catalogNumber(item) {
-        const fixedNumber = Number(item.sequence_number);
-        if (Number.isSafeInteger(fixedNumber) && fixedNumber > 0) return fixedNumber;
+        const fixedNumber = String(item.sequence_number ?? '');
+        if (/^[1-9][0-9]*(?:\.[1-9][0-9]*)*$/.test(fixedNumber)) return fixedNumber;
         const index = (state.catalog?.items || []).findIndex((entry) => entry.id === item.id);
         return index >= 0 ? index + 1 : '';
     }
     function formatReferenceNumber(number) {
-        return String(number).padStart(2, '0');
+        return String(number).split('.').map((part, index) => index === 0 ? part.padStart(2, '0') : part).join('.');
     }
 
     function allGroups() {

@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-12-02 18:32:15
- * @date_mut: Wed 2026-12-02 18:32:15
+ * @date_mut: Wed 2026-12-02 20:00:11
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -26,9 +26,28 @@ if (!grompil_can_access_module('company-products.php', $actor, $company)) {
 }
 $companyId = (int) $company['id'];
 $userCode = (string) $actor['user_code'];
+$rawSuggest = $_GET['catalog_suggest'] ?? '';
+if (is_scalar($rawSuggest) && (string) $rawSuggest === '1') {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store, private');
+    $suggestQuery = is_scalar($_GET['q'] ?? null) ? trim((string) $_GET['q']) : '';
+    $suggestLength = function_exists('mb_strlen') ? mb_strlen($suggestQuery, 'UTF-8') : strlen($suggestQuery);
+    try {
+        $suggestions = $suggestLength >= 3
+            ? grompil_company_product_catalog_search($suggestQuery, 20)
+            : [];
+        echo json_encode(['results' => $suggestions], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    } catch (Throwable $error) {
+        error_log('Company product catalog suggestions failed: ' . $error->getMessage());
+        http_response_code(503);
+        echo json_encode(['error' => 'search_unavailable']);
+    }
+    exit;
+}
 $selectedId = filter_var($_GET['product_id'] ?? 0, FILTER_VALIDATE_INT);
 $selectedId = is_int($selectedId) && $selectedId > 0 ? $selectedId : 0;
-$query = trim(is_scalar($_GET['q'] ?? null) ? (string) $_GET['q'] : '');
+$querySource = $_GET['q'] ?? $_POST['q'] ?? '';
+$query = trim(is_scalar($querySource) ? (string) $querySource : '');
 $feedbackKey = match ((string) ($_GET['result'] ?? '')) {
     'saved' => 'company_products_saved',
     'invalid' => 'company_products_invalid',
@@ -297,7 +316,7 @@ $productRowsHtml = '';
 foreach ($companyProducts as $product) {
     $active = (int) $product['id'] === $selectedId;
     $productRowsHtml .= '<tr' . ($active ? ' class="table-primary"' : '') . '><td><code>' . e((string) $product['cnk']) . '</code></td>'
-        . '<td>' . e((string) ($product['description'] ?: '—')) . '</td><td>' . e((string) $product['package_display']) . '</td><td class="text-end">' . e((string) $product['current_stock']) . '</td>'
+        . '<td>' . e((string) ($product['description'] ?: '—')) . '</td><td>' . e((string) ($product['package_display'] ?: '—')) . '</td><td class="text-end">' . e((string) $product['current_stock']) . '</td>'
         . '<td class="text-end"><a class="btn btn-sm btn-outline-primary" href="company-products.php?product_id=' . (int) $product['id'] . '">' . e(fn_t('company_products_manage')) . '</a></td></tr>';
 }
 if ($productRowsHtml === '') {
@@ -320,9 +339,10 @@ foreach ($catalogMatches as $match) {
     $catalogRowsHtml .= '</td></tr>';
 }
 $catalogSearchHtml = '<section class="card shadow-sm mb-4"><div class="card-body"><h2 class="h5">' . e(fn_t('company_products_catalog_search')) . '</h2>'
-    . '<form method="get" action="company-products.php" class="row g-2 align-items-end"><div class="col-md-9"><label class="form-label" for="company-product-query">'
+    . '<form method="get" action="company-products.php" class="row g-2 align-items-end" data-company-product-search-form data-search-url="company-products.php" data-no-results="' . e(fn_t('company_products_no_catalog_results')) . '" data-search-unavailable="' . e(fn_t('company_products_catalog_unavailable')) . '" data-add-label="' . e(fn_t('company_products_add')) . '"><div class="col-md-9 position-relative"><label class="form-label" for="company-product-query">'
     . e(fn_t('company_products_search_label')) . '</label><input class="form-control" id="company-product-query" name="q" value="' . e($query) . '" maxlength="160" placeholder="'
-    . e(fn_t('company_products_search_placeholder')) . '"></div><div class="col-md-3"><button class="btn btn-outline-primary w-100" type="submit">' . e(fn_t('company_products_search')) . '</button></div></form>';
+    . e(fn_t('company_products_search_placeholder')) . '" autocomplete="off" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="company-product-suggestions" aria-expanded="false" data-company-product-search-input><div id="company-product-suggestions" class="address-suggestions company-product-suggestions list-group d-none" role="listbox" aria-label="' . e(fn_t('company_products_search_label')) . '" data-company-product-suggestions></div></div><div class="col-md-3"><button class="btn btn-outline-primary w-100" type="submit">' . e(fn_t('company_products_search')) . '</button></div></form>'
+    . '<form method="post" action="company-products.php" class="d-none" data-company-product-add-form>' . $csrf . '<input type="hidden" name="action" value="add_product"><input type="hidden" name="cnk"><input type="hidden" name="description"><input type="hidden" name="q" value="' . e($query) . '"></form>';
 if ($catalogMatches !== []) {
     $catalogSearchHtml .= '<div class="table-responsive mt-3"><table class="table table-sm table-striped align-middle mb-0"><thead><tr><th>CNK</th><th>'
         . e(fn_t('company_products_description')) . '</th><th>' . e(fn_t('company_products_packaging')) . '</th><th></th></tr></thead><tbody>' . $catalogRowsHtml . '</tbody></table></div>';
@@ -443,4 +463,5 @@ echo fn_templateRender('company_products.html', [
     'company_products_packaging' => fn_t('company_products_packaging'),
     'company_products_manage' => fn_t('company_products_manage'),
 ]);
+echo '<script src="' . e(fn_appBaseHref() . 'assets/company-products.js?v=' . rawurlencode(fn_appVersion())) . '" defer></script>';
 page_end();

@@ -41,6 +41,10 @@ matches:
     replace: "http://localhost:8181/grompil/company_security.php"
     label: company_security.php
 
+  - triggers: [":gp-company-profile", ":gpmod"]
+    replace: "http://localhost:8181/grompil/company-profile.php"
+    label: company-profile.php
+
   - triggers: [":gp-select-company", ":gpmod"]
     replace: "http://localhost:8181/grompil/select-company.php"
     label: select-company.php
@@ -53,9 +57,17 @@ matches:
     replace: "http://localhost:8181/grompil/customers.php"
     label: customers.php
 
+  - triggers: [":gp-customers-list", ":gpmod"]
+    replace: "http://localhost:8181/grompil/customers-list.php"
+    label: customers-list.php
+
   - triggers: [":gp-dd-varia", ":gpmod"]
     replace: "http://localhost:8181/grompil/dd-varia.php"
     label: dd-varia.php
+
+  - triggers: [":gp-company-products", ":gpmod"]
+    replace: "http://localhost:8181/grompil/company-products.php"
+    label: company-products.php
 
   - triggers: [":gp-sam-products-test", ":gpmod"]
     replace: "http://localhost:8181/grompil/sam-products-test.php"
@@ -64,6 +76,10 @@ matches:
   - triggers: [":gp-dispense", ":gpmod"]
     replace: "http://localhost:8181/grompil/dispense.php"
     label: dispense.php
+
+  - triggers: [":gp-mb-caregivers", ":gpmod"]
+    replace: "http://localhost:8181/grompil/mb_caregivers.php"
+    label: mb_caregivers.php
 
   - triggers: [":gp-compound-products-test", ":gpmod"]
     replace: "http://localhost:8181/grompil/compound-products-test.php"
@@ -77,7 +93,18 @@ matches:
     replace: "http://localhost:8181/grompil/dispensing-history.php"
     label: dispensing-history.php
 
+  - triggers: [":gp-login-history", ":gpmod"]
+    replace: "http://localhost:8181/grompil/login-history.php"
+    label: login-history.php
+
+  - triggers: [":gp-release-notes", ":gpmod"]
+    replace: "http://localhost:8181/grompil/release-notes.php"
+    label: release-notes.php
 
   - triggers: [":gp-dispensing-locks", ":gpmod"]
     replace: "http://localhost:8181/grompil/dispensing-locks.php"
     label: dispensing-locks.php
+
+  - triggers: [":gp-company-function-keys", ":gpmod"]
+    replace: "http://localhost:8181/grompil/company-function-keys.php"
+    label: company-function-keys.php

@@ -1,7 +1,7 @@
 {
     "schemaVersion": 1,
     "application": "grompil",
-    "applicationVersion": "0.18.70",
+    "applicationVersion": "0.18.72",
     "defaultLanguage": "nl",
     "languages": [
         "nl",
@@ -394,6 +394,36 @@
             "action": "manage"
         },
         {
+            "id": 93812,
+            "module": "company-profile.php",
+            "group": "company",
+            "public_visibility": true,
+            "i18n": {
+                "nl": {
+                    "title": "Bedrijfsgegevens beheren",
+                    "description": "Pas de administratieve gegevens van uw bedrijf aan. Alleen het actieve bedrijf wordt gewijzigd.",
+                    "keywords": []
+                },
+                "fr": {
+                    "title": "Gérer les données de l’entreprise",
+                    "description": "Modifiez les données administratives de cette entreprise. Cette page concerne uniquement l’entreprise active.",
+                    "keywords": []
+                },
+                "en": {
+                    "title": "Manage company details",
+                    "description": "Edit this company’s administrative details. This page only changes the active company.",
+                    "keywords": []
+                },
+                "de": {
+                    "title": "Firmendaten verwalten",
+                    "description": "Bearbeiten Sie die Verwaltungsdaten dieses Unternehmens. Diese Seite ändert nur das aktive Unternehmen.",
+                    "keywords": []
+                }
+            },
+            "sequence_number": 12,
+            "action": "manage"
+        },
+        {
             "id": 34470,
             "module": "select-company.php",
             "group": "company",
@@ -420,7 +450,7 @@
                     "keywords": []
                 }
             },
-            "sequence_number": 12,
+            "sequence_number": "12.1",
             "action": "manage"
         },
         {
@@ -484,6 +514,36 @@
             "action": "manage"
         },
         {
+            "id": 63503,
+            "module": "customers-list.php",
+            "group": "company",
+            "public_visibility": true,
+            "i18n": {
+                "nl": {
+                    "title": "Klantenlijst",
+                    "description": "Doorzoek en bekijk alle klantgegevens van dit bedrijf.",
+                    "keywords": []
+                },
+                "fr": {
+                    "title": "Liste des clients",
+                    "description": "Rechercher et consulter toutes les données clients de cette entreprise.",
+                    "keywords": []
+                },
+                "en": {
+                    "title": "Customer list",
+                    "description": "Search and view all customer data for this company.",
+                    "keywords": []
+                },
+                "de": {
+                    "title": "Kundenliste",
+                    "description": "Alle Kundendaten dieses Unternehmens durchsuchen und anzeigen.",
+                    "keywords": []
+                }
+            },
+            "sequence_number": 15,
+            "action": "manage"
+        },
+        {
             "id": 28614,
             "module": "dd-varia.php",
             "group": "platform",
@@ -510,7 +570,37 @@
                     "keywords": []
                 }
             },
-            "sequence_number": 15,
+            "sequence_number": "15.1",
+            "action": "manage"
+        },
+        {
+            "id": 71426,
+            "module": "company-products.php",
+            "group": "company",
+            "public_visibility": true,
+            "i18n": {
+                "nl": {
+                    "title": "Artikelbeheer",
+                    "description": "Beheer alleen de CNK-producten die dit bedrijf gebruikt, op voorraad neemt of prijst.",
+                    "keywords": []
+                },
+                "fr": {
+                    "title": "Gestion des produits",
+                    "description": "Gérez uniquement les produits CNK utilisés, stockés ou tarifés par cette entreprise.",
+                    "keywords": []
+                },
+                "en": {
+                    "title": "Product management",
+                    "description": "Manage only the CNK products this company uses, stocks or prices.",
+                    "keywords": []
+                },
+                "de": {
+                    "title": "Produktverwaltung",
+                    "description": "Verwalten Sie nur die CNK-Produkte, die dieses Unternehmen verwendet, lagert oder bepreist.",
+                    "keywords": []
+                }
+            },
+            "sequence_number": 16,
             "action": "manage"
         },
         {
@@ -540,7 +630,7 @@
                     "keywords": []
                 }
             },
-            "sequence_number": 16,
+            "sequence_number": "16.1",
             "action": "manage"
         },
         {
@@ -571,6 +661,36 @@
                 }
             },
             "sequence_number": 17,
+            "action": "manage"
+        },
+        {
+            "id": 63504,
+            "module": "mb_caregivers.php",
+            "group": "company",
+            "public_visibility": true,
+            "i18n": {
+                "nl": {
+                    "title": "Zorgverleners",
+                    "description": "Zoek gedeelde zorgverleners of beheer zorgverleners en gegevens van dit bedrijf.",
+                    "keywords": []
+                },
+                "fr": {
+                    "title": "Prestataires de soins",
+                    "description": "Recherchez des prestataires partagés ou gérez les prestataires et données de cette entreprise.",
+                    "keywords": []
+                },
+                "en": {
+                    "title": "Healthcare providers",
+                    "description": "Find shared providers or manage providers and details for this company.",
+                    "keywords": []
+                },
+                "de": {
+                    "title": "Leistungserbringer",
+                    "description": "Suchen Sie gemeinsam genutzte Leistungserbringer oder verwalten Sie die Einträge dieses Unternehmens.",
+                    "keywords": []
+                }
+            },
+            "sequence_number": "17.1",
             "action": "manage"
         },
         {
@@ -610,23 +730,23 @@
             "public_visibility": false,
             "i18n": {
                 "nl": {
-                    "title": "Functietoetsen aflevermodule",
-                    "description": "Wijs acties toe aan F1–F12, Ctrl+F1–Ctrl+F12 en Shift+F1–Shift+F12. Je kunt een ingebouwde actie, een geregistreerde modulepagina of een webadres toewijzen. Titels en tooltips stel je in voor de geselecteerde taal.",
+                    "title": "Functietoetsen per pagina",
+                    "description": "Stel per pagina de toetsen F1–F12 en Ctrl+F1–Ctrl+F12 in. De platformbeheerder beheert ook de standaard voor Shift+F1–Shift+F12; bedrijfsbeheerders kunnen die laatste toetsen per bedrijf overschrijven.",
                     "keywords": []
                 },
                 "fr": {
-                    "title": "Touches de fonction du module de délivrance",
-                    "description": "Attribuez des actions aux touches F1–F12, Ctrl+F1–Ctrl+F12 et Maj+F1–Maj+F12. Vous pouvez choisir une action intégrée, une page de module enregistrée ou une adresse web. Les titres et info-bulles sont définis pour la langue sélectionnée.",
+                    "title": "Touches de fonction par page",
+                    "description": "Configurez F1–F12 et Ctrl+F1–Ctrl+F12 pour chaque page. L’administrateur de la plateforme définit aussi les valeurs par défaut de Maj+F1–Maj+F12 ; les administrateurs de société peuvent remplacer ces touches Maj pour leur société.",
                     "keywords": []
                 },
                 "en": {
-                    "title": "Dispensing function keys",
-                    "description": "Assign actions to F1–F12, Ctrl+F1–Ctrl+F12 and Shift+F1–Shift+F12. You can assign a built-in action, a registered module page, or a web address. Titles and tooltips are configured for the selected language.",
+                    "title": "Function keys per page",
+                    "description": "Configure F1–F12 and Ctrl+F1–Ctrl+F12 for each page. The platform administrator also sets the defaults for Shift+F1–Shift+F12; company administrators can override those Shift keys per company.",
                     "keywords": []
                 },
                 "de": {
-                    "title": "Funktionstasten für die Abgabe",
-                    "description": "Weisen Sie F1–F12, Strg+F1–Strg+F12 und Umschalt+F1–Umschalt+F12 Aktionen zu. Sie können eine integrierte Aktion, eine registrierte Modulseite oder eine Webadresse zuweisen. Titel und Tooltips werden für die ausgewählte Sprache gepflegt.",
+                    "title": "Funktionstasten pro Seite",
+                    "description": "Konfigurieren Sie F1–F12 und Strg+F1–Strg+F12 für jede Seite. Der Plattformadministrator legt auch die Standardbelegung für Umschalt+F1–Umschalt+F12 fest; Unternehmensadministratoren können diese Umschalttasten je Unternehmen überschreiben.",
                     "keywords": []
                 }
             },
@@ -664,6 +784,66 @@
             "action": "manage"
         },
         {
+            "id": 91348,
+            "module": "login-history.php",
+            "group": "company",
+            "public_visibility": true,
+            "i18n": {
+                "nl": {
+                    "title": "Loginhistoriek",
+                    "description": "Bekijk wie zich bij dit bedrijf aanmeldde of afmeldde, wanneer dat gebeurde en vanaf welk IP-adres.",
+                    "keywords": []
+                },
+                "fr": {
+                    "title": "Historique des connexions",
+                    "description": "Consultez qui s’est connecté à cette entreprise ou en est sorti, à quel moment et depuis quelle adresse IP.",
+                    "keywords": []
+                },
+                "en": {
+                    "title": "Login history",
+                    "description": "See who signed in to or out of this company, when it happened and the IP address used.",
+                    "keywords": []
+                },
+                "de": {
+                    "title": "Anmeldeverlauf",
+                    "description": "Sehen Sie, wer sich bei diesem Unternehmen an- oder abgemeldet hat, wann dies geschah und von welcher IP-Adresse.",
+                    "keywords": []
+                }
+            },
+            "sequence_number": 21,
+            "action": "manage"
+        },
+        {
+            "id": 72194,
+            "module": "release-notes.php",
+            "group": "platform",
+            "public_visibility": false,
+            "i18n": {
+                "nl": {
+                    "title": "Wat is nieuw in Grompil?",
+                    "description": "Overzicht van vooruitgang, wijzigingen en verbeteringen in de software.",
+                    "keywords": []
+                },
+                "fr": {
+                    "title": "Nouveautés dans Grompil",
+                    "description": "Aperçu des avancées, changements et améliorations du logiciel.",
+                    "keywords": []
+                },
+                "en": {
+                    "title": "What’s new in Grompil?",
+                    "description": "An overview of progress, changes, and improvements to the software.",
+                    "keywords": []
+                },
+                "de": {
+                    "title": "Neuigkeiten in Grompil",
+                    "description": "Übersicht über Fortschritte, Änderungen und Verbesserungen der Software.",
+                    "keywords": []
+                }
+            },
+            "sequence_number": "21.1",
+            "action": "view"
+        },
+        {
             "id": 58734,
             "module": "dispensing-locks.php",
             "group": "company",
@@ -691,6 +871,36 @@
                 }
             },
             "sequence_number": 22,
+            "action": "manage"
+        },
+        {
+            "id": 98042,
+            "module": "company-function-keys.php",
+            "group": "company",
+            "public_visibility": false,
+            "i18n": {
+                "nl": {
+                    "title": "Eigen functietoetsen",
+                    "description": "Bedrijfsbeheerders kunnen Shift+F1–Shift+F12 per pagina instellen. Laat een toets op Overnemen staan om de platforminstelling te gebruiken.",
+                    "keywords": []
+                },
+                "fr": {
+                    "title": "Touches de fonction de la société",
+                    "description": "Les administrateurs de société peuvent configurer Maj+F1–Maj+F12 par page. Choisissez Hériter pour utiliser le réglage de la plateforme.",
+                    "keywords": []
+                },
+                "en": {
+                    "title": "Company function keys",
+                    "description": "Company administrators can configure Shift+F1–Shift+F12 per page. Leave a key set to Inherit to use the platform assignment.",
+                    "keywords": []
+                },
+                "de": {
+                    "title": "Unternehmens-Funktionstasten",
+                    "description": "Unternehmensadministratoren können Umschalt+F1–Umschalt+F12 pro Seite konfigurieren. Wählen Sie Übernehmen, um die Plattformbelegung zu verwenden.",
+                    "keywords": []
+                }
+            },
+            "sequence_number": 36,
             "action": "manage"
         }
     ],

@@ -21,7 +21,7 @@ The shared catalog stays company-independent. The application searches `xt_prod`
 
 The company administrator opens **Artikelbeheer** from the company dashboard or the navigation. The page can:
 
-1. Search the available catalog by exact CNK or by at least three description characters.
+1. Search the available catalog by exact CNK or by type-ahead from three characters. The suggestion list can be navigated with the keyboard and shows the package display when the source provides it. Selecting a suggestion adds that CNK to the active company.
 2. Add a catalog CNK to the active company, or enter a seven-digit CNK and description manually.
 3. Assign multiple company-specific location codes to one CNK.
 4. Configure minimum stock, reorder threshold, order quantity, and a preferred supplier.
@@ -42,7 +42,7 @@ All company-owned rows carry `company_id`, use composite product references, and
 
 Amounts are stored as numeric values, not formatted strings. CNKs are text so leading zeroes are retained. The source catalog is not changed by company-specific editing.
 
-Shared read/write entry points for later modules are in `includes/company_products.php`: find a company CNK, calculate stock for the whole item or a location, resolve price versions for a date, and append a stock movement. New modules should call these helpers instead of maintaining separate stock or price logic.
+Shared read/write entry points for later modules are in `includes/company_products.php`: `grompil_company_product_catalog_search()` searches the common catalog and returns CNK, description, and available package display; other helpers find a company CNK, calculate stock for the whole item or a location, resolve price versions for a date, and append a stock movement. New modules should call these helpers instead of maintaining separate catalog, stock, or price logic.
 
 ## Boundaries and next integrations
 

@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-10-30 20:39:55
- * @date_mut: Thu 2026-11-26
+ * @date_mut: Wed 2026-12-02 20:06:15
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -23,7 +23,7 @@ if (!defined('GROMPIL_ROOT')) {
 /*
 @NAV
 id: 74268
-sequence_number: 16
+sequence_number: 16.1
 public_visibility: false
 group: platform
 group_title: @nav_admin@

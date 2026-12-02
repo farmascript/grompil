@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-12-02 18:32:15
- * @date_mut: Wed 2026-12-02 18:32:15
+ * @date_mut: Wed 2026-12-02 20:00:11
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -57,16 +57,19 @@ function grompil_company_product_catalog_sources(): array
 function grompil_company_product_catalog_union_sql(): string
 {
     $parts = [];
+    $preferredPackageColumn = strtoupper((string) ($_SESSION['language'] ?? 'NL')) === 'FR'
+        ? "COALESCE(NULLIF(pack_display_fr, ''), NULLIF(ampp_data_json -> 'PackDisplayValue' ->> 'Fr', ''), NULLIF(pack_display_nl, ''), NULLIF(ampp_data_json -> 'PackDisplayValue' ->> 'Nl', ''), '')"
+        : "COALESCE(NULLIF(pack_display_nl, ''), NULLIF(ampp_data_json -> 'PackDisplayValue' ->> 'Nl', ''), NULLIF(pack_display_fr, ''), NULLIF(ampp_data_json -> 'PackDisplayValue' ->> 'Fr', ''), '')";
     foreach (grompil_company_product_catalog_sources() as $source) {
         $parts[] = match ($source) {
-            'xt_prod' => "SELECT cnk, COALESCE(NULLIF(description_nl, ''), NULLIF(description_fr, ''), '') AS description, ''::TEXT AS package_display FROM public.xt_prod",
-            'sam_products' => "SELECT cnk, COALESCE(NULLIF(prescription_name_nl, ''), NULLIF(name_nl, ''), NULLIF(official_name, ''), NULLIF(pack_display_nl, ''), NULLIF(prescription_name_fr, ''), NULLIF(name_fr, ''), '') AS description, COALESCE(NULLIF(pack_display_nl, ''), NULLIF(pack_display_fr, ''), '') AS package_display FROM public.xt_sam_public_products WHERE (amp_status = 'AUTHORIZED' AND ampp_status = 'AUTHORIZED') OR amp_status IS NULL OR ampp_status IS NULL",
-            'xt_chem' => "SELECT cnk, COALESCE(NULLIF(omschr, ''), '') AS description, ''::TEXT AS package_display FROM public.xt_chem WHERE standaard = 'Y' AND taalcode IN ('N', 'F')",
+            'xt_prod' => "SELECT cnk, COALESCE(NULLIF(description_nl, ''), NULLIF(description_fr, ''), '') AS description, ''::TEXT AS package_display, concat_ws(' ', description_nl, description_fr) AS search_text FROM public.xt_prod",
+            'sam_products' => "SELECT cnk, COALESCE(NULLIF(prescription_name_nl, ''), NULLIF(name_nl, ''), NULLIF(official_name, ''), NULLIF(pack_display_nl, ''), NULLIF(prescription_name_fr, ''), NULLIF(name_fr, ''), '') AS description, {$preferredPackageColumn} AS package_display, concat_ws(' ', prescription_name_nl, name_nl, official_name, prescription_name_fr, name_fr, pack_display_nl, pack_display_fr, ampp_data_json -> 'PackDisplayValue' ->> 'Nl', ampp_data_json -> 'PackDisplayValue' ->> 'Fr') AS search_text FROM public.xt_sam_public_products WHERE (amp_status = 'AUTHORIZED' AND ampp_status = 'AUTHORIZED') OR amp_status IS NULL OR ampp_status IS NULL",
+            'xt_chem' => "SELECT cnk, COALESCE(NULLIF(omschr, ''), '') AS description, ''::TEXT AS package_display, COALESCE(omschr, '') AS search_text FROM public.xt_chem WHERE standaard = 'Y' AND taalcode IN ('N', 'F')",
         };
     }
     return $parts === []
-        ? "SELECT NULL::VARCHAR(7) AS cnk, NULL::TEXT AS description, NULL::TEXT AS package_display WHERE FALSE"
-        : 'SELECT cnk, MAX(description) AS description, MAX(package_display) AS package_display FROM (' . implode(' UNION ALL ', $parts) . ') catalog_rows GROUP BY cnk';
+        ? "SELECT NULL::VARCHAR(7) AS cnk, NULL::TEXT AS description, NULL::TEXT AS package_display, NULL::TEXT AS search_text WHERE FALSE"
+        : "SELECT cnk, MAX(description) AS description, MAX(package_display) AS package_display, string_agg(DISTINCT search_text, ' ') AS search_text FROM (" . implode(' UNION ALL ', $parts) . ') catalog_rows GROUP BY cnk';
 }
 
 /**
@@ -86,14 +89,25 @@ function grompil_company_product_catalog_search(string $query, int $limit = 25):
         ? (preg_replace('/[ .-]/', '', $query) ?? '')
         : '';
     $sql = grompil_company_product_catalog_union_sql();
+    $tokens = preg_split('/\s+/u', $query, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    $conditions = [];
+    $params = [$cnkQuery, $query];
+    foreach ($tokens as $token) {
+        $params[] = $token;
+        $placeholder = '$' . count($params);
+        $conditions[] = "(strpos(lower(COALESCE(search_text, '')), lower({$placeholder})) > 0 OR strpos(lower(COALESCE(package_display, '')), lower({$placeholder})) > 0)";
+    }
+    $textMatch = $conditions === [] ? 'FALSE' : '(' . implode(' AND ', $conditions) . ')';
+    $params[] = max(1, min($limit, 100));
+    $limitPlaceholder = '$' . count($params);
     $result = db_query_params(
         'company_products.catalog_search',
         "SELECT cnk, description, package_display FROM ({$sql}) catalog
          WHERE ($1 <> '' AND cnk = $1)
-            OR (length($2) >= 3 AND strpos(lower(description), lower($2)) > 0)
+            OR (length($2) >= 3 AND {$textMatch})
          ORDER BY CASE WHEN cnk = $1 AND $1 <> '' THEN 0 ELSE 1 END, lower(description), cnk
-         LIMIT $3",
-        [$cnkQuery, $query, max(1, min($limit, 100))]
+         LIMIT {$limitPlaceholder}",
+        $params
     );
     $rows = [];
     while ($result && $row = pg_fetch_assoc($result)) {

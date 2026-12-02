@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Sun 2026-10-18 20:35:46
- * @date_mut: Thu 2026-11-26
+ * @date_mut: Wed 2026-12-02
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -202,9 +202,8 @@ $parseNavBlock = static function (string $block, string $file) use (&$errors): ?
         return null;
     }
     if (isset($metadata['sequence_number'])
-        && (!preg_match('/^[1-9][0-9]*$/', $metadata['sequence_number'])
-            || (int) $metadata['sequence_number'] > 99)) {
-        $errors[] = "NAV field 'sequence_number' must be a unique fixed number from 1 to 99 in {$file}.";
+        && preg_match('/^(?:[1-9][0-9]?)(?:\\.[1-9][0-9]?)*$/', $metadata['sequence_number']) !== 1) {
+        $errors[] = "NAV field 'sequence_number' must contain numeric segments from 1 to 99, separated by dots, in {$file}.";
         return null;
     }
     foreach (['group_title', 'title', 'description', 'keywords'] as $tokenField) {
@@ -215,9 +214,6 @@ $parseNavBlock = static function (string $block, string $file) use (&$errors): ?
         }
     }
     $metadata['public_visibility'] = strtolower($metadata['public_visibility'] ?? 'true') === 'true';
-    if (isset($metadata['sequence_number'])) {
-        $metadata['sequence_number'] = (int) $metadata['sequence_number'];
-    }
     return ['id' => $id] + $metadata;
 };
 
@@ -312,7 +308,9 @@ foreach ($phpFiles as $entry) {
         'i18n' => [],
     ];
     if (isset($metadata['sequence_number'])) {
-        $item['sequence_number'] = $metadata['sequence_number'];
+        $item['sequence_number'] = str_contains($metadata['sequence_number'], '.')
+            ? $metadata['sequence_number']
+            : (int) $metadata['sequence_number'];
     }
     if (isset($metadata['action'])) {
         $item['action'] = $metadata['action'];
@@ -375,7 +373,18 @@ foreach ($itemsById as &$item) {
     }
 }
 unset($item);
-uasort($itemsById, static fn (array $left, array $right): int => $left['sequence_number'] <=> $right['sequence_number']);
+$compareSequenceNumbers = static function (array $left, array $right): int {
+    $leftParts = array_map('intval', explode('.', (string) $left['sequence_number']));
+    $rightParts = array_map('intval', explode('.', (string) $right['sequence_number']));
+    $partCount = min(count($leftParts), count($rightParts));
+    for ($index = 0; $index < $partCount; $index++) {
+        if ($leftParts[$index] !== $rightParts[$index]) {
+            return $leftParts[$index] <=> $rightParts[$index];
+        }
+    }
+    return count($leftParts) <=> count($rightParts);
+};
+uasort($itemsById, $compareSequenceNumbers);
 $catalog = [
     'schemaVersion' => 1,
     'application' => $application,
@@ -529,7 +538,7 @@ foreach ($itemsById as $item) {
     $espansoLines[] = '    label: ' . $label;
     $espansoLines[] = '';
 }
-$espansoYaml = implode(PHP_EOL, $espansoLines) . PHP_EOL;
+$espansoYaml = rtrim(implode(PHP_EOL, $espansoLines)) . PHP_EOL;
 $espansoTemporary = $espansoPath . '.' . bin2hex(random_bytes(8)) . '.tmp';
 if (file_put_contents($espansoTemporary, $espansoYaml, LOCK_EX) === false) {
     fwrite(STDERR, "Could not write the temporary Espanso matches: {$espansoTemporary}\n");
