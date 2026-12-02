@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-11-20 11:24:48
- * @date_mut: Sun 2026-11-29 20:21:49
+ * @date_mut: Wed 2026-12-02
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -14,6 +14,8 @@
  * https://dw.grompil.com/!saas/doku.php?id=broncode:includes:dispensing_sessions
  */
 declare(strict_types=1);
+
+require_once __DIR__ . '/company_products.php';
 
 /**
  * Format a customer's display name with a sentence-case first name and uppercase surname.
@@ -598,7 +600,9 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                  WHERE list_key = \'dispensing_statuses\' AND "key" = $1',
                 [$lineStatus, strtoupper((string) ($_SESSION['language'] ?? 'NL'))]
             );
-            $respond(['line' => grompil_dispensing_session_line_data($line, $party, (string) pg_fetch_result($statusResult, 0, 0))]);
+            $lineData = grompil_dispensing_session_line_data($line, $party, (string) pg_fetch_result($statusResult, 0, 0));
+            $lineData = grompil_dispensing_enrich_company_product_info($companyId, [$lineData]);
+            $respond(['line' => $lineData[0]]);
         }
 
         if ($action === 'line_update') {
@@ -1543,6 +1547,30 @@ function grompil_dispensing_session_line_data(array $line, array $party, string 
 }
 
 /**
+ * Add current company stock and location codes to session lines in one catalog query.
+ *
+ * @param int $companyId Company identifier.
+ * @param array $lines Normalized session lines.
+ * @return array Enriched session lines.
+ */
+function grompil_dispensing_enrich_company_product_info(int $companyId, array $lines): array
+{
+    try {
+        $companyInfo = grompil_company_product_dispensing_info($companyId, array_column($lines, 'cnk'));
+    } catch (Throwable $error) {
+        error_log('Dispensing session company product information failed: ' . $error->getMessage());
+        $companyInfo = [];
+    }
+    foreach ($lines as &$line) {
+        $info = $companyInfo[(string) ($line['cnk'] ?? '')] ?? [];
+        $line['company_stock'] = (string) ($info['stock'] ?? '');
+        $line['company_locations'] = (string) ($info['locations'] ?? '');
+    }
+    unset($line);
+    return $lines;
+}
+
+/**
  * Load the product lines for a dispensing session.
  *
  * @param int $companyId Company identifier.
@@ -1581,6 +1609,6 @@ function grompil_dispensing_session_lines(int $companyId, string $sessionId, str
         }
         $lines[] = grompil_dispensing_session_line_data($row, $row, (string) $row['status_short_code']);
     }
-    return $lines;
+    return grompil_dispensing_enrich_company_product_info($companyId, $lines);
 }
 

@@ -1791,7 +1791,7 @@
         if (!products.length) {
             const tr = document.createElement('tr');
             const td = document.createElement('td');
-            td.colSpan = 5;
+            td.colSpan = 7;
             td.className = 'empty-basket';
             td.textContent = t.empty;
             tr.append(td);
@@ -1813,6 +1813,17 @@
                 cnk.className = 'dispense-line-cnk';
                 cnk.textContent = product.cnk;
                 cnkCell.append(cnk);
+
+                const stockCell = document.createElement('td');
+                stockCell.className = 'dispense-line-stock';
+                stockCell.textContent = `${t.stock} ${formatCompanyStock(product)}`;
+                const locationCell = document.createElement('td');
+                locationCell.className = 'dispense-line-location';
+                locationCell.textContent = `${t.locations} ${product.company_locations || '—'}`;
+                if (hasNonzeroCompanyStock(product)) {
+                    stockCell.classList.add('is-nonzero');
+                    locationCell.classList.add('is-nonzero');
+                }
 
                 const quantity = document.createElement('td');
                 const quantityInput = document.createElement('input');
@@ -1910,7 +1921,7 @@
                     }
                 });
                 removeCell.append(posology, edit, remove);
-                tr.append(statusCell, cnkCell, quantity, descriptionCell, removeCell);
+                tr.append(statusCell, cnkCell, quantity, stockCell, locationCell, descriptionCell, removeCell);
                 rows.append(tr);
         }
     }
@@ -2224,6 +2235,8 @@
             name_fr: String(product.prescription_name_fr || product.name_fr || product.official_name || ''),
             package_nl: String(product.pack_display_nl || ''),
             package_fr: String(product.pack_display_fr || ''),
+            company_stock: String(product.company_stock ?? ''),
+            company_locations: String(product.company_locations ?? ''),
             quantity: 1,
             caregiver_code: caregiverByParty.get(String(activePartyId))?.caregiver_code || '',
             caregiver_name: caregiverByParty.get(String(activePartyId))?.name || '',
@@ -2258,6 +2271,18 @@
             renderBasket();
             showSessionError();
         }
+    }
+
+    function formatCompanyStock(product) {
+        const value = product?.company_stock;
+        if (value === '' || value === undefined || value === null) return '—';
+        const number = Number(value);
+        return Number.isFinite(number) ? String(number) : '—';
+    }
+
+    function hasNonzeroCompanyStock(product) {
+        const number = Number(product?.company_stock);
+        return Number.isFinite(number) && number !== 0;
     }
 
     function exactIdentifierProduct(data, query) {
@@ -2447,20 +2472,20 @@
                 || product.prescription_name_nl || product.prescription_name_fr || product.official_name || '';
             title.textContent = `${product.cnk} — ${productName}`;
             title.title = title.textContent;
-            const detail = document.createElement('small');
-            detail.className = 'product-suggestion-meta';
             const stock = document.createElement('span');
-            const stockValue = product.company_stock === '' || product.company_stock === undefined
-                ? '—'
-                : String(Number(product.company_stock));
-            stock.textContent = `${t.stock}: ${stockValue}`;
+            stock.className = 'product-suggestion-stock';
+            stock.textContent = `${t.stock} ${formatCompanyStock(product)}`;
             const locations = document.createElement('span');
-            locations.textContent = `${t.locations}: ${product.company_locations || '—'}`;
-            detail.append(stock, locations);
+            locations.className = 'product-suggestion-location';
+            locations.textContent = `${t.locations} ${product.company_locations || '—'}`;
+            if (hasNonzeroCompanyStock(product)) {
+                stock.classList.add('is-nonzero');
+                locations.classList.add('is-nonzero');
+            }
             const add = document.createElement('span');
             add.className = 'btn btn-sm btn-outline-success product-suggestion-add';
             add.textContent = t.add;
-            button.append(title, detail, add);
+            button.append(title, stock, locations, add);
             button.addEventListener('click', () => { void addProduct(product); });
             suggestions.append(button);
         }
