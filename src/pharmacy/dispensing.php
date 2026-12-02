@@ -201,6 +201,7 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
         }
     }
     require_once GROMPIL_ROOT . '/includes/sam_products.php';
+    require_once GROMPIL_ROOT . '/includes/company_products.php';
     $maximumResults = grompil_sam_product_search_limit();
     $rawLimit = $_GET['limit'] ?? $maximumResults;
     $limit = is_scalar($rawLimit) && filter_var($rawLimit, FILTER_VALIDATE_INT) !== false
@@ -225,16 +226,31 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
         echo json_encode(['error' => 'search_unavailable']);
         exit;
     }
-    $results = array_map(static fn(array $row): array => [
-        'match_type' => $row['match_type'], 'cnk' => $row['cnk'],
-        'amp_code' => $row['amp_code'], 'ampp_code' => $row['ampp_code'],
-        'amp_status' => $row['amp_status'], 'ampp_status' => $row['ampp_status'],
-        'official_name' => $row['official_name'], 'name_nl' => $row['name_nl'],
-        'name_fr' => $row['name_fr'], 'prescription_name_nl' => $row['prescription_name_nl'],
-        'prescription_name_fr' => $row['prescription_name_fr'], 'pack_display_nl' => $row['pack_display_nl'],
-        'pack_display_fr' => $row['pack_display_fr'], 'atc_code' => $row['atc_code'],
-        'atc_class_path' => $row['atc_class_path'],
-    ], $matches);
+    try {
+        $companyProductInfo = grompil_company_product_dispensing_info(
+            $companyId,
+            array_column($matches, 'cnk')
+        );
+    } catch (Throwable $error) {
+        error_log('Dispensing company product information failed: ' . $error->getMessage());
+        $companyProductInfo = [];
+    }
+    $results = array_map(static function (array $row) use ($companyProductInfo): array {
+        $cnk = (string) $row['cnk'];
+        $companyInfo = $companyProductInfo[$cnk] ?? null;
+        return [
+            'match_type' => $row['match_type'], 'cnk' => $cnk,
+            'amp_code' => $row['amp_code'], 'ampp_code' => $row['ampp_code'],
+            'amp_status' => $row['amp_status'], 'ampp_status' => $row['ampp_status'],
+            'official_name' => $row['official_name'], 'name_nl' => $row['name_nl'],
+            'name_fr' => $row['name_fr'], 'prescription_name_nl' => $row['prescription_name_nl'],
+            'prescription_name_fr' => $row['prescription_name_fr'], 'pack_display_nl' => $row['pack_display_nl'],
+            'pack_display_fr' => $row['pack_display_fr'], 'atc_code' => $row['atc_code'],
+            'atc_class_path' => $row['atc_class_path'],
+            'company_stock' => $companyInfo['stock'] ?? '',
+            'company_locations' => $companyInfo['locations'] ?? '',
+        ];
+    }, $matches);
     echo json_encode([
         'query' => $productQuery, 'count' => count($results), 'total_count' => $totalCount,
         'has_more' => $totalCount > count($results), 'results' => $results,
@@ -1145,6 +1161,8 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     'dispense_disabled_action' => fn_t('dispense_disabled_action'),
     'dispense_patient_search' => $dispenseCustomerText('dispense_patient_search'),
     'dispense_add' => fn_t('dispense_add'),
+    'dispense_product_stock' => fn_t('dispense_product_stock'),
+    'dispense_product_locations' => fn_t('dispense_product_locations'),
     'dispense_no_products' => fn_t('dispense_no_products'),
     'dispense_product_error' => fn_t('dispense_product_error'),
     'dispense_product_count' => fn_t('dispense_product_count'),

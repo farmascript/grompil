@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-12-02 18:32:15
- * @date_mut: Wed 2026-12-02 20:00:11
+ * @date_mut: Wed 2026-12-02
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -137,6 +137,59 @@ function grompil_company_product_find(int $companyId, string $cnk): ?array
     );
     $row = $result ? pg_fetch_assoc($result) : false;
     return $row ?: null;
+}
+
+/**
+ * Return company stock and active location codes for a batch of CNKs.
+ *
+ * @param int $companyId Tenant identifier.
+ * @param array $cnks CNKs from the catalog results.
+ * @return array<string, array{stock: string, locations: string}>
+ */
+function grompil_company_product_dispensing_info(int $companyId, array $cnks): array
+{
+    $cnks = array_values(array_unique(array_filter(
+        array_map(static fn(mixed $cnk): string => is_scalar($cnk) ? trim((string) $cnk) : '', $cnks),
+        static fn(string $cnk): bool => preg_match('/^[0-9]{7}$/D', $cnk) === 1
+    )));
+    if ($companyId <= 0 || $cnks === []) {
+        return [];
+    }
+
+    $params = [$companyId];
+    $placeholders = [];
+    foreach ($cnks as $cnk) {
+        $params[] = $cnk;
+        $placeholders[] = '$' . count($params);
+    }
+    $result = db_query_params(
+        'company_products.dispensing_info',
+        'SELECT cp.cnk,
+                COALESCE(stock.balance, 0)::TEXT AS stock,
+                COALESCE(locations.location_codes, \'\') AS locations
+         FROM ct_company_products cp
+         LEFT JOIN LATERAL (
+            SELECT SUM(quantity_delta) AS balance
+            FROM st_company_product_stock_movements
+            WHERE company_id=cp.company_id AND company_product_id=cp.id
+         ) stock ON TRUE
+         LEFT JOIN LATERAL (
+            SELECT string_agg(location_code, \', \' ORDER BY sort_order, id) AS location_codes
+            FROM dt_company_product_locations
+            WHERE company_id=cp.company_id AND company_product_id=cp.id AND is_active
+         ) locations ON TRUE
+         WHERE cp.company_id=$1 AND cp.is_active AND cp.cnk IN (' . implode(', ', $placeholders) . ')',
+        $params
+    );
+
+    $info = [];
+    while ($result && $row = pg_fetch_assoc($result)) {
+        $info[(string) $row['cnk']] = [
+            'stock' => (string) ($row['stock'] ?? '0'),
+            'locations' => (string) ($row['locations'] ?? ''),
+        ];
+    }
+    return $info;
 }
 
 /**

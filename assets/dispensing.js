@@ -637,6 +637,8 @@
 
     const t = {
         add: page.dataset.textAdd,
+        stock: page.dataset.textProductStock,
+        locations: page.dataset.textProductLocations,
         noResults: page.dataset.textNoProducts,
         unavailable: page.dataset.textProductError,
         empty: page.dataset.textEmptyBasket,
@@ -2440,15 +2442,23 @@
             button.setAttribute('aria-selected', 'false');
             button.tabIndex = -1;
             const title = document.createElement('strong');
+            title.className = 'product-suggestion-title';
             const productName = (language === 'fr' ? product.prescription_name_fr : product.prescription_name_nl)
                 || product.prescription_name_nl || product.prescription_name_fr || product.official_name || '';
-            const packageText = (language === 'fr' ? product.pack_display_fr : product.pack_display_nl)
-                || product.pack_display_nl || product.pack_display_fr || '';
             title.textContent = `${product.cnk} — ${productName}`;
+            title.title = title.textContent;
             const detail = document.createElement('small');
-            detail.textContent = `${packageText} · ${product.amp_status}/${product.ampp_status}`;
+            detail.className = 'product-suggestion-meta';
+            const stock = document.createElement('span');
+            const stockValue = product.company_stock === '' || product.company_stock === undefined
+                ? '—'
+                : String(Number(product.company_stock));
+            stock.textContent = `${t.stock}: ${stockValue}`;
+            const locations = document.createElement('span');
+            locations.textContent = `${t.locations}: ${product.company_locations || '—'}`;
+            detail.append(stock, locations);
             const add = document.createElement('span');
-            add.className = 'btn btn-sm btn-outline-success mt-2';
+            add.className = 'btn btn-sm btn-outline-success product-suggestion-add';
             add.textContent = t.add;
             button.append(title, detail, add);
             button.addEventListener('click', () => { void addProduct(product); });
