@@ -980,7 +980,7 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                     $transactionStarted = false;
                     $respond(['error' => 'session_unavailable'], 404);
                 }
-                $receipt = grompil_dispensing_receipt_data($companyId, $sessionId, $walkinTitle);
+                $receipt = grompil_dispensing_receipt_data($companyId, $sessionId, $walkinTitle, $actorCode);
                 if ($receipt['lines'] === []) {
                     db_query_params('dispensing.receipt_preview_rollback_empty', 'ROLLBACK');
                     $transactionStarted = false;
@@ -1061,7 +1061,7 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                  ORDER BY id FOR UPDATE',
                 [$companyId, $sessionId]
             );
-            $receipt = grompil_dispensing_receipt_data($companyId, $sessionId, $walkinTitle);
+            $receipt = grompil_dispensing_receipt_data($companyId, $sessionId, $walkinTitle, $actorCode);
             if ($receipt['lines'] === []) {
                 db_query_params('dispensing.session_complete_rollback_empty', 'ROLLBACK');
                 $transactionStarted = false;
@@ -1313,10 +1313,11 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
  * @param int $companyId Company identifier.
  * @param string $sessionId Dispensing session identifier.
  * @param string $walkinTitle Localized label for anonymous walk-in customers.
+ * @param string $actorCode User code of the dispensing user.
  *
  * @return array<string, mixed> The resulting data.
  */
-function grompil_dispensing_receipt_data(int $companyId, string $sessionId, string $walkinTitle): array
+function grompil_dispensing_receipt_data(int $companyId, string $sessionId, string $walkinTitle, string $actorCode): array
 {
     $companyResult = db_query_params(
         'dispensing.receipt_company',
@@ -1404,6 +1405,7 @@ function grompil_dispensing_receipt_data(int $companyId, string $sessionId, stri
         'email' => trim((string) ($company['billing_email'] ?? '')),
         'address' => implode(' · ', array_values(array_filter($addressParts, static fn(string $part): bool => $part !== ''))),
         'session_id' => $sessionId,
+        'user_code' => $actorCode,
         'prescription_number' => $session['source_prescription_number'] !== null
             ? (int) $session['source_prescription_number']
             : ($session['prescription_number'] === null ? null : (int) $session['prescription_number']),

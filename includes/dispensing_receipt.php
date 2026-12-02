@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-11-20 12:50:11
- * @date_mut: Sun 2026-11-29
+ * @date_mut: Wed 2026-12-02
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -75,7 +75,19 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
     if (($receipt['email'] ?? '') !== '') $contactLines[] = $text['email'] . ': ' . $receipt['email'];
     if (($receipt['apb_number'] ?? '') !== '') $contactLines[] = $text['apb'] . ': ' . $receipt['apb_number'];
     if ($contactLines !== []) $add(implode(' · ', $contactLines), 9);
-    $add((string) ($receipt['date'] ?? ''), 10);
+    $receiptDate = (string) ($receipt['date'] ?? '');
+    $userCode = trim((string) ($receipt['user_code'] ?? ''));
+    if ($receiptDate !== '' && $userCode !== '') {
+        $items[] = [
+            'segments' => [
+                ['text' => $receiptDate, 'size' => 10],
+                ['text' => ' · ' . $userCode, 'size' => 7],
+            ],
+            'size' => 10,
+        ];
+    } else {
+        $add($receiptDate, 10);
+    }
     $items[] = ['', 7, false];
     $add($text['receipt'], 13, true);
     if (($receipt['prescription_number'] ?? null) !== null) {
@@ -127,6 +139,8 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
             $lineText = implode('', array_map(static fn(array $segment): string => (string) $segment['text'], $segments));
             $lineLength = max(1, mb_strlen($lineText, 'UTF-8'));
             $size = min((float) $item['size'], max(5.5, (($pageWidth - (2 * $margin)) / ($lineLength * 0.52))));
+            $segmentSizes = array_map(static fn(array $segment): float => (float) ($segment['size'] ?? $size), $segments);
+            $maxSegmentSize = max($segmentSizes ?: [$size]);
             if ($y < $margin) {
                 $pages[] = implode("\n", $pageCommands);
                 $pageCommands = [];
@@ -138,10 +152,11 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
                 if ($encoded === false) $encoded = preg_replace('/[^\x20-\x7E]/', '?', (string) $segment['text']) ?? '';
                 $encoded = str_replace(['\\', '(', ')', "\r", "\n"], ['\\\\', '\\(', '\\)', '', ''], $encoded);
                 $font = !empty($segment['bold']) ? 'F2' : 'F1';
-                $pageCommands[] = sprintf('BT /%s %.2f Tf 1 0 0 1 %.2f %.2f Tm (%s) Tj ET', $font, $size, $x, $y, $encoded);
-                $x += strlen($encoded) * $size * 0.52;
+                $segmentSize = min((float) ($segment['size'] ?? $size), $size);
+                $pageCommands[] = sprintf('BT /%s %.2f Tf 1 0 0 1 %.2f %.2f Tm (%s) Tj ET', $font, $segmentSize, $x, $y, $encoded);
+                $x += strlen($encoded) * $segmentSize * 0.52;
             }
-            $y -= max($lineHeight, $size + 4);
+            $y -= max($lineHeight, $maxSegmentSize + 4);
             continue;
         }
         [$value, $size, $bold] = $item;
