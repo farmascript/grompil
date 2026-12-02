@@ -26,6 +26,7 @@ function grompil_module_access_rules(): array
     return [
         'index.php' => ['public' => true],
         'account.php' => [],
+        'dashboard.php' => ['company_permission' => 'company.settings.manage'],
         'select-company.php' => [],
         'companies.php' => ['permission' => 'companies.manage', 'level_range' => [1, 100]],
         'platform-settings.php' => ['permission' => 'companies.manage', 'level_range' => [1, 100]],
