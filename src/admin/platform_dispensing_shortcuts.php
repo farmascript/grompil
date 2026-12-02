@@ -86,6 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 : (in_array($actionKey, ['focus_element', 'click_element'], true) ? ['element_id' => $elementId] : []),
             'title' => $title,
             'tooltip' => $tooltip,
+            'propagate' => isset($posted['propagate']) && (string) $posted['propagate'] === '1',
         ];
     }
 
@@ -123,25 +124,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $saved = false;
                 break;
             }
-            try {
-                $result = db_query_params(
-                    'platform_dispensing_shortcuts.save',
-                    'INSERT INTO ft_platform_dispensing_function_keys
-                        (module_path, key_code, action_key, action_config, labels, updated_by_user_code, updated_at)
-                     VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, now())
-                     ON CONFLICT (module_path, key_code) DO UPDATE
-                     SET action_key = EXCLUDED.action_key,
-                         action_config = EXCLUDED.action_config,
-                         labels = EXCLUDED.labels,
-                         updated_by_user_code = EXCLUDED.updated_by_user_code,
-                         updated_at = now()',
-                    [$modulePath, $keyCode, $validated[$keyCode]['action_key'], $actionConfigJson, $labelsJson, (string) $currentUser['user_code']]
-                );
-            } catch (GrompilDatabaseQueryException) {
-                $result = false;
-            }
-            if (!$result) {
-                $saved = false;
+            $targetModulePaths = $validated[$keyCode]['propagate'] ? $moduleTargets : [$modulePath];
+            foreach ($targetModulePaths as $targetModulePath) {
+                try {
+                    $result = db_query_params(
+                        'platform_dispensing_shortcuts.save',
+                        'INSERT INTO ft_platform_dispensing_function_keys
+                            (module_path, key_code, action_key, action_config, labels, updated_by_user_code, updated_at)
+                         VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, now())
+                         ON CONFLICT (module_path, key_code) DO UPDATE
+                         SET action_key = EXCLUDED.action_key,
+                             action_config = EXCLUDED.action_config,
+                             labels = EXCLUDED.labels,
+                             updated_by_user_code = EXCLUDED.updated_by_user_code,
+                             updated_at = now()',
+                        [$targetModulePath, $keyCode, $validated[$keyCode]['action_key'], $actionConfigJson, $labelsJson, (string) $currentUser['user_code']]
+                    );
+                } catch (GrompilDatabaseQueryException) {
+                    $result = false;
+                }
+                if (!$result) {
+                    $saved = false;
+                    break;
+                }
             }
         }
         if ($transactionStarted) {
@@ -231,6 +236,8 @@ foreach ($slots as $slot) {
         'shortcut_title_placeholder' => e(fn_t($actionDefaults['title'])),
         'shortcut_tooltip_value' => e((string) ($labels['tooltip'] ?? '')),
         'shortcut_tooltip_placeholder' => e(fn_t($actionDefaults['tooltip'])),
+        'platform_dispensing_shortcuts_propagate' => fn_t('platform_dispensing_shortcuts_propagate'),
+        'platform_dispensing_shortcuts_propagate_help' => fn_t('platform_dispensing_shortcuts_propagate_help'),
     ]);
 }
 
@@ -252,6 +259,8 @@ echo fn_templateRender('platform_dispensing_shortcuts.html', [
     'platform_dispensing_shortcuts_url_help' => fn_t('platform_dispensing_shortcuts_url_help'),
     'platform_dispensing_shortcuts_title_label' => fn_t('platform_dispensing_shortcuts_title_label'),
     'platform_dispensing_shortcuts_tooltip' => fn_t('platform_dispensing_shortcuts_tooltip'),
+    'platform_dispensing_shortcuts_propagate' => fn_t('platform_dispensing_shortcuts_propagate'),
+    'platform_dispensing_shortcuts_propagate_help' => fn_t('platform_dispensing_shortcuts_propagate_help'),
     'platform_dispensing_shortcuts_page' => fn_t('platform_dispensing_shortcuts_page'),
     'platform_dispensing_shortcuts_default_none' => fn_t('platform_dispensing_shortcuts_default_none'),
     'function_key_element_id_placeholder' => fn_t('function_key_element_id_placeholder'),

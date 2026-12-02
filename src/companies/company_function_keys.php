@@ -55,8 +55,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ? $postedShortcuts[$keyCode]
             : [];
         $actionKey = is_scalar($posted['action_key'] ?? null) ? (string) $posted['action_key'] : '';
+        $propagate = isset($posted['propagate']) && (string) $posted['propagate'] === '1';
         if ($actionKey === 'inherit') {
-            $validated[$keyCode] = ['action_key' => 'inherit', 'action_config' => [], 'title' => '', 'tooltip' => ''];
+            $validated[$keyCode] = ['action_key' => 'inherit', 'action_config' => [], 'title' => '', 'tooltip' => '', 'propagate' => $propagate];
             continue;
         }
         $moduleTarget = is_scalar($posted['module_target'] ?? null) ? trim((string) $posted['module_target']) : '';
@@ -88,6 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 : (in_array($actionKey, ['focus_element', 'click_element'], true) ? ['element_id' => $elementId] : []),
             'title' => $title,
             'tooltip' => $tooltip,
+            'propagate' => $propagate,
         ];
     }
 
@@ -111,18 +113,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $keyCode = $slot['key_code'];
             $item = $validated[$keyCode];
+            $targetModulePaths = $item['propagate'] ? $moduleTargets : [$modulePath];
             if ($item['action_key'] === 'inherit') {
-                try {
-                    $result = db_query_params(
-                        'company_function_keys.inherit',
-                        'DELETE FROM ct_company_dispensing_function_keys WHERE company_id = $1 AND module_path = $2 AND key_code = $3',
-                        [$companyId, $modulePath, $keyCode]
-                    );
-                } catch (GrompilDatabaseQueryException) {
-                    $result = false;
-                }
-                if (!$result) {
-                    $saved = false;
+                foreach ($targetModulePaths as $targetModulePath) {
+                    try {
+                        $result = db_query_params(
+                            'company_function_keys.inherit',
+                            'DELETE FROM ct_company_dispensing_function_keys WHERE company_id = $1 AND module_path = $2 AND key_code = $3',
+                            [$companyId, $targetModulePath, $keyCode]
+                        );
+                    } catch (GrompilDatabaseQueryException) {
+                        $result = false;
+                    }
+                    if (!$result) {
+                        $saved = false;
+                        break;
+                    }
                 }
                 continue;
             }
@@ -136,25 +142,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $saved = false;
                 break;
             }
-            try {
-                $result = db_query_params(
-                    'company_function_keys.save',
-                    'INSERT INTO ct_company_dispensing_function_keys
-                        (company_id, module_path, key_code, action_key, action_config, labels, updated_by_user_code, updated_at)
-                     VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, now())
-                     ON CONFLICT (company_id, module_path, key_code) DO UPDATE
-                     SET action_key = EXCLUDED.action_key,
-                         action_config = EXCLUDED.action_config,
-                         labels = EXCLUDED.labels,
-                         updated_by_user_code = EXCLUDED.updated_by_user_code,
-                         updated_at = now()',
-                    [$companyId, $modulePath, $keyCode, $item['action_key'], $actionConfigJson, $labelsJson, (string) $user['user_code']]
-                );
-            } catch (GrompilDatabaseQueryException) {
-                $result = false;
-            }
-            if (!$result) {
-                $saved = false;
+            foreach ($targetModulePaths as $targetModulePath) {
+                try {
+                    $result = db_query_params(
+                        'company_function_keys.save',
+                        'INSERT INTO ct_company_dispensing_function_keys
+                            (company_id, module_path, key_code, action_key, action_config, labels, updated_by_user_code, updated_at)
+                         VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, now())
+                         ON CONFLICT (company_id, module_path, key_code) DO UPDATE
+                         SET action_key = EXCLUDED.action_key,
+                             action_config = EXCLUDED.action_config,
+                             labels = EXCLUDED.labels,
+                             updated_by_user_code = EXCLUDED.updated_by_user_code,
+                             updated_at = now()',
+                        [$companyId, $targetModulePath, $keyCode, $item['action_key'], $actionConfigJson, $labelsJson, (string) $user['user_code']]
+                    );
+                } catch (GrompilDatabaseQueryException) {
+                    $result = false;
+                }
+                if (!$result) {
+                    $saved = false;
+                    break;
+                }
             }
         }
         if ($transactionStarted) {
@@ -242,6 +251,8 @@ foreach ($slots as $slot) {
         'shortcut_title_placeholder' => e((string) ($labels['title'] ?? $platformTitle)),
         'shortcut_tooltip_value' => e((string) ($labels['tooltip'] ?? '')),
         'shortcut_tooltip_placeholder' => e((string) ($labels['tooltip'] ?? fn_t('function_key_company_inherit_help'))),
+        'platform_dispensing_shortcuts_propagate' => fn_t('platform_dispensing_shortcuts_propagate'),
+        'platform_dispensing_shortcuts_propagate_help' => fn_t('platform_dispensing_shortcuts_propagate_help'),
     ]);
 }
 
@@ -256,6 +267,8 @@ echo fn_templateRender('company_function_keys.html', [
     'platform_dispensing_shortcuts_action' => fn_t('platform_dispensing_shortcuts_action'),
     'platform_dispensing_shortcuts_title_label' => fn_t('platform_dispensing_shortcuts_title_label'),
     'platform_dispensing_shortcuts_tooltip' => fn_t('platform_dispensing_shortcuts_tooltip'),
+    'platform_dispensing_shortcuts_propagate' => fn_t('platform_dispensing_shortcuts_propagate'),
+    'platform_dispensing_shortcuts_propagate_help' => fn_t('platform_dispensing_shortcuts_propagate_help'),
     'platform_dispensing_shortcuts_module_target' => fn_t('platform_dispensing_shortcuts_module_target'),
     'platform_dispensing_shortcuts_module_targets_help' => fn_t('platform_dispensing_shortcuts_module_targets_help'),
     'platform_dispensing_shortcuts_url_target' => fn_t('platform_dispensing_shortcuts_url_target'),
