@@ -1816,10 +1816,10 @@
 
                 const stockCell = document.createElement('td');
                 stockCell.className = 'dispense-line-stock';
-                stockCell.textContent = `${t.stock} ${formatCompanyStock(product)}`;
+                stockCell.textContent = formatCompanyStock(product);
                 const locationCell = document.createElement('td');
                 locationCell.className = 'dispense-line-location';
-                locationCell.textContent = `${t.locations} ${product.company_locations || '—'}`;
+                locationCell.textContent = product.company_locations || '—';
                 if (hasNonzeroCompanyStock(product)) {
                     stockCell.classList.add('is-nonzero');
                     locationCell.classList.add('is-nonzero');
