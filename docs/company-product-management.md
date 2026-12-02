@@ -24,7 +24,7 @@ The company administrator opens **Artikelbeheer** from the company dashboard or 
 1. Search the available catalog by exact CNK or by type-ahead from three characters. The suggestion list can be navigated with the keyboard and shows the package display when the source provides it. Selecting a suggestion adds that CNK to the active company.
 2. Add a catalog CNK to the active company, or enter a seven-digit CNK and description manually.
 3. Assign multiple company-specific location codes to one CNK.
-4. Configure minimum stock, reorder threshold, order quantity, and a preferred supplier.
+4. Configure minimum stock, reorder threshold, order quantity, and a preferred supplier. These three settings use whole-number quantities; stock movements remain decimal-capable for products that may be weighed or measured fractionally.
 5. Record an opening balance, receipt, dispensing, return, or signed correction. The current stock is the sum of those movements; movements can optionally be assigned to a location.
 6. Record price versions for base purchase price, public price, maximum public price, or another price. Each version captures its VAT category, source, supplier where relevant, validity start, and legal notes. Adding a replacement closes the active version with the same price type and supplier; previous versions remain visible.
 

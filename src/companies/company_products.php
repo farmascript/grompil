@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-12-02 18:32:15
- * @date_mut: Wed 2026-12-02 20:00:11
+ * @date_mut: Wed 2026-12-02 20:12:41
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -96,7 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $reorder = trim((string) ($_POST['reorder_threshold'] ?? '0'));
             $orderQuantity = trim((string) ($_POST['order_quantity'] ?? '0'));
             $supplier = trim((string) ($_POST['preferred_supplier'] ?? ''));
-            $validNumbers = static fn (string $value): bool => preg_match('/^\d{1,9}(?:[.,]\d{1,3})?$/D', $value) === 1;
+            $validNumbers = static fn (string $value): bool => preg_match('/^\d{1,9}$/D', $value) === 1;
             if ($validNumbers($minimum) && $validNumbers($reorder) && $validNumbers($orderQuantity) && strlen($supplier) <= 160) {
                 $saved = db_query_params(
                     'company_products.save_stock_settings',
@@ -274,9 +274,9 @@ if ($selectedId > 0) {
                 COALESCE(NULLIF(catalog.description, ''), NULLIF(cp.description, ''), '') AS description,
                 COALESCE(catalog.package_display, '') AS package_display,
                 COALESCE(stock.current_stock, 0) AS current_stock,
-                COALESCE(settings.minimum_stock, 0) AS minimum_stock,
-                COALESCE(settings.reorder_threshold, 0) AS reorder_threshold,
-                COALESCE(settings.order_quantity, 0) AS order_quantity,
+                ROUND(COALESCE(settings.minimum_stock, 0)) AS minimum_stock,
+                ROUND(COALESCE(settings.reorder_threshold, 0)) AS reorder_threshold,
+                ROUND(COALESCE(settings.order_quantity, 0)) AS order_quantity,
                 COALESCE(settings.preferred_supplier, '') AS preferred_supplier
          FROM ct_company_products cp
          LEFT JOIN ({$catalogSql}) catalog ON catalog.cnk=cp.cnk
@@ -366,7 +366,7 @@ if ($selectedProduct) {
         'reorder_threshold' => 'company_products_reorder_threshold',
         'order_quantity' => 'company_products_order_quantity',
     ] as $field => $labelKey) {
-        $settingsForm .= '<div class="col-sm-4"><label class="form-label" for="product-' . $field . '">' . e(fn_t($labelKey)) . '</label><input class="form-control" id="product-' . $field . '" name="' . $field . '" type="number" min="0" step="0.001" value="' . e((string) $selectedProduct[$field]) . '"></div>';
+        $settingsForm .= '<div class="col-sm-4"><label class="form-label" for="product-' . $field . '">' . e(fn_t($labelKey)) . '</label><input class="form-control" id="product-' . $field . '" name="' . $field . '" type="number" min="0" step="1" value="' . e((string) $selectedProduct[$field]) . '"></div>';
     }
     $settingsForm .= '<div class="col-md-8"><label class="form-label" for="product-supplier">' . e(fn_t('company_products_preferred_supplier')) . '</label><input class="form-control" id="product-supplier" name="preferred_supplier" maxlength="160" value="' . e((string) $selectedProduct['preferred_supplier']) . '"></div>'
         . '<div class="col-md-4 d-flex align-items-end"><button class="btn btn-primary" type="submit">' . e(fn_t('save')) . '</button></div></div></form></div></section>';

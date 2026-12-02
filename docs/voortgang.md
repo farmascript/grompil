@@ -19,6 +19,12 @@
 
 ## 2 december 2026
 
+### Hele aantallen voor voorraadinstellingen
+
+- Minimumstock, besteldrempel en bestelhoeveelheid accepteren en tonen nu hele aantallen zonder decimalen.
+- De databasekolommen blijven numeriek compatibel; de invoervalidatie weigert voortaan decimalen voor deze drie instellingen. Stockbewegingen behouden decimalen voor producten die gewogen of fractioneel gemeten worden.
+- Softwareversie verhoogd naar `0.18.73`.
+
 ### Subnummers voor URL-managermodules
 
 - `sequence_number` ondersteunt nu hiërarchische waarden zoals `10.1` en `10.1.2`. De generator controleert unieke waarden en sorteert de onderdelen numeriek.
