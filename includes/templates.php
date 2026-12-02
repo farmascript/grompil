@@ -988,7 +988,7 @@ function page_end(): void
         . '</div></footer>';
     echo fn_templateRender('cookie_footer.html');
     if ($functionKeyBarHtml !== '' && $functionKeyModule !== 'dispense.php') {
-        echo '<script src="' . e(fn_appBaseHref() . 'assets/function-keys.js?v=1') . '"></script>';
+        echo '<script src="' . e(fn_appBaseHref() . 'assets/function-keys.js?v=2') . '"></script>';
     }
     echo fn_templateRender('html_foot.html');
 }

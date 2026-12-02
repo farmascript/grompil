@@ -40,7 +40,8 @@
             const module = action.slice('open_page:'.length);
             if (/^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*\.php$/.test(module)) {
                 const baseHref = document.querySelector('meta[name="grompil-bookmark-sync"]')?.dataset.baseHref || './';
-                window.location.assign(new URL(module, baseHref).href);
+                const appBaseUrl = new URL(baseHref, window.location.href);
+                window.location.assign(new URL(module, appBaseUrl).href);
             }
             return;
         }
