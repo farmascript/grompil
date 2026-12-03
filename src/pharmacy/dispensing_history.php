@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Sat 2026-11-21 14:45:25
- * @date_mut: Thu 2026-11-26
+ * @date_mut: Thu 2026-12-03
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -140,6 +140,7 @@ foreach ($sessionGroups as $sessionRows) {
         . '<thead><tr><th>' . e(fn_t('dispensing_history_recipient')) . '</th>'
         . '<th>' . e(fn_t('dispensing_history_status')) . '</th>'
         . '<th>' . e(fn_t('dispensing_history_product')) . '</th>'
+        . '<th>' . e(fn_t('dispensing_prescriber_label')) . '</th>'
         . '<th class="text-end">' . e(fn_t('dispensing_history_quantity')) . '</th></tr></thead><tbody>';
     foreach ($sessionRows as $row) {
     $productName = $language === 'FR'
@@ -154,8 +155,8 @@ foreach ($sessionGroups as $sessionRows) {
         . ($row['cnk'] !== '' ? ' title="' . e($row['cnk']) . '"' : '') . '>' . e($productName) . '</strong>'
         . ($package !== '' ? '<span class="ms-2 fw-bold' . ($row['cnk_matches_query'] ? ' text-danger' : '') . '">' . e($package) . '</span>' : '')
         . ($row['posology_text'] !== '' ? '<div class="small text-secondary mt-1"><span class="fw-semibold">' . e(fn_t('dispensing_history_posology_label')) . ':</span> ' . nl2br(e($row['posology_text'])) . '</div>' : '')
-        . ($row['caregiver_name'] !== '' ? '<div class="small text-secondary mt-1">' . e(fn_t('dispensing_prescriber_label')) . ': ' . e($row['caregiver_name']) . '</div>' : '')
-        . '</td><td class="text-end">' . e((string) $row['quantity']) . '</td></tr>';
+        . '</td><td><span class="small text-secondary">' . e($row['caregiver_name']) . '</span></td>'
+        . '<td class="text-end">' . e((string) $row['quantity']) . '</td></tr>';
     }
     $groupsHtml .= '</tbody></table></div></section>';
 }

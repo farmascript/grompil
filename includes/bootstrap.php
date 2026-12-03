@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-10-14 19:34:29
- * @date_mut: Wed 2026-12-02
+ * @date_mut: Thu 2026-12-03
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -825,14 +825,26 @@ function csrf_field(): string
  *
  * @return void
  */
-function verify_csrf(): void
+function verify_csrf(?string $diagnosticContext = null): void
 {
     $submittedToken = (string) ($_POST['csrf_token'] ?? '');
+    $sessionTokenWasPresent = !empty($_SESSION['csrf_token']);
+    $sessionToken = csrf_token();
 
     if (
         $submittedToken === ''
-        || !hash_equals(csrf_token(), $submittedToken)
+        || !hash_equals($sessionToken, $submittedToken)
     ) {
+        if ($diagnosticContext !== null) {
+            $context = preg_replace('/[^A-Za-z0-9_.-]/', '', $diagnosticContext) ?: 'unknown';
+            $cookiePresent = array_key_exists(session_name(), $_COOKIE);
+            $sessionReference = substr(hash('sha256', session_id()), 0, 12);
+            error_log('CSRF verification failed [' . $context . ']: submitted_token='
+                . ($submittedToken === '' ? 'missing' : 'present')
+                . ', session_token=' . ($sessionTokenWasPresent ? 'present' : 'missing')
+                . ', session_cookie=' . ($cookiePresent ? 'present' : 'missing')
+                . ', session_ref=' . $sessionReference);
+        }
         grompil_show_error(400, 45878, 'De aanvraag kon niet worden gecontroleerd. Vernieuw de pagina en probeer opnieuw.', 'Ongeldige aanvraag');
     }
 }

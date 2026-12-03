@@ -97,7 +97,7 @@
             table.className = 'table table-sm table-striped table-hover align-middle mb-0 dispensing-history-lines';
             const thead = table.createTHead();
             const headerRow = thead.insertRow();
-            ['recipient', 'status', 'product', 'quantity'].forEach((name) => {
+            ['recipient', 'status', 'product', 'prescriber', 'quantity'].forEach((name) => {
                 const cell = document.createElement('th');
                 cell.textContent = label(name);
                 if (name === 'quantity') cell.className = 'text-end';
@@ -133,12 +133,9 @@
                     appendHighlightedText(pack, packageText);
                     product.append(pack);
                 }
-                if (item.caregiver_name) {
-                    const prescriber = document.createElement('div');
-                    prescriber.className = 'small text-secondary mt-1';
-                    prescriber.textContent = `${groupsContainer.dataset.prescriberLabel || ''}: ${item.caregiver_name}`;
-                    product.append(prescriber);
-                }
+                const prescriber = row.insertCell();
+                prescriber.className = 'small text-secondary';
+                appendHighlightedText(prescriber, String(item.caregiver_name || ''));
                 const quantity = row.insertCell();
                 quantity.className = 'text-end';
                 quantity.textContent = String(item.quantity ?? '');

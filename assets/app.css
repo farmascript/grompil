@@ -74,13 +74,15 @@ body {
 }
 
 .dispensing-history-lines th:nth-child(1),
-.dispensing-history-lines td:nth-child(1) { width: 25%; }
+.dispensing-history-lines td:nth-child(1) { width: 22%; }
 .dispensing-history-lines th:nth-child(2),
-.dispensing-history-lines td:nth-child(2) { width: 8%; }
+.dispensing-history-lines td:nth-child(2) { width: 7%; }
 .dispensing-history-lines th:nth-child(3),
-.dispensing-history-lines td:nth-child(3) { width: 57%; }
+.dispensing-history-lines td:nth-child(3) { width: 45%; }
 .dispensing-history-lines th:nth-child(4),
-.dispensing-history-lines td:nth-child(4) { width: 10%; }
+.dispensing-history-lines td:nth-child(4) { width: 16%; }
+.dispensing-history-lines th:nth-child(5),
+.dispensing-history-lines td:nth-child(5) { width: 10%; }
 
 .caregiver-search-wrap {
     position: relative;

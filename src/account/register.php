@@ -60,7 +60,7 @@ $address = [
 $accountType = (string) ($_POST['account_type'] ?? 'customer');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    verify_csrf();
+    verify_csrf('register.php');
     $ipAddress = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
     $rateResult = $registerQuery(
         'register.check_rate_limit',
