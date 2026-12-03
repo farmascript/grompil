@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-10-14 21:15:50
- * @date_mut: Sun 2026-11-29 21:40:05
+ * @date_mut: Thu 2026-12-03
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -99,7 +99,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                ON contact.user_code = u.user_code AND contact.is_login_email AND contact.is_active
              WHERE u.company_id = $1
                AND (($2 <> \'\' AND (lower(u.acronym) = lower($2) OR lower(contact.contact_value) = lower($2)))
-                    OR lower(u.acronym) = lower($3))
+                    OR lower(u.acronym) = lower($3)
+                    OR lower(contact.contact_value) = lower($3))
              LIMIT 1',
             [(int) $registrationCompany['id'], $acronym, $email]
         );
@@ -138,15 +139,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $createdUser = $insertResult ? pg_fetch_assoc($insertResult) : false;
             if ($createdUser) {
                 $customer = $accountType === 'customer';
-                $contactSaved = grompil_save_user_login_email(
-                    (string) $createdUser['user_code'],
-                    (int) $registrationCompany['id'],
-                    $email
-                ) && grompil_save_user_primary_address(
-                    (string) $createdUser['user_code'],
-                    (int) $registrationCompany['id'],
-                    $address
-                );
+                try {
+                    $contactSaved = grompil_save_user_login_email(
+                        (string) $createdUser['user_code'],
+                        (int) $registrationCompany['id'],
+                        $email
+                    ) && grompil_save_user_primary_address(
+                        (string) $createdUser['user_code'],
+                        (int) $registrationCompany['id'],
+                        $address
+                    );
+                } catch (GrompilDatabaseQueryException) {
+                    $registerQuery('register.rollback_contact_failure', 'ROLLBACK');
+                    grompil_show_error(500, 50631, 'Registratie is tijdelijk niet beschikbaar. Controleer of dit e-mailadres al voor dit bedrijf wordt gebruikt en probeer het opnieuw.', 'Registratie niet beschikbaar');
+                }
                 $membershipResult = $contactSaved ? $registerQuery(
                     'register.insert_membership',
                     "INSERT INTO ct_company_users (
