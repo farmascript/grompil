@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Sun 2026-11-01
- * @date_mut: Thu 2026-11-26
+ * @date_mut: Thu 2026-12-03
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -57,6 +57,21 @@ function fn_dokuwikiUrl(string $level, string $pageId, ?string $language = null)
 }
 
 /**
+ * Render the shared document-style information icon as inline SVG.
+ *
+ * @return string The resulting SVG markup.
+ */
+function fn_infoDocumentSvg(): string
+{
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none"'
+        . ' stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"'
+        . ' viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
+        . '<path d="M3 2.75h8.5a1.75 1.75 0 0 1 1.75 1.75v9H4.25A2.25 2.25 0 0 1 2 11.25V3.75A1 1 0 0 1 3 2.75Z"/>'
+        . '<path d="M2 11.25A2.25 2.25 0 0 1 4.25 9H13.25M5 5.5h5.5M5 7.25h4"/>'
+        . '</svg>';
+}
+
+/**
  * Render a keyboard-accessible information link with a localized accessible name.
  *
  * @param string $level The level.
@@ -79,11 +94,8 @@ function fn_dokuwikiIcon(string $level, string $pageId): string
     $label = $labels[strtoupper((string) ($_SESSION['language'] ?? 'NL'))] ?? $labels['EN'];
     $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
-    return '<a class="dokuwiki-help d-inline-flex align-middle ms-2" href="' . $escape($url)
+    return '<a class="dokuwiki-help btn btn-sm btn-outline-primary p-1 d-inline-flex align-middle ms-2" href="' . $escape($url)
         . '" target="_blank" rel="noopener noreferrer" aria-label="' . $escape($label)
         . '" title="' . $escape($label) . '">'
-        . '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"'
-        . ' fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false">'
-        . '<circle cx="12" cy="12" r="10"/><path d="M12 11v6"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/>'
-        . '</svg></a>';
+        . fn_infoDocumentSvg() . '</a>';
 }

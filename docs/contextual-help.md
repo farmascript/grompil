@@ -36,8 +36,11 @@ een nieuwe ID op duplicaten en hergebruik de ID niet voor een ander onderwerp.
 Houd ook de namespace vast; een verhuizing verandert de link.
 
 De templateverwerking maakt hiervan automatisch het helpicoon en de taalafhankelijke
-URL. Ondersteunde placeholdervorm: `@_page_help_html_<level>_<id>@`, waarbij het
-level `users`, `dev`, `testers` of `extern` is en de ID alleen cijfers bevat.
+URL. Het helpicoon gebruikt het gedeelde documenticoon uit `fn_infoDocumentSvg()`;
+gebruik dit ook voor nieuwe DokuWiki-infokoppelingen. De link gebruikt dezelfde
+blauwe omlijnde knopstijl als de DokuWiki-link in `release-notes.php`.
+Ondersteunde placeholdervorm: `@_page_help_html_<level>_<id>@`, waarbij het level
+`users`, `dev`, `testers` of `extern` is en de ID alleen cijfers bevat.
 Het icoon opent een nieuw tabblad, bevat een toegankelijk label in NL/FR/EN/DE
 en vereist geen iconenbibliotheek.
 
@@ -52,7 +55,7 @@ aangemaakt door iemand met de juiste rechten; de SaaS maakt ze niet zelf aan.
 ## Controle na installatie
 
 Open een publieke homepagina waarvan de actieve thematemplate de placeholder
-bevat. Naast de titel hoort een rond informatie-icoon te staan. De link opent
+bevat. Naast de titel hoort het blauwe documenticoon te staan. De link opent
 in een nieuw tabblad:
 
 `https://dw.grompil.com/!saas/doku.php?id=nl:doc:grompil:extern:511300` in NL, of

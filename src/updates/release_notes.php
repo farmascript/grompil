@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-11-25
- * @date_mut: Wed 2026-12-02
+ * @date_mut: Thu 2026-12-03
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -399,10 +399,7 @@ if ($notes === []) {
                 $wikiLink = '<a class="btn btn-sm btn-outline-primary" href="' . e($wikiUrl)
                     . '" target="_blank" rel="noopener noreferrer" title="' . e($wikiLabel)
                     . '" aria-label="' . e($wikiLabel) . '">'
-                    . '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
-                    . '<path d="M3 2.75h8.5a1.75 1.75 0 0 1 1.75 1.75v9H4.25A2.25 2.25 0 0 1 2 11.25V3.75A1 1 0 0 1 3 2.75Z"/>'
-                    . '<path d="M2 11.25A2.25 2.25 0 0 1 4.25 9H13.25M5 5.5h5.5M5 7.25h4"/>'
-                    . '</svg></a>';
+                    . fn_infoDocumentSvg() . '</a>';
             }
         }
         $messageHtml = (string) $note['message']['html'];
