@@ -95,6 +95,10 @@
             responsive.className = 'table-responsive';
             const table = document.createElement('table');
             table.className = 'table table-sm table-striped table-hover align-middle mb-0 dispensing-history-lines';
+            const columnGroup = table.createColGroup();
+            for (let index = 0; index < 5; index += 1) {
+                columnGroup.append(document.createElement('col'));
+            }
             const thead = table.createTHead();
             thead.className = 'visually-hidden';
             const headerRow = thead.insertRow();
