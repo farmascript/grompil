@@ -130,18 +130,25 @@ foreach ($history['rows'] as $row) {
 $groupsHtml = '';
 foreach ($sessionGroups as $sessionRows) {
     $firstRow = $sessionRows[0];
+    $prescriberName = '';
+    foreach ($sessionRows as $sessionRow) {
+        $prescriberName = trim((string) $sessionRow['caregiver_name']);
+        if ($prescriberName !== '') {
+            break;
+        }
+    }
     $groupsHtml .= '<section class="card mb-3 history-session-card">'
         . '<div class="card-header d-flex align-items-center gap-3 flex-wrap">'
         . '<strong>' . e($firstRow['completed_at_display']) . '</strong>'
         . '<span><span class="text-secondary" title="' . e($firstRow['session_id']) . '">'
         . e(fn_t('dispensing_history_prescription_number')) . ':</span> '
         . ($firstRow['prescription_number'] === null ? '—' : '#' . e((string) $firstRow['prescription_number'])) . '</span>'
+        . ($prescriberName !== '' ? '<span><span class="text-secondary">' . e(fn_t('dispensing_prescriber_label')) . ':</span> ' . e($prescriberName) . '</span>' : '')
         . '</div><div class="table-responsive"><table class="table table-sm table-striped table-hover align-middle mb-0 dispensing-history-lines">'
-        . '<colgroup><col><col><col><col><col></colgroup>'
+        . '<colgroup><col><col><col><col></colgroup>'
         . '<thead class="visually-hidden"><tr><th>' . e(fn_t('dispensing_history_recipient')) . '</th>'
         . '<th>' . e(fn_t('dispensing_history_status')) . '</th>'
         . '<th>' . e(fn_t('dispensing_history_product')) . '</th>'
-        . '<th>' . e(fn_t('dispensing_prescriber_label')) . '</th>'
         . '<th class="text-end">' . e(fn_t('dispensing_history_quantity')) . '</th></tr></thead><tbody>';
     foreach ($sessionRows as $row) {
     $productName = $language === 'FR'
@@ -156,8 +163,7 @@ foreach ($sessionGroups as $sessionRows) {
         . ($row['cnk'] !== '' ? ' title="' . e($row['cnk']) . '"' : '') . '>' . e($productName) . '</strong>'
         . ($package !== '' ? '<span class="ms-2 fw-bold' . ($row['cnk_matches_query'] ? ' text-danger' : '') . '">' . e($package) . '</span>' : '')
         . ($row['posology_text'] !== '' ? '<div class="small text-secondary mt-1"><span class="fw-semibold">' . e(fn_t('dispensing_history_posology_label')) . ':</span> ' . nl2br(e($row['posology_text'])) . '</div>' : '')
-        . '</td><td><span class="small text-secondary">' . e($row['caregiver_name']) . '</span></td>'
-        . '<td class="text-end">' . e((string) $row['quantity']) . '</td></tr>';
+        . '</td><td class="text-end">' . e((string) $row['quantity']) . '</td></tr>';
     }
     $groupsHtml .= '</tbody></table></div></section>';
 }

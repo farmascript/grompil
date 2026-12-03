@@ -75,9 +75,8 @@ body {
 
 .dispensing-history-lines col:nth-child(1) { width: 22%; }
 .dispensing-history-lines col:nth-child(2) { width: 7%; }
-.dispensing-history-lines col:nth-child(3) { width: 45%; }
-.dispensing-history-lines col:nth-child(4) { width: 16%; }
-.dispensing-history-lines col:nth-child(5) { width: 10%; }
+.dispensing-history-lines col:nth-child(3) { width: 61%; }
+.dispensing-history-lines col:nth-child(4) { width: 10%; }
 
 .caregiver-search-wrap {
     position: relative;

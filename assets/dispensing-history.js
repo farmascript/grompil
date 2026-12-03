@@ -89,6 +89,8 @@
             appendHighlightedText(date, String(first.completed_at_display || ''));
             header.append(date);
             addHeaderItem(header, 'prescription', first.prescription_number == null ? '—' : `#${first.prescription_number}`, String(first.session_id || ''));
+            const prescriberName = sessionRows.find((item) => String(item.caregiver_name || '').trim() !== '')?.caregiver_name || '';
+            if (prescriberName) addHeaderItem(header, 'prescriber', prescriberName);
             card.append(header);
 
             const responsive = document.createElement('div');
@@ -96,14 +98,14 @@
             const table = document.createElement('table');
             table.className = 'table table-sm table-striped table-hover align-middle mb-0 dispensing-history-lines';
             const columnGroup = document.createElement('colgroup');
-            for (let index = 0; index < 5; index += 1) {
+            for (let index = 0; index < 4; index += 1) {
                 columnGroup.append(document.createElement('col'));
             }
             table.append(columnGroup);
             const thead = table.createTHead();
             thead.className = 'visually-hidden';
             const headerRow = thead.insertRow();
-            ['recipient', 'status', 'product', 'prescriber', 'quantity'].forEach((name) => {
+            ['recipient', 'status', 'product', 'quantity'].forEach((name) => {
                 const cell = document.createElement('th');
                 cell.textContent = label(name);
                 if (name === 'quantity') cell.className = 'text-end';
@@ -139,9 +141,6 @@
                     appendHighlightedText(pack, packageText);
                     product.append(pack);
                 }
-                const prescriber = row.insertCell();
-                prescriber.className = 'small text-secondary';
-                appendHighlightedText(prescriber, String(item.caregiver_name || ''));
                 const quantity = row.insertCell();
                 quantity.className = 'text-end';
                 quantity.textContent = String(item.quantity ?? '');
