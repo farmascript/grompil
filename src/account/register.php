@@ -17,6 +17,7 @@
 declare(strict_types=1);
 
 require GROMPIL_ROOT . '/includes/bootstrap.php';
+header('Cache-Control: no-store, private');
 $registerQuery = static function (string $operation, string $sql, array $params = []): PgSql\Result|false {
     try {
         return db_query_params($operation, $sql, $params);
