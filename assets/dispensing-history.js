@@ -96,6 +96,7 @@
             const table = document.createElement('table');
             table.className = 'table table-sm table-striped table-hover align-middle mb-0 dispensing-history-lines';
             const thead = table.createTHead();
+            thead.className = 'visually-hidden';
             const headerRow = thead.insertRow();
             ['recipient', 'status', 'product', 'prescriber', 'quantity'].forEach((name) => {
                 const cell = document.createElement('th');
