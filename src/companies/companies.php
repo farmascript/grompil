@@ -449,7 +449,9 @@ echo fn_templateRender('companies.html', [
     'store_hero_image_file_value' => (string) $fields['store_hero_image_file'],
     '_store_theme_options_html' => fn_companyStoreThemeOptions((string) $fields['store_theme']),
     '_initial_admin_field_html' => $companyId > 0 ? ''
-        : '<div class="mb-3" data-company-admin-field><label class="form-label" for="initial-admin-email">' . e(fn_t('company_admin_email_label')) . '</label>'
+        : '<div class="mb-3" data-company-admin-field'
+            . ($fields['company_classification_key'] === 'wholesaler' ? ' hidden' : '')
+            . '><label class="form-label" for="initial-admin-email">' . e(fn_t('company_admin_email_label')) . '</label>'
             . '<input class="form-control" id="initial-admin-email" name="initial_admin_email" type="email" maxlength="254" data-required-for-tenant value="'
             . e($initialAdminEmail) . '"><div class="form-text">' . e(fn_t('company_admin_email_help')) . '</div></div>',
     '_active_checked' => !$editing || $editing['is_active'] === 't' ? 'checked' : '',
