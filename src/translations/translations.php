@@ -221,6 +221,10 @@ foreach ($languages as $item) {
 $languageLinks .= '</select>';
 $messageText = $messageKey === '' ? '' : fn_t($messageKey);
 if ($messageKey === 'translations_imported') {
+    if (!str_contains($messageText, '%1$d') || !str_contains($messageText, '%2$d')) {
+        $sourceTranslations = fn_readSourceLanguage($language);
+        $messageText = (string) ($sourceTranslations['translations_imported'] ?? $messageText);
+    }
     $messageText = sprintf($messageText, $importedTranslationCount, $updatedLanguageFileCount);
 }
 $message = $messageKey === '' ? '' : '<div class="alert alert-' . e($messageType) . '" role="status">' . e($messageText) . '</div>';
