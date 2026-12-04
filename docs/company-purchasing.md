@@ -55,6 +55,8 @@ An open dispensing session does not affect stock. Discarding it therefore requir
 
 The **Bestelrol** is a stock view, not a purchase-order record: it lists managed products whose balance is at or below the reorder threshold. A negative balance is included automatically, even when no explicit threshold has been configured (the default is zero). Later ordering screens can turn those suggestions into actual `ct_purchase_orders` and `dt_purchase_order_lines`.
 
+The **Bestellingen** page initially loads only order headers. Selecting an order’s details button fetches that one order’s saved product lines into a modal; the modal search filters those loaded lines by CNK, description, packaging, quantity, price, or VAT. This keeps large order histories and orders with many lines from being downloaded all at once.
+
 ## Extension rules
 
 - Treat this schema as a starting point, not a closed contract. Add behavior through small migrations and reusable services, keeping company scoping and historical traceability intact.
