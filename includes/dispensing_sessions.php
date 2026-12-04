@@ -594,7 +594,8 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             if ($partyId === false || $partyId === null
                 || !isset($statusByKey[$lineStatus])
                 || preg_match('/^[0-9]{1,7}$/D', $cnk) !== 1
-                || $ampCode === '' || strlen($ampCode) > 80
+                || (($ampCode === '') !== ($amppCode === ''))
+                || strlen($ampCode) > 80
                 || strlen($amppCode) > 80) {
                 $respond(['error' => 'invalid_line'], 400);
             }
@@ -630,22 +631,48 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             if (($partyRow['party_type'] ?? '') === 'customer' && trim((string) ($partyRow['date_of_death'] ?? '')) !== '') {
                 $respond(['error' => 'deceased_customer'], 409);
             }
-            $productResult = db_query_params(
-                'dispensing.session_product_validate',
-                'SELECT cnk, amp_code, ampp_code,
-                        COALESCE(NULLIF(prescription_name_nl, \'\'), prescription_name_fr, official_name) AS product_name_nl,
-                        COALESCE(prescription_name_fr, \'\') AS product_name_fr,
-                        COALESCE(pack_display_nl, \'\') AS package_display_nl,
-                        COALESCE(pack_display_fr, \'\') AS package_display_fr
-                 FROM public.xt_sam_public_products
-                 WHERE cnk = $1 AND amp_code = $2 AND ampp_code = $3
-                   AND amp_status IN (\'AUTHORIZED\', \'REVOKED\', \'SUSPENDED\')
-                   AND ampp_status IN (\'AUTHORIZED\', \'REVOKED\', \'SUSPENDED\')
-                 ORDER BY CASE WHEN ampp_status = \'AUTHORIZED\' THEN 0 ELSE 1 END
-                 LIMIT 1',
-                [$cnk, $ampCode, $amppCode]
-            );
-            $product = pg_fetch_assoc($productResult);
+            $product = null;
+            if ($ampCode !== '') {
+                $productResult = db_query_params(
+                    'dispensing.session_product_validate',
+                    'SELECT cnk, amp_code, ampp_code,
+                            COALESCE(NULLIF(prescription_name_nl, \'\'), prescription_name_fr, official_name) AS product_name_nl,
+                            COALESCE(prescription_name_fr, \'\') AS product_name_fr,
+                            COALESCE(pack_display_nl, \'\') AS package_display_nl,
+                            COALESCE(pack_display_fr, \'\') AS package_display_fr
+                     FROM public.xt_sam_public_products
+                     WHERE cnk = $1 AND amp_code = $2 AND ampp_code = $3
+                       AND amp_status IN (\'AUTHORIZED\', \'REVOKED\', \'SUSPENDED\')
+                       AND ampp_status IN (\'AUTHORIZED\', \'REVOKED\', \'SUSPENDED\')
+                     ORDER BY CASE WHEN ampp_status = \'AUTHORIZED\' THEN 0 ELSE 1 END
+                     LIMIT 1',
+                    [$cnk, $ampCode, $amppCode]
+                );
+                $product = pg_fetch_assoc($productResult) ?: null;
+            }
+            if (in_array('xt_prod', grompil_company_product_catalog_sources(), true)) {
+                $xtProductResult = db_query_params(
+                    'dispensing.session_xt_prod_validate',
+                    "SELECT cnk,
+                            COALESCE(MAX(NULLIF(description_nl, '')) FILTER (WHERE volgcode = 0), MIN(NULLIF(description_nl, '')), '') AS product_name_nl,
+                            COALESCE(MAX(NULLIF(description_fr, '')) FILTER (WHERE volgcode = 0), MIN(NULLIF(description_fr, '')), '') AS product_name_fr
+                     FROM public.xt_prod WHERE cnk = $1 GROUP BY cnk",
+                    [$cnk]
+                );
+                $xtProduct = pg_fetch_assoc($xtProductResult);
+                if ($xtProduct) {
+                    if ($product === null) {
+                        $ampCode = '';
+                        $amppCode = '';
+                        $product = [
+                            'cnk' => $cnk, 'amp_code' => '', 'ampp_code' => '',
+                            'package_display_nl' => '', 'package_display_fr' => '',
+                        ];
+                    }
+                    $product['product_name_nl'] = (string) $xtProduct['product_name_nl'];
+                    $product['product_name_fr'] = (string) $xtProduct['product_name_fr'];
+                }
+            }
             if (!$product) {
                 $respond(['error' => 'product_unavailable'], 404);
             }

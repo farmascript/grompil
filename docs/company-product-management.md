@@ -19,7 +19,7 @@
 
 ## Scope of this first implementation
 
-The shared catalog stays company-independent. The application searches `xt_prod`, `xt_sam_public_products`, and `xt_chem` when those source tables are installed. A company creates a product association only when it starts managing that CNK. A CNK not found in the available sources can still be entered manually with a company-side description. No full catalog is copied into every company.
+The shared catalog stays company-independent. The application searches `xt_prod`, `xt_sam_public_products`, and `xt_chem` when those source tables are installed. In dispensing, `xt_prod` is the primary product-name and CNK catalog; SAM adds registration and package details when later workflows need them. A company creates a product association only when it starts managing that CNK. A CNK not found in the available sources can still be entered manually with a company-side description. No full catalog is copied into every company.
 
 The company administrator opens **Artikelbeheer** from the company dashboard or the navigation. The page can:
 

@@ -213,14 +213,37 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
         ? (is_array($rawStatuses) ? array_values(array_filter($rawStatuses, 'is_string')) : [])
         : (is_array($rawStatuses) ? array_values(array_filter($rawStatuses, 'is_string')) : null);
     $includeRevoked = (string) ($_GET['include_revoked'] ?? '') === '1';
+    $chemOnly = (string) ($_GET['chem_only'] ?? '') === '1';
     if (!$includeRevoked) {
         $statuses = $statuses === null
             ? ['AUTHORIZED', 'SUSPENDED']
             : array_values(array_diff(array_map('strtoupper', $statuses), ['REVOKED']));
     }
     try {
+        $hasXtProd = in_array('xt_prod', grompil_company_product_catalog_sources(), true);
         $totalCount = 0;
-        $matches = grompil_sam_product_search($productQuery, $limit, $statuses, $totalCount);
+        if ($hasXtProd) {
+            $matches = grompil_xt_prod_dispensing_search($productQuery, $limit, $chemOnly);
+            $totalCount = (int) ($matches[0]['total_count'] ?? 0);
+            try {
+                $samDetails = grompil_sam_product_details_by_cnks(
+                    array_column($matches, 'cnk'),
+                    $includeRevoked
+                );
+            } catch (Throwable $error) {
+                error_log('Dispensing supplemental SAM details unavailable: ' . get_class($error));
+                $samDetails = [];
+            }
+        } else {
+            $matches = grompil_sam_product_search($productQuery, $limit, $statuses, $totalCount);
+            $matches = array_values(array_filter($matches, static fn (array $row): bool =>
+                str_starts_with((string) ($row['cnk'] ?? ''), '05') === $chemOnly
+            ));
+            $samDetails = [];
+            foreach ($matches as $row) {
+                $samDetails[(string) $row['cnk']] = $row;
+            }
+        }
     } catch (Throwable $error) {
         error_log('Dispensing product lookup failed: ' . $error->getMessage());
         http_response_code(503);
@@ -236,9 +259,30 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
         error_log('Dispensing company product information failed: ' . $error->getMessage());
         $companyProductInfo = [];
     }
-    $results = array_map(static function (array $row) use ($companyProductInfo): array {
+    $results = array_map(static function (array $row) use ($companyProductInfo, $samDetails, $hasXtProd, $productQuery): array {
         $cnk = (string) $row['cnk'];
         $companyInfo = $companyProductInfo[$cnk] ?? null;
+        $sam = $samDetails[$cnk] ?? [];
+        if ($hasXtProd) {
+            $nameNl = (string) ($row['description_nl'] ?? '');
+            $nameFr = (string) ($row['description_fr'] ?? '');
+            return [
+                'match_type' => preg_match('/^[0-9 .-]+$/', $productQuery) === 1 ? 'cnk' : 'terms',
+                'cnk' => $cnk,
+                'amp_code' => (string) ($sam['amp_code'] ?? ''),
+                'ampp_code' => (string) ($sam['ampp_code'] ?? ''),
+                'amp_status' => $sam['amp_status'] ?? null,
+                'ampp_status' => $sam['ampp_status'] ?? null,
+                'official_name' => $nameNl !== '' ? $nameNl : $nameFr,
+                'name_nl' => $nameNl, 'name_fr' => $nameFr,
+                'prescription_name_nl' => $nameNl, 'prescription_name_fr' => $nameFr,
+                'pack_display_nl' => (string) ($sam['pack_display_nl'] ?? ''),
+                'pack_display_fr' => (string) ($sam['pack_display_fr'] ?? ''),
+                'atc_code' => null, 'atc_class_path' => null,
+                'company_stock' => $companyInfo['stock'] ?? '',
+                'company_locations' => $companyInfo['locations'] ?? '',
+            ];
+        }
         return [
             'match_type' => $row['match_type'], 'cnk' => $cnk,
             'amp_code' => $row['amp_code'], 'ampp_code' => $row['ampp_code'],
@@ -1193,6 +1237,7 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     'dispense_edit_patient' => $customerText('patient_edit'),
     'dispense_product_search' => fn_t('dispense_product_search'),
     'dispense_withdrawn_filter' => fn_t('dispense_withdrawn_filter'),
+    'dispense_chem_filter' => fn_t('dispense_chem_filter'),
     'dispense_product_help' => fn_t('dispense_product_help'),
     'dispense_patient_required' => $dispenseCustomerText('dispense_patient_required'),
     'dispense_no_dispensing_possible' => fn_t('dispense_no_dispensing_possible'),

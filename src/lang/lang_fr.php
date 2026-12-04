@@ -1103,6 +1103,7 @@ $arrSubst = array (
   'dispense_no_patient' => 'Aucun patient sélectionné',
   'dispense_product_search' => 'Rechercher un médicament',
   'dispense_withdrawn_filter' => 'Retiré du marché',
+  'dispense_chem_filter' => 'Afficher uniquement les produits dont le CNK commence par 05',
   'dispense_product_help' => 'Recherchez dans le catalogue SAM actuel. Sélectionnez un résultat pour l’ajouter temporairement au panier.',
   'dispense_patient_required' => 'Sélectionnez d’abord un patient pour ajouter des médicaments à cette délivrance.',
   'dispense_deceased_age_summary' => 'décédé(e) le {date} à l’âge de {age}',

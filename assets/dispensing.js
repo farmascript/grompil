@@ -246,6 +246,7 @@
     });
     const input = document.querySelector('[data-product-search]');
     const withdrawnToggle = document.querySelector('[data-include-revoked]');
+    const chemOnlyToggle = document.querySelector('[data-chem-only]');
     const suggestions = document.querySelector('[data-product-suggestions]');
     const rows = document.querySelector('[data-basket-rows]');
     const productLocationModal = document.querySelector('[data-company-product-location-modal]');
@@ -2757,6 +2758,7 @@
                 url.searchParams.set('mode', page.dataset.dispenseMode || 'patient');
                 url.searchParams.set('dispense_status', page.dataset.dispenseStatus || 'free_sale');
                 url.searchParams.set('include_revoked', withdrawnToggle?.checked ? '1' : '0');
+                url.searchParams.set('chem_only', chemOnlyToggle?.checked ? '1' : '0');
                 if (page.dataset.dispenseMode === 'patient' && page.dataset.patientCode) {
                     url.searchParams.set('patient', page.dataset.patientCode);
                 }
@@ -2786,6 +2788,10 @@
             if (withdrawnToggle.checked) sessionStorage.setItem(withdrawnFilterStorageKey(), '1');
             else sessionStorage.removeItem(withdrawnFilterStorageKey());
         } catch {}
+        hideSuggestions();
+        if (input?.value.trim()) input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    chemOnlyToggle?.addEventListener('change', () => {
         hideSuggestions();
         if (input?.value.trim()) input.dispatchEvent(new Event('input', { bubbles: true }));
     });

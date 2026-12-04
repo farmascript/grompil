@@ -132,6 +132,75 @@ function grompil_company_product_catalog_search(string $query, int $limit = 25):
 }
 
 /**
+ * Search the shared xt_prod catalog for dispensing, with the optional CNK 05 filter.
+ * One result is returned per CNK; volgcode 0 supplies the displayed names while
+ * all sequence names and source codes remain searchable.
+ *
+ * @param string $query Search term or CNK.
+ * @param int $limit Maximum rows.
+ * @param bool $chemOnly Whether only CNKs beginning with 05 should be returned.
+ * @return list<array{cnk:string,description_nl:string,description_fr:string,total_count:int}>
+ */
+function grompil_xt_prod_dispensing_search(string $query, int $limit = 20, bool $chemOnly = false): array
+{
+    $query = trim($query);
+    if ($query === '' || strlen($query) > 200 || !in_array('xt_prod', grompil_company_product_catalog_sources(), true)) {
+        return [];
+    }
+
+    $cnkQuery = preg_match('/^[0-9 .-]+$/', $query) === 1
+        ? (preg_replace('/[ .-]/', '', $query) ?? '')
+        : '';
+    $tokens = preg_split('/\s+/u', $query, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    $params = [$cnkQuery, $query];
+    $tokenConditions = [];
+    foreach ($tokens as $token) {
+        $params[] = $token;
+        $placeholder = '$' . count($params);
+        $tokenConditions[] = "strpos(lower(concat_ws(' ', description_nl, description_fr, source_code)), lower({$placeholder})) > 0";
+    }
+    $textMatch = $tokenConditions === [] ? 'FALSE' : '(' . implode(' AND ', $tokenConditions) . ')';
+    $params[] = max(1, min($limit, 100));
+    $limitPlaceholder = '$' . count($params);
+    $cnkFilter = $chemOnly ? "cnk LIKE '05%'" : "cnk NOT LIKE '05%'";
+
+    $result = db_query_params(
+        'dispensing.xt_prod_search',
+        "WITH matched_cnks AS (
+            SELECT DISTINCT cnk
+            FROM public.xt_prod
+            WHERE {$cnkFilter}
+              AND (($1 <> '' AND cnk = $1)
+                OR (length($1) = 0 AND length($2) >= 3 AND {$textMatch}))
+         ), products AS (
+            SELECT product.cnk,
+                COALESCE(MAX(NULLIF(product.description_nl, '')) FILTER (WHERE product.volgcode = 0), MIN(NULLIF(product.description_nl, '')), '') AS description_nl,
+                COALESCE(MAX(NULLIF(product.description_fr, '')) FILTER (WHERE product.volgcode = 0), MIN(NULLIF(product.description_fr, '')), '') AS description_fr
+            FROM public.xt_prod product
+            JOIN matched_cnks matched USING (cnk)
+            GROUP BY product.cnk
+         )
+         SELECT cnk, description_nl, description_fr, count(*) OVER() AS total_count
+         FROM products
+         ORDER BY CASE WHEN cnk = $1 AND $1 <> '' THEN 0 ELSE 1 END,
+                  lower(COALESCE(NULLIF(description_nl, ''), description_fr, '')), cnk
+         LIMIT {$limitPlaceholder}",
+        $params
+    );
+
+    $rows = [];
+    while ($result && $row = pg_fetch_assoc($result)) {
+        $rows[] = [
+            'cnk' => (string) $row['cnk'],
+            'description_nl' => (string) $row['description_nl'],
+            'description_fr' => (string) $row['description_fr'],
+            'total_count' => (int) $row['total_count'],
+        ];
+    }
+    return $rows;
+}
+
+/**
  * Find the active company association for one CNK.
  *
  * @param int $companyId Tenant identifier.

@@ -294,6 +294,60 @@ function grompil_sam_product_search(string $query, int $limit = 20, ?array $stat
 }
 
 /**
+ * Fetch one current SAM registration for each CNK, for supplemental dispensing data.
+ * The xt_prod catalog remains the source of the displayed product names.
+ *
+ * @param list<string> $cnks CNKs to enrich.
+ * @param bool $includeRevoked Whether revoked SAM entries may be used.
+ * @return array<string, array<string, string|null>> Rows keyed by CNK.
+ */
+function grompil_sam_product_details_by_cnks(array $cnks, bool $includeRevoked = false): array
+{
+    $cnks = array_values(array_unique(array_filter(
+        $cnks,
+        static fn ($cnk): bool => is_string($cnk) && preg_match('/^[0-9]{1,7}$/D', $cnk) === 1
+    )));
+    if ($cnks === []) {
+        return [];
+    }
+    $tableResult = db_query_params(
+        'sam_products.dispensing_table_available',
+        "SELECT to_regclass('public.xt_sam_public_products') IS NOT NULL"
+    );
+    if (pg_fetch_result($tableResult, 0, 0) !== 't') {
+        return [];
+    }
+
+    $statuses = $includeRevoked ? ['AUTHORIZED', 'SUSPENDED', 'REVOKED'] : ['AUTHORIZED', 'SUSPENDED'];
+    $params = [implode(',', $cnks)];
+    $statusPlaceholders = [];
+    foreach ($statuses as $status) {
+        $params[] = $status;
+        $statusPlaceholders[] = '$' . count($params);
+    }
+    $statusSql = implode(', ', $statusPlaceholders);
+    $result = db_query_params(
+        'sam_products.dispensing_details_by_cnks',
+        "SELECT DISTINCT ON (cnk)
+            cnk, amp_code, ampp_code, amp_status, ampp_status,
+            official_name, name_nl, name_fr, prescription_name_nl, prescription_name_fr,
+            pack_display_nl, pack_display_fr
+         FROM public.xt_sam_public_products
+         WHERE cnk = ANY(string_to_array($1, ','))
+           AND amp_status IN ({$statusSql}) AND ampp_status IN ({$statusSql})
+         ORDER BY cnk,
+            CASE WHEN amp_status = 'AUTHORIZED' AND ampp_status = 'AUTHORIZED' THEN 0 ELSE 1 END,
+            amp_code, ampp_code",
+        $params
+    );
+    $rows = [];
+    while ($result && $row = pg_fetch_assoc($result)) {
+        $rows[(string) $row['cnk']] = $row;
+    }
+    return $rows;
+}
+
+/**
  * Maximum rows per SAM product search, configurable per installation.
  *
  * @return int The resulting identifier.

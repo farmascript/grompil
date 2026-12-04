@@ -1103,6 +1103,7 @@ $arrSubst = array (
   'dispense_no_patient' => 'Geen patiënt geselecteerd',
   'dispense_product_search' => 'Geneesmiddel zoeken',
   'dispense_withdrawn_filter' => 'Uit de handel',
+  'dispense_chem_filter' => 'Toon alleen producten met een CNK die begint met 05',
   'dispense_product_help' => 'Zoek in de actuele SAM-catalogus. Selecteer een resultaat om het tijdelijk aan de mand toe te voegen.',
   'dispense_patient_required' => 'Selecteer eerst een patiënt om geneesmiddelen aan deze aflevering toe te voegen.',
   'dispense_deceased_age_summary' => 'overleden op {date} op de leeftijd van {age}',
