@@ -89,7 +89,7 @@ $initialAdminEmail = strtolower(trim((string) ($_POST['initial_admin_email'] ?? 
 $fields = [
     'slug' => trim((string) ($_POST['slug'] ?? '')),
     'name' => trim((string) ($_POST['name'] ?? '')),
-    'company_classification_key' => trim((string) ($_POST['company_classification_key'] ?? 'pharmacy')),
+    'company_classification_key' => trim((string) ($_POST['company_classification_key'] ?? 'unassigned')),
     'enterprise_number' => trim((string) ($_POST['enterprise_number'] ?? '')),
     'enterprise_number_status' => trim((string) ($_POST['enterprise_number_status'] ?? 'unknown')),
     'vat_number' => trim((string) ($_POST['vat_number'] ?? '')),
@@ -152,7 +152,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             && ($fields['enterprise_number_status'] !== 'known' || $fields['enterprise_number'] !== '')
             && ($fields['vat_number_status'] !== 'known' || $fields['vat_number'] !== '');
         $normalizedIban = grompil_normalize_valid_iban($fields['bank_account_number']);
-        $requiresInitialAdmin = $fields['company_classification_key'] !== 'wholesaler';
+        $requiresInitialAdmin = !in_array($fields['company_classification_key'], ['wholesaler', 'unassigned'], true);
         $valid = preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $fields['slug']) === 1
             && strlen($fields['slug']) <= 80
             && $fields['name'] !== ''
@@ -255,11 +255,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($result) {
                 $fields = array_fill_keys(array_keys($fields), '');
                 $fields['country_code'] = 'BE';
-                $fields['company_classification_key'] = 'pharmacy';
+                $fields['company_classification_key'] = 'unassigned';
                 $fields['default_language'] = 'NL';
                 $fields['enterprise_number_status'] = 'unknown';
                 $fields['vat_number_status'] = 'unknown';
                 $fields['store_theme'] = 'default';
+                $fields['enterprise_number'] = '';
+                $fields['vat_number'] = '';
                 $publicEnabled = false;
                 $initialAdminEmail = '';
             }
@@ -455,7 +457,7 @@ echo fn_templateRender('companies.html', [
     '_store_theme_options_html' => fn_companyStoreThemeOptions((string) $fields['store_theme']),
     '_initial_admin_field_html' => $companyId > 0 ? ''
         : '<div class="mb-3" data-company-admin-field'
-            . ($fields['company_classification_key'] === 'wholesaler' ? ' hidden' : '')
+            . (in_array($fields['company_classification_key'], ['wholesaler', 'unassigned'], true) ? ' hidden' : '')
             . '><label class="form-label" for="initial-admin-email">' . e(fn_t('company_admin_email_label')) . '</label>'
             . '<input class="form-control" id="initial-admin-email" name="initial_admin_email" type="email" maxlength="254" data-required-for-tenant value="'
             . e($initialAdminEmail) . '"><div class="form-text">' . e(fn_t('company_admin_email_help')) . '</div></div>',

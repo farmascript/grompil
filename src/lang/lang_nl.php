@@ -306,6 +306,7 @@ $arrSubst = array (
   'company_classification_label' => 'Classificatie bedrijf',
   'company_classification_filter' => 'Filter op classificatie',
   'company_classification_all' => 'Alles',
+  'company_classification_unassigned' => 'Nog niet toegekend',
   'company_classification_pharmacy' => 'Apotheek',
   'company_classification_business' => 'Bedrijf',
   'company_classification_wholesaler' => 'Groothandel',

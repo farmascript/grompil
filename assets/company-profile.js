@@ -3,10 +3,10 @@ const companyAdminField = document.querySelector('[data-company-admin-field]');
 const companyAdminEmail = companyAdminField?.querySelector('[name="initial_admin_email"]');
 const updateCompanyAdminField = () => {
     if (!companyClassification || !companyAdminField || !companyAdminEmail) return;
-    const isWholesaler = companyClassification.value === 'wholesaler';
-    companyAdminField.hidden = isWholesaler;
-    companyAdminEmail.required = !isWholesaler;
-    if (isWholesaler) companyAdminEmail.value = '';
+    const needsCompanyAdmin = !['wholesaler', 'unassigned'].includes(companyClassification.value);
+    companyAdminField.hidden = !needsCompanyAdmin;
+    companyAdminEmail.required = needsCompanyAdmin;
+    if (!needsCompanyAdmin) companyAdminEmail.value = '';
 };
 companyClassification?.addEventListener('change', updateCompanyAdminField);
 updateCompanyAdminField();

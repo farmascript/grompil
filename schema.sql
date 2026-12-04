@@ -334,6 +334,7 @@ SELECT 'company_classification', seed.item_key, '@' || seed.translation_key || '
        seed.info, seed.sort_order
 FROM root
 CROSS JOIN (VALUES
+    ('unassigned', 'company_classification_unassigned', 'Company classification not yet assigned by platform administration.', 5),
     ('pharmacy', 'company_classification_pharmacy', 'Pharmacy; customers are patients.', 10),
     ('business', 'company_classification_business', 'Business; customers are clients.', 20),
     ('wholesaler', 'company_classification_wholesaler', 'Supplier company used for pharmacy purchasing.', 30)

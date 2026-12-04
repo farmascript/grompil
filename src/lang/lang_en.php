@@ -306,6 +306,7 @@ $arrSubst = array (
   'company_classification_label' => 'Company classification',
   'company_classification_filter' => 'Filter by classification',
   'company_classification_all' => 'All',
+  'company_classification_unassigned' => 'Unassigned',
   'company_classification_pharmacy' => 'Pharmacy',
   'company_classification_business' => 'Business',
   'company_classification_wholesaler' => 'Wholesaler',
