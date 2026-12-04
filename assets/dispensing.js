@@ -1911,6 +1911,16 @@
                 }
 
                 const removeCell = document.createElement('td');
+                if (product.pending_order_tooltip) {
+                    const orderIndicator = document.createElement('span');
+                    orderIndicator.className = 'dispense-order-indicator';
+                    orderIndicator.setAttribute('role', 'img');
+                    orderIndicator.setAttribute('tabindex', '0');
+                    orderIndicator.setAttribute('aria-label', product.pending_order_tooltip);
+                    orderIndicator.title = product.pending_order_tooltip;
+                    orderIndicator.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 16 16" aria-hidden="true"><path d="m8 1.5 6 3.1v6.8l-6 3.1-6-3.1V4.6L8 1.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M2.2 4.7 8 7.8l5.8-3.1M8 7.8v6.3M5.2 3l5.9 3.1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+                    removeCell.append(orderIndicator);
+                }
                 const posology = document.createElement('button');
                 posology.type = 'button';
                 posology.className = `basket-remove${product.posology_text ? ' basket-remove--posology-filled' : ''}`;

@@ -144,7 +144,7 @@ function grompil_company_product_find(int $companyId, string $cnk): ?array
  *
  * @param int $companyId Tenant identifier.
  * @param array $cnks CNKs from the catalog results.
- * @return array<string, array{stock: string, locations: string}>
+ * @return array<string, array{stock: string, locations: string, order_quantity: string, order_wholesaler: string, order_date: string, order_time: string}>
  */
 function grompil_company_product_dispensing_info(int $companyId, array $cnks): array
 {
@@ -166,7 +166,11 @@ function grompil_company_product_dispensing_info(int $companyId, array $cnks): a
         'company_products.dispensing_info',
         'SELECT cp.cnk,
                 COALESCE(stock.balance, 0)::TEXT AS stock,
-                COALESCE(locations.location_codes, \'\') AS locations
+                COALESCE(locations.location_codes, \'\') AS locations,
+                pending_order.quantity,
+                pending_order.wholesaler_name,
+                pending_order.order_date,
+                pending_order.order_time
          FROM ct_company_products cp
          LEFT JOIN LATERAL (
             SELECT SUM(quantity_delta) AS balance
@@ -178,6 +182,23 @@ function grompil_company_product_dispensing_info(int $companyId, array $cnks): a
             FROM dt_company_product_locations
             WHERE company_id=cp.company_id AND company_product_id=cp.id AND is_active
          ) locations ON TRUE
+         LEFT JOIN LATERAL (
+            SELECT ordered_line.quantity_ordered::TEXT AS quantity,
+                   wholesaler.name AS wholesaler_name,
+                   to_char(COALESCE(purchase_order.sent_at, purchase_order.ordered_at, purchase_order.created_at) AT TIME ZONE \'Europe/Brussels\', \'DD-MM-YYYY\') AS order_date,
+                   to_char(COALESCE(purchase_order.sent_at, purchase_order.ordered_at, purchase_order.created_at) AT TIME ZONE \'Europe/Brussels\', \'HH24:MI\') AS order_time
+            FROM dt_purchase_order_lines ordered_line
+            JOIN ct_purchase_orders purchase_order
+              ON purchase_order.company_id=ordered_line.company_id
+             AND purchase_order.id=ordered_line.purchase_order_id
+            JOIN bt_companies wholesaler ON wholesaler.id=purchase_order.wholesaler_company_id
+            WHERE ordered_line.company_id=cp.company_id
+              AND ordered_line.company_product_id=cp.id
+              AND purchase_order.order_status IN (\'sent\', \'partially_received\')
+            ORDER BY COALESCE(purchase_order.sent_at, purchase_order.ordered_at, purchase_order.created_at) DESC,
+                     purchase_order.id DESC, ordered_line.id DESC
+            LIMIT 1
+         ) pending_order ON TRUE
          WHERE cp.company_id=$1 AND cp.is_active AND cp.cnk IN (' . implode(', ', $placeholders) . ')',
         $params
     );
@@ -187,6 +208,10 @@ function grompil_company_product_dispensing_info(int $companyId, array $cnks): a
         $info[(string) $row['cnk']] = [
             'stock' => (string) ($row['stock'] ?? '0'),
             'locations' => (string) ($row['locations'] ?? ''),
+            'order_quantity' => (string) ($row['quantity'] ?? ''),
+            'order_wholesaler' => (string) ($row['wholesaler_name'] ?? ''),
+            'order_date' => (string) ($row['order_date'] ?? ''),
+            'order_time' => (string) ($row['order_time'] ?? ''),
         ];
     }
     return $info;

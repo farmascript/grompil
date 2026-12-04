@@ -1154,6 +1154,7 @@ $arrSubst = array (
   'dispense_posology_link_cnk' => 'Link to CNK',
   'dispense_posology_update_cnk' => 'Save change',
   'dispense_posology_linked_cnk' => 'Linked to CNK',
+  'dispense_pending_order_tooltip' => '{quantity} ordered from {wholesaler} on {date} at {time}.',
   'dispense_caregiver_search' => 'Search for a physician or dentist',
   'customer_profile_title' => 'Patient details',
   'customer_profile_intro' => 'These settings apply to this patient at this company. Clearing a value or unchecking an option removes that setting.',

@@ -1716,6 +1716,15 @@ function grompil_dispensing_enrich_company_product_info(int $companyId, array $l
         $info = $companyInfo[(string) ($line['cnk'] ?? '')] ?? [];
         $line['company_stock'] = (string) ($info['stock'] ?? '');
         $line['company_locations'] = (string) ($info['locations'] ?? '');
+        $line['pending_order_tooltip'] = '';
+        if (($info['order_quantity'] ?? '') !== '' && ($info['order_wholesaler'] ?? '') !== '') {
+            $line['pending_order_tooltip'] = strtr(fn_t('dispense_pending_order_tooltip'), [
+                '{quantity}' => (string) $info['order_quantity'],
+                '{wholesaler}' => (string) $info['order_wholesaler'],
+                '{date}' => (string) ($info['order_date'] ?? ''),
+                '{time}' => (string) ($info['order_time'] ?? ''),
+            ]);
+        }
     }
     unset($line);
     return $lines;

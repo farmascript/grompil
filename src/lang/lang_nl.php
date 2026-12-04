@@ -1154,6 +1154,7 @@ $arrSubst = array (
   'dispense_posology_link_cnk' => 'Koppelen aan CNK',
   'dispense_posology_update_cnk' => 'Wijziging opslaan',
   'dispense_posology_linked_cnk' => 'Gekoppeld aan CNK',
+  'dispense_pending_order_tooltip' => '{quantity} besteld bij {wholesaler} op {date} om {time}u.',
   'dispense_caregiver_search' => 'Arts of tandarts zoeken',
   'customer_profile_title' => 'Patiëntgegevens',
   'customer_profile_intro' => 'Deze instellingen gelden voor deze patiënt bij dit bedrijf. Leegmaken of uitvinken verwijdert de instelling.',
