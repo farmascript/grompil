@@ -15,6 +15,8 @@
 
 # Company product management
 
+`xt_prod` stores one row per `(cnk, volgcode)`: code `0` is the main name, while further codes retain alternate names and synonyms. Searches match all names but return one suggestion per CNK, showing the code-0 name when available.
+
 ## Scope of this first implementation
 
 The shared catalog stays company-independent. The application searches `xt_prod`, `xt_sam_public_products`, and `xt_chem` when those source tables are installed. A company creates a product association only when it starts managing that CNK. A CNK not found in the available sources can still be entered manually with a company-side description. No full catalog is copied into every company.
@@ -52,6 +54,14 @@ Shared read/write entry points for later modules are in `includes/company_produc
 This module stores and displays company-specific data and receives stock deductions from completed dispensing. It does not yet calculate a retail price, create or send purchase orders, receive deliveries, check prescription or reimbursement rules, or validate legal price limits. A `public_maximum` price is a recorded ceiling, not an automatic rule applied to the company's public price. Those behaviors must be added through reusable product/price/stock services so every module reads the same company-scoped data.
 
 The purchase-data foundation, wholesaler relationship management, draft-order creation from the Bestelrol, and a read-only order-history screen are now in place. Transmitting orders and receiving or checking deliveries remain future work; the matching delivery menu entries are shown as inactive placeholders. See [company-purchasing.md](company-purchasing.md) for its workflow, dispensing integration and extension rules. Existing `preferred_supplier` text is retained for compatibility while modules migrate to `preferred_wholesaler_company_id`. The stock ledger remains the source of truth; no module may directly update a stock total. The **Bestelrol** view includes items at or below their reorder threshold, including negative stock.
+
+## Candidate product-name import
+
+Run the schema upgrade `migrations/20261204_163034_xt_prod_sequence_code.sql` as a database administrator before deploying the updated catalog lookup or importing additional names. Existing rows receive `volgcode = 0`; the new primary key is `(cnk, volgcode)`.
+
+Convert the candidate data with `bash scripts/convert_xt_prod_candidate.sh input.csv output.csv`. The script reads ordinary CSV quoting (quoted and unquoted fields), accepts an optional header, separates Dutch and French text when both are packed into one field using `@@@`, strips terminal `@@@`, collapses repeated whitespace, and skips CNKs beginning with `09`. Each output row has `source_code = temp` and keeps the original numeric volgcode. It aborts on malformed rows or duplicate `(cnk, volgcode)` keys instead of producing a partial output file.
+
+After reviewing the generated UTF-8 CSV, load it into the shared table, for example with `\copy public.xt_prod (cnk, volgcode, description_nl, description_fr, source_code) FROM 'output.csv' WITH (FORMAT csv, HEADER true, ENCODING 'UTF8')`. The catalog search displays volgcode 0 as the preferred name, but searches all stored names and returns one selectable item per CNK.
 
 ## Database and translation workflow
 

@@ -60,9 +60,20 @@ function grompil_company_product_catalog_union_sql(): string
     $preferredPackageColumn = strtoupper((string) ($_SESSION['language'] ?? 'NL')) === 'FR'
         ? "COALESCE(NULLIF(pack_display_fr, ''), NULLIF(ampp_data_json -> 'PackDisplayValue' ->> 'Fr', ''), NULLIF(pack_display_nl, ''), NULLIF(ampp_data_json -> 'PackDisplayValue' ->> 'Nl', ''), '')"
         : "COALESCE(NULLIF(pack_display_nl, ''), NULLIF(ampp_data_json -> 'PackDisplayValue' ->> 'Nl', ''), NULLIF(pack_display_fr, ''), NULLIF(ampp_data_json -> 'PackDisplayValue' ->> 'Fr', ''), '')";
+    $preferredProductDescription = strtoupper((string) ($_SESSION['language'] ?? 'NL')) === 'FR'
+        ? "COALESCE(NULLIF(description_fr, ''), NULLIF(description_nl, ''), '')"
+        : "COALESCE(NULLIF(description_nl, ''), NULLIF(description_fr, ''), '')";
     foreach (grompil_company_product_catalog_sources() as $source) {
         $parts[] = match ($source) {
-            'xt_prod' => "SELECT cnk, COALESCE(NULLIF(description_nl, ''), NULLIF(description_fr, ''), '') AS description, ''::TEXT AS package_display, concat_ws(' ', description_nl, description_fr) AS search_text FROM public.xt_prod",
+            'xt_prod' => "SELECT cnk,
+                COALESCE(
+                    NULLIF(MAX({$preferredProductDescription}) FILTER (WHERE volgcode = 0), ''),
+                    MIN(NULLIF({$preferredProductDescription}, '')),
+                    ''
+                ) AS description,
+                ''::TEXT AS package_display,
+                string_agg(DISTINCT concat_ws(' ', description_nl, description_fr), ' ') AS search_text
+                FROM public.xt_prod GROUP BY cnk",
             'sam_products' => "SELECT cnk, COALESCE(NULLIF(prescription_name_nl, ''), NULLIF(name_nl, ''), NULLIF(official_name, ''), NULLIF(pack_display_nl, ''), NULLIF(prescription_name_fr, ''), NULLIF(name_fr, ''), '') AS description, {$preferredPackageColumn} AS package_display, concat_ws(' ', prescription_name_nl, name_nl, official_name, prescription_name_fr, name_fr, pack_display_nl, pack_display_fr, ampp_data_json -> 'PackDisplayValue' ->> 'Nl', ampp_data_json -> 'PackDisplayValue' ->> 'Fr') AS search_text FROM public.xt_sam_public_products WHERE (amp_status = 'AUTHORIZED' AND ampp_status = 'AUTHORIZED') OR amp_status IS NULL OR ampp_status IS NULL",
             'xt_chem' => "SELECT cnk, COALESCE(NULLIF(omschr, ''), '') AS description, ''::TEXT AS package_display, COALESCE(omschr, '') AS search_text FROM public.xt_chem WHERE standaard = 'Y' AND taalcode IN ('N', 'F')",
         };
