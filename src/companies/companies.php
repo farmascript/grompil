@@ -336,6 +336,7 @@ while ($companyResult && $company = pg_fetch_assoc($companyResult)) {
     $rows .= fn_templateRender('companies_row.html', [
         'company_name' => (string) $company['name'],
         'company_classification' => fn_t('company_classification_' . (string) $company['company_classification_key']),
+        'company_classification_key' => (string) $company['company_classification_key'],
         'company_search' => implode(' ', array_filter([
             (string) $company['name'],
             (string) $company['slug'],
@@ -386,10 +387,13 @@ $renderNumberStatusOptions = static function (string $selected, ?string $existin
 
 page_start(fn_t('companies_heading'), $currentUser);
 $companyClassOptionsHtml = '';
+$companyClassificationFilterOptionsHtml = '';
 foreach ($companyClassOptions as $classOption) {
     $classKey = (string) $classOption['key'];
     $companyClassOptionsHtml .= '<option value="' . e($classKey) . '"'
         . ($fields['company_classification_key'] === $classKey ? ' selected' : '') . '>'
+        . e((string) $classOption['label']) . '</option>';
+    $companyClassificationFilterOptionsHtml .= '<option value="' . e($classKey) . '">'
         . e((string) $classOption['label']) . '</option>';
 }
 echo fn_templateRender('companies.html', [
@@ -399,6 +403,7 @@ echo fn_templateRender('companies.html', [
     'slug_value' => (string) $fields['slug'],
     'name_value' => (string) $fields['name'],
     '_company_classification_options_html' => $companyClassOptionsHtml,
+    '_company_classification_filter_options_html' => $companyClassificationFilterOptionsHtml,
     'enterprise_number_value' => grompil_format_be_number($fields['enterprise_number']),
     '_enterprise_number_status_options_html' => $renderNumberStatusOptions(
         (string) $fields['enterprise_number_status'],

@@ -18,8 +18,21 @@
 
     const input = document.querySelector('#company-search');
     const results = document.querySelector('#company-search-results');
+    const classificationFilter = document.querySelector('#company-classification-filter');
     const rows = [...document.querySelectorAll('#companies-table tbody tr[data-company-id]')];
     if (!input || !results || rows.length === 0) return;
+
+    function applyClassificationFilter() {
+        const selected = classificationFilter?.value || 'all';
+        rows.forEach((row) => {
+            row.hidden = selected !== 'all' && row.dataset.companyClassification !== selected;
+        });
+    }
+    applyClassificationFilter();
+    classificationFilter?.addEventListener('change', () => {
+        applyClassificationFilter();
+        if (input.value.trim().length >= 2) updateResults();
+    });
 
     let matches = [];
 
@@ -44,7 +57,11 @@
             return;
         }
 
-        matches = rows.filter((row) => row.dataset.companySearch.toLocaleLowerCase().includes(query));
+        const selected = classificationFilter?.value || 'all';
+        matches = rows.filter((row) =>
+            (selected === 'all' || row.dataset.companyClassification === selected)
+            && row.dataset.companySearch.toLocaleLowerCase().includes(query)
+        );
         if (matches.length === 0) {
             closeResults();
             return;
@@ -61,7 +78,7 @@
             name.textContent = row.dataset.companyName;
             option.append(name);
 
-            const location = row.cells[1]?.textContent.trim();
+            const location = row.cells[2]?.textContent.trim();
             const slug = row.querySelector('td:first-child .small')?.textContent.trim();
             const detail = [location, slug].filter(Boolean).join(' · ');
             if (detail) {
