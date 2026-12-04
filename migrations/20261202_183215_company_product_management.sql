@@ -17,9 +17,9 @@ CREATE TABLE IF NOT EXISTS ct_company_products (
 CREATE TABLE IF NOT EXISTS dt_company_product_stock_settings (
     company_id BIGINT NOT NULL,
     company_product_id BIGINT NOT NULL,
-    minimum_stock NUMERIC(12,3) NOT NULL DEFAULT 0 CHECK (minimum_stock >= 0),
-    reorder_threshold NUMERIC(12,3) NOT NULL DEFAULT 0 CHECK (reorder_threshold >= 0),
-    order_quantity NUMERIC(12,3) NOT NULL DEFAULT 0 CHECK (order_quantity >= 0),
+    minimum_stock BIGINT NOT NULL DEFAULT 0 CHECK (minimum_stock >= 0),
+    reorder_threshold BIGINT NOT NULL DEFAULT 0 CHECK (reorder_threshold >= 0),
+    order_quantity BIGINT NOT NULL DEFAULT 0 CHECK (order_quantity >= 0),
     preferred_supplier VARCHAR(160) NOT NULL DEFAULT '',
     updated_by_user_code VARCHAR(6) NOT NULL REFERENCES bt_users(user_code) ON DELETE RESTRICT,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS st_company_product_stock_movements (
     location_id BIGINT,
     movement_type VARCHAR(20) NOT NULL
         CHECK (movement_type IN ('opening', 'receipt', 'dispense', 'return', 'correction')),
-    quantity_delta NUMERIC(12,3) NOT NULL CHECK (quantity_delta <> 0),
+    quantity_delta BIGINT NOT NULL CHECK (quantity_delta <> 0),
     note VARCHAR(500) NOT NULL DEFAULT '',
     created_by_user_code VARCHAR(6) NOT NULL REFERENCES bt_users(user_code) ON DELETE RESTRICT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -107,7 +107,7 @@ COMMENT ON TABLE ct_company_products IS
 COMMENT ON TABLE dt_company_product_locations IS
     'One company product may be stored at multiple company-defined location codes.';
 COMMENT ON TABLE st_company_product_stock_movements IS
-    'Append-only stock ledger; current stock is the sum of quantity_delta.';
+    'Append-only stock ledger with signed whole-unit counts; current stock is the sum of quantity_delta.';
 COMMENT ON TABLE dt_company_product_prices IS
     'Versioned company product prices with type, origin, VAT category and legal restrictions.';
 

@@ -2084,9 +2084,9 @@ CREATE TABLE IF NOT EXISTS ct_company_products (
 CREATE TABLE IF NOT EXISTS dt_company_product_stock_settings (
     company_id BIGINT NOT NULL,
     company_product_id BIGINT NOT NULL,
-    minimum_stock NUMERIC(12,3) NOT NULL DEFAULT 0 CHECK (minimum_stock >= 0),
-    reorder_threshold NUMERIC(12,3) NOT NULL DEFAULT 0 CHECK (reorder_threshold >= 0),
-    order_quantity NUMERIC(12,3) NOT NULL DEFAULT 0 CHECK (order_quantity >= 0),
+    minimum_stock BIGINT NOT NULL DEFAULT 0 CHECK (minimum_stock >= 0),
+    reorder_threshold BIGINT NOT NULL DEFAULT 0 CHECK (reorder_threshold >= 0),
+    order_quantity BIGINT NOT NULL DEFAULT 0 CHECK (order_quantity >= 0),
     preferred_supplier VARCHAR(160) NOT NULL DEFAULT '',
     preferred_wholesaler_company_id BIGINT,
     updated_by_user_code VARCHAR(6) NOT NULL REFERENCES bt_users(user_code) ON DELETE RESTRICT,
@@ -2173,7 +2173,7 @@ CREATE TABLE IF NOT EXISTS dt_purchase_order_lines (
     product_description TEXT NOT NULL DEFAULT '',
     package_display VARCHAR(160) NOT NULL DEFAULT '',
     supplier_item_reference VARCHAR(120) NOT NULL DEFAULT '',
-    quantity_ordered NUMERIC(12,3) NOT NULL CHECK (quantity_ordered > 0),
+    quantity_ordered BIGINT NOT NULL CHECK (quantity_ordered > 0),
     unit_purchase_price NUMERIC(12,4) CHECK (unit_purchase_price IS NULL OR unit_purchase_price >= 0),
     vat_category VARCHAR(40) NOT NULL DEFAULT '',
     vat_rate NUMERIC(5,2) CHECK (vat_rate IS NULL OR (vat_rate >= 0 AND vat_rate <= 100)),
@@ -2221,7 +2221,7 @@ CREATE TABLE IF NOT EXISTS st_company_product_stock_movements (
     dispensing_history_id BIGINT,
     movement_type VARCHAR(20) NOT NULL
         CHECK (movement_type IN ('opening', 'receipt', 'dispense', 'return', 'correction')),
-    quantity_delta NUMERIC(12,3) NOT NULL CHECK (quantity_delta <> 0),
+    quantity_delta BIGINT NOT NULL CHECK (quantity_delta <> 0),
     note VARCHAR(500) NOT NULL DEFAULT '',
     created_by_user_code VARCHAR(6) NOT NULL REFERENCES bt_users(user_code) ON DELETE RESTRICT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -2280,7 +2280,7 @@ COMMENT ON TABLE ct_company_products IS
 COMMENT ON TABLE dt_company_product_locations IS
     'One company product may be stored at multiple company-defined location codes.';
 COMMENT ON TABLE st_company_product_stock_movements IS
-    'Append-only stock ledger; current stock is the sum of quantity_delta.';
+    'Append-only stock ledger with signed whole-unit counts; current stock is the sum of quantity_delta.';
 COMMENT ON TABLE ct_company_wholesalers IS
     'Company-specific wholesaler relationship and extensible non-secret ordering settings. Reuses bt_companies and company contact/address tables.';
 COMMENT ON COLUMN ct_company_wholesalers.ordering_settings IS
@@ -2289,10 +2289,20 @@ COMMENT ON TABLE ct_purchase_orders IS
     'Company-scoped purchase order header. Delivery receipts are recorded as stock ledger movements linked to order lines.';
 COMMENT ON TABLE dt_purchase_order_lines IS
     'Purchase order line snapshots preserve product/package and purchase price context for later reconciliation.';
+COMMENT ON COLUMN dt_purchase_order_lines.quantity_ordered IS
+    'Whole-unit quantity ordered for this product line.';
 COMMENT ON COLUMN st_company_product_stock_movements.purchase_order_line_id IS
     'Optional purchase line reference for receipt/correction movements; received quantity remains traceable in the append-only stock ledger.';
+COMMENT ON COLUMN st_company_product_stock_movements.quantity_delta IS
+    'Signed whole-unit stock change. Decimal quantities are not stored.';
 COMMENT ON COLUMN st_company_product_stock_movements.dispensing_history_id IS
     'Completed dispensing history whose sale or correction caused this stock movement.';
+COMMENT ON COLUMN dt_company_product_stock_settings.minimum_stock IS
+    'Whole-unit minimum stock count.';
+COMMENT ON COLUMN dt_company_product_stock_settings.reorder_threshold IS
+    'Whole-unit reorder threshold.';
+COMMENT ON COLUMN dt_company_product_stock_settings.order_quantity IS
+    'Whole-unit default quantity to order.';
 COMMENT ON TABLE dt_company_product_prices IS
     'Versioned company product prices with type, origin, VAT category and legal restrictions.';
 

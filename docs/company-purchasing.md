@@ -29,8 +29,8 @@ The model is deliberately sparse: shared products remain in `xt_prod` and relate
 | `ct_company_products` | Existing sparse association between a company and a CNK it manages. |
 | `dt_company_product_stock_settings` | Existing thresholds and quantities, plus an optional preferred wholesaler relationship. The previous free-text `preferred_supplier` remains during migration of existing UI/data. |
 | `ct_purchase_orders` | Order header, buyer, wholesaler, order number, method, status, timestamps, currency, and notes. |
-| `dt_purchase_order_lines` | Ordered quantity and a snapshot of CNK, description, packaging, supplier item reference, purchase price and VAT information. |
-| `st_company_product_stock_movements` | Existing append-only stock ledger. Receipts can link to purchase lines; sales and their corrections link to dispensing history. |
+| `dt_purchase_order_lines` | Whole-unit ordered quantity and a snapshot of CNK, description, packaging, supplier item reference, purchase price and VAT information. |
+| `st_company_product_stock_movements` | Existing append-only ledger of signed whole-unit stock counts. Receipts can link to purchase lines; sales and their corrections link to dispensing history. |
 
 All purchasing records carry `company_id`, composite foreign keys, tenant row-level security, and application-role grants. A pharmacy can only manage its own supplier relationships and orders. A wholesaler does not receive access to the buyer's order records through this relationship.
 
@@ -49,7 +49,7 @@ Every stock change must go through the shared stock movement service and ledger.
 
 ## Dispensing and the order list
 
-When a dispensing is definitively completed, each sold CNK creates a negative `dispense` movement linked to the completed dispensing history. A first sale also creates the sparse `ct_company_products` association if the company did not manage that CNK yet. The quantity is deducted from the company-wide balance; no storage location is guessed automatically.
+When a dispensing is definitively completed, each sold CNK creates a negative whole-unit `dispense` movement linked to the completed dispensing history. A first sale also creates the sparse `ct_company_products` association if the company did not manage that CNK yet. The quantity is deducted from the company-wide balance; no storage location is guessed automatically. Stock balances, reorder thresholds, order quantities and ordered product units do not use decimal places.
 
 An open dispensing session does not affect stock. Discarding it therefore requires no stock reversal. When an existing dispensing history is corrected, the application compares its currently recorded net stock effect with the corrected lines and appends only the signed difference as a `correction` movement. This covers deleted lines and changed quantities without editing the stock ledger. Corrections to older history that predates stock tracking establish the current lines as the first recorded stock effect.
 
@@ -67,6 +67,6 @@ The **Bestelrol** is a stock view, not a purchase-order record: it lists managed
 
 ## Deployment and current implementation boundary
 
-For an existing database, apply `migrations/20261204_103246_company_purchasing_foundation.sql` after the company product-management migration, then apply `migrations/20261204_110033_dispensing_stock_movements.sql` after the dispensing-history tables exist. A fresh database receives the same structures from `schema.sql`. The first migration registers the `wholesaler` company classification and grants tenant-scoped access to the new purchasing tables; the second links stock movements to dispensing history.
+For an existing database, apply `migrations/20261204_103246_company_purchasing_foundation.sql` after the company product-management migration, then apply `migrations/20261204_110033_dispensing_stock_movements.sql` after the dispensing-history tables exist, followed by `migrations/20261204_111512_whole_stock_quantities.sql`. The final migration converts quantities to whole units and stops if fractional values need review. A fresh database receives the same structures from `schema.sql`. The first migration registers the `wholesaler` company classification and grants tenant-scoped access to the new purchasing tables; the second links stock movements to dispensing history.
 
 The current interface adds a Bestelrol view, a read-only list of recorded orders, and dispensing navigation for stock, orders and deliveries. It does not yet create orders, send them, receive deliveries, or inspect deliveries; those menu entries remain inactive. These workflows can be developed incrementally against this foundation and revised by later migrations as the real pharmacy workflow is tested.

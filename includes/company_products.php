@@ -247,7 +247,7 @@ function grompil_company_product_effective_prices(int $companyId, int $companyPr
  * @param int $companyId Tenant identifier.
  * @param int $companyProductId Company product identifier.
  * @param string $movementType Allowed stock event type.
- * @param string $quantityDelta Signed decimal quantity.
+ * @param string $quantityDelta Signed whole-unit quantity.
  * @param string $note Optional audit note.
  * @param string $userCode Actor's user code.
  * @param ?int $locationId Optional active company location.
@@ -267,8 +267,8 @@ function grompil_company_product_record_stock_movement(
     $quantityDelta = str_replace(',', '.', trim($quantityDelta));
     $allowedTypes = ['opening', 'receipt', 'dispense', 'return', 'correction'];
     $quantityPattern = in_array($movementType, ['dispense', 'correction'], true)
-        ? '/^-?\d{1,9}(?:\.\d{1,3})?$/D'
-        : '/^\d{1,9}(?:\.\d{1,3})?$/D';
+        ? '/^-?\d{1,9}$/D'
+        : '/^\d{1,9}$/D';
     if (!in_array($movementType, $allowedTypes, true)
         || preg_match($quantityPattern, $quantityDelta) !== 1
         || (float) $quantityDelta === 0.0
@@ -285,7 +285,7 @@ function grompil_company_product_record_stock_movement(
         'INSERT INTO st_company_product_stock_movements
             (company_id, company_product_id, location_id, purchase_order_line_id, dispensing_history_id,
              movement_type, quantity_delta, note, created_by_user_code)
-         SELECT $1, cp.id, $3, $8, $9, $4, $5::NUMERIC, $6, $7
+         SELECT $1, cp.id, $3, $8, $9, $4, $5::BIGINT, $6, $7
          FROM ct_company_products cp
          WHERE cp.company_id=$1 AND cp.id=$2 AND cp.is_active
            AND ($3::BIGINT IS NULL OR EXISTS (

@@ -297,16 +297,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $note = trim((string) ($_POST['movement_note'] ?? ''));
             $allowedMovementTypes = ['opening', 'receipt', 'dispense', 'return', 'correction'];
             $isCorrection = $movementType === 'correction';
-            $quantityValid = preg_match($isCorrection ? '/^-?\d{1,9}(?:\.\d{1,3})?$/D' : '/^\d{1,9}(?:\.\d{1,3})?$/D', $quantityRaw) === 1
+            $quantityValid = preg_match($isCorrection ? '/^-?\d{1,9}$/D' : '/^\d{1,9}$/D', $quantityRaw) === 1
                 && (float) $quantityRaw !== 0.0;
             if (in_array($movementType, $allowedMovementTypes, true) && $quantityValid && strlen($note) <= 500) {
-                $quantity = (float) $quantityRaw;
+                $quantity = (int) $quantityRaw;
                 if ($movementType === 'dispense') {
                     $quantity = -abs($quantity);
                 } elseif (!$isCorrection) {
                     $quantity = abs($quantity);
                 }
-                $quantityDelta = number_format($quantity, 3, '.', '');
+                $quantityDelta = (string) $quantity;
                 $saved = grompil_company_product_record_stock_movement(
                     $companyId,
                     $postedProductId,
@@ -573,7 +573,7 @@ if ($selectedProduct && !$orderRoll) {
         $movementHtml .= '<option value="' . $movementType . '">' . e(fn_t('company_products_movement_' . $movementType)) . '</option>';
     }
     $movementHtml .= '</select></div><div class="col-md-2"><label class="form-label" for="movement-location">' . e(fn_t('company_products_location_code')) . '</label><select class="form-select" id="movement-location" name="location_id">' . $locationOptions . '</select></div>'
-        . '<div class="col-md-2"><label class="form-label" for="movement-quantity">' . e(fn_t('company_products_quantity')) . '</label><input class="form-control" id="movement-quantity" name="quantity" type="number" step="0.001" required></div>'
+        . '<div class="col-md-2"><label class="form-label" for="movement-quantity">' . e(fn_t('company_products_quantity')) . '</label><input class="form-control" id="movement-quantity" name="quantity" type="number" step="1" required></div>'
         . '<div class="col-md-3"><label class="form-label" for="movement-note">' . e(fn_t('company_products_note')) . '</label><input class="form-control" id="movement-note" name="movement_note" maxlength="500"></div><div class="col-md-2"><button class="btn btn-outline-primary w-100" type="submit">' . e(fn_t('company_products_movement_add')) . '</button></div></form>'
         . '<div class="table-responsive mt-3"><table class="table table-sm align-middle mb-0"><thead><tr><th>' . e(fn_t('company_products_date')) . '</th><th>' . e(fn_t('company_products_movement_type')) . '</th><th>' . e(fn_t('company_products_location_code')) . '</th><th class="text-end">' . e(fn_t('company_products_quantity')) . '</th><th>' . e(fn_t('company_products_note')) . '</th></tr></thead><tbody>' . $movementRows . '</tbody></table></div></div></section>';
 
