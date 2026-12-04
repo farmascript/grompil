@@ -36,19 +36,30 @@ try {
         throw new RuntimeException('Could not start purchase order transaction.');
     }
     $transactionStarted = true;
-    $relationship = db_query_params(
+    $validWholesaler = db_query_params(
         'company_purchase_order_create.wholesaler',
-        'SELECT relation.order_method
-         FROM ct_company_wholesalers relation
-         JOIN bt_companies wholesaler ON wholesaler.id=relation.wholesaler_company_id AND wholesaler.is_active
+        'SELECT wholesaler.id
+         FROM bt_companies wholesaler
          JOIN ft_dd_varia classification ON classification.id=wholesaler.company_classification_id
-         WHERE relation.company_id=$1 AND relation.wholesaler_company_id=$2 AND relation.is_active
+         WHERE wholesaler.id=$2 AND wholesaler.is_active AND wholesaler.id<>$1
            AND classification.list_key=\'company_classification\' AND classification."key"=\'wholesaler\'',
         [$companyId, $wholesalerId]
     );
-    $relation = pg_fetch_assoc($relationship);
-    if (!$relation) {
-        throw new InvalidArgumentException('Selected wholesaler is not linked to this company.');
+    if (!$validWholesaler || pg_num_rows($validWholesaler) !== 1) {
+        throw new InvalidArgumentException('Selected company is not an active wholesaler.');
+    }
+    $relation = db_query_params(
+        'company_purchase_order_create.ensure_wholesaler_relation',
+        'INSERT INTO ct_company_wholesalers
+            (company_id, wholesaler_company_id, created_by_user_code, updated_by_user_code)
+         VALUES ($1, $2, $3, $3)
+         ON CONFLICT (company_id, wholesaler_company_id) DO UPDATE
+         SET is_active=TRUE, updated_by_user_code=EXCLUDED.updated_by_user_code, updated_at=now()
+         RETURNING id',
+        [$companyId, $wholesalerId, $userCode]
+    );
+    if (!$relation || (int) (pg_fetch_result($relation, 0, 'id') ?: 0) < 1) {
+        throw new RuntimeException('Could not link selected wholesaler to this company.');
     }
     $orderNumber = 'PO-' . date('Ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(5)), 0, 10));
     $orderResult = db_query_params(

@@ -405,11 +405,10 @@ $selectedOrderWholesalerId = 0;
 if ($orderRoll) {
     $supplierResult = db_query_params(
         'company_products.order_roll_wholesalers',
-        'SELECT relation.wholesaler_company_id, company.name, company.slug
-         FROM ct_company_wholesalers relation
-         JOIN bt_companies company ON company.id=relation.wholesaler_company_id AND company.is_active
+        'SELECT company.id AS wholesaler_company_id, company.name, company.slug
+         FROM bt_companies company
          JOIN ft_dd_varia classification ON classification.id=company.company_classification_id
-         WHERE relation.company_id=$1 AND relation.is_active
+         WHERE company.is_active AND company.id<>$1
            AND classification.list_key=\'company_classification\' AND classification."key"=\'wholesaler\'
          ORDER BY lower(company.name), company.slug',
         [$companyId]
@@ -600,8 +599,6 @@ if ($orderRoll) {
             . e($selectedSupplierName) . '</strong></div><div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">'
             . e(fn_t('cancel')) . '</button><button class="btn btn-primary" type="submit">' . e(fn_t('company_products_order_confirm'))
             . '</button></div></form></div></div></div></div>';
-    } elseif ($orderRollSuppliers === []) {
-        $orderRollActionHtml .= '<span class="small text-secondary">' . e(fn_t('company_wholesalers_none_linked')) . '</span>';
     }
     if ($orderRollSuppliers !== []) {
         $orderRollActionHtml .= '<script src="' . e(fn_appBaseHref() . 'assets/company-order-forward.js?v=1') . '" defer></script>';
@@ -714,14 +711,14 @@ if ($selectedProduct && !$orderRoll) {
 page_start(fn_t($orderRoll ? 'company_products_order_roll' : 'company_products_title'), $actor);
 echo fn_templateRender('company_products.html', [
     'company_products_title' => fn_t($orderRoll ? 'company_products_order_roll' : 'company_products_title'),
-    'company_products_intro' => fn_t($orderRoll ? 'company_products_order_roll_help' : 'company_products_intro'),
+    'company_products_intro' => $orderRoll ? '' : fn_t('company_products_intro'),
     '_company_products_feedback_html' => $feedbackHtml,
     '_company_products_catalog_search_html' => $catalogSearchHtml,
     '_company_products_product_rows_html' => $productRowsHtml,
     '_company_products_details_html' => $detailsHtml,
     'company_products_list_title' => fn_t($orderRoll ? 'company_products_order_roll' : 'company_products_list_title'),
-    '_company_products_order_roll_help_html' => $orderRoll
-        ? '<p class="small text-secondary mb-0">' . e(fn_t('company_products_order_roll_help')) . '</p>' : '',
+    '_company_products_order_roll_help_html' => '',
+    '_company_products_heading_help_html' => $orderRoll ? fn_dokuwikiIcon('users', '146456') : '',
     '_company_products_order_roll_link_html' => $orderRollLinkHtml,
     '_company_products_order_roll_action_html' => $orderRollActionHtml,
     '_company_products_manage_header_html' => $orderRoll ? '' : '<th scope="col" class="text-end">' . e(fn_t('company_products_manage')) . '</th>',
