@@ -1,0 +1,18 @@
+Bestand: /mnt/c/usr/Dropbox/ff_exp/results/FTBPOMSCHRIJVING.csv
+Tekencodering: latin-1
+Dataregels (exclusief header): 369584
+Unieke geldige CNK's (7 cijfers): 367062
+Ongeldige CNK-regels: 0
+CNK's met meerdere regels: 1520
+CNK's met meerdere verschillende volgnummers: 1520
+Dubbele combinaties CNK + volgnummer: 0
+Regels zonder volgnummer: 0
+Regels zonder Nederlandse omschrijving: 11
+Regels zonder Franse omschrijving: 11
+Regels met extra CSV-velden: 0
+
+Rapportmap: ftbpomschrijvingen-analyse
+  cnk_met_meerdere_volgnummers.csv
+  cnk_duplicaten.csv
+  dubbele_cnk_volgnummer_combinaties.csv
+  volgnummer_verdeling.csv
