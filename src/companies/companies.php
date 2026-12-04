@@ -402,6 +402,7 @@ echo fn_templateRender('companies.html', [
     '_message_html' => $messageKey === '' ? '' : '<div class="alert alert-info" role="status">' . e(fn_t($messageKey)) . '</div>',
     'form_title' => fn_t($editing ? 'company_edit' : 'company_new'),
     'company_id' => (string) ($editing['id'] ?? ''),
+    '_company_new_form_attr' => $companyId === 0 && $_SERVER['REQUEST_METHOD'] !== 'POST' ? '1' : '0',
     'slug_value' => (string) $fields['slug'],
     'name_value' => (string) $fields['name'],
     '_company_classification_options_html' => $companyClassOptionsHtml,
