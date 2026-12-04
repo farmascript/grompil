@@ -43,12 +43,12 @@
                     </div>
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label class="form-label" for="company-enterprise">
+                            <label class="form-label" for="company-number-enterprise">
                                 @company_enterprise_number@
                             </label>
-                            <input class="form-control" id="company-enterprise" name="enterprise_number" maxlength="32" inputmode="text" autocomplete="new-password" placeholder="0458.780.306" value="@enterprise_number_value@">
-                            <button class="btn btn-sm btn-outline-primary mt-2" type="button" data-kbo-check="company-enterprise">@kbo_lookup_label@</button>
-                            <div class="form-text" data-kbo-result="company-enterprise" aria-live="polite"></div>
+                            <input class="form-control" id="company-number-enterprise" name="company_enterprise_number" maxlength="32" inputmode="text" autocomplete="off" placeholder="0458.780.306" value="@enterprise_number_value@">
+                            <button class="btn btn-sm btn-outline-primary mt-2" type="button" data-kbo-check="company-number-enterprise">@kbo_lookup_label@</button>
+                            <div class="form-text" data-kbo-result="company-number-enterprise" aria-live="polite"></div>
                             <label class="form-label mt-2" for="company-enterprise-status">@company_enterprise_number_status@</label>
                             <select class="form-select" id="company-enterprise-status" name="enterprise_number_status" required>
                                 @_enterprise_number_status_options_html@
@@ -209,6 +209,6 @@
     </section>
 </div>
 <script src="@_asset_base_href@assets/company-picker.js?v=20261204-2"></script>
-<script src="@_asset_base_href@assets/company-profile.js?v=20261204-5"></script>
+<script src="@_asset_base_href@assets/company-profile.js?v=20261204-6"></script>
 
 <!-- 426742 e-->

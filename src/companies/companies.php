@@ -90,7 +90,7 @@ $fields = [
     'slug' => trim((string) ($_POST['slug'] ?? '')),
     'name' => trim((string) ($_POST['name'] ?? '')),
     'company_classification_key' => trim((string) ($_POST['company_classification_key'] ?? 'unassigned')),
-    'enterprise_number' => trim((string) ($_POST['enterprise_number'] ?? '')),
+    'enterprise_number' => trim((string) ($_POST['company_enterprise_number'] ?? $_POST['enterprise_number'] ?? '')),
     'enterprise_number_status' => trim((string) ($_POST['enterprise_number_status'] ?? 'unknown')),
     'vat_number' => trim((string) ($_POST['vat_number'] ?? '')),
     'apb_number' => trim((string) ($_POST['apb_number'] ?? '')),
@@ -140,6 +140,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if ($vatNumberValid) {
             $fields['vat_number'] = $normalizedVatNumber;
+        }
+        if ($fields['enterprise_number'] === '' && $fields['enterprise_number_status'] === 'known'
+            && in_array('unknown', $activeNumberStatusKeys, true)) {
+            $fields['enterprise_number_status'] = 'unknown';
+        }
+        if ($fields['vat_number'] === '' && $fields['vat_number_status'] === 'known'
+            && in_array('unknown', $activeNumberStatusKeys, true)) {
+            $fields['vat_number_status'] = 'unknown';
         }
         $isActive = isset($_POST['is_active']) ? 'true' : 'false';
         $isPublic = isset($_POST['is_public']) ? 'true' : 'false';
