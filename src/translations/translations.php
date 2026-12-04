@@ -26,6 +26,8 @@ if (!in_array($language, $languages, true)) {
 }
 $messageKey = '';
 $messageType = 'info';
+$importedTranslationCount = 0;
+$updatedLanguageFileCount = 0;
 
 if (($_GET['ajax'] ?? '') === 'search') {
     header('Content-Type: application/json; charset=utf-8');
@@ -112,6 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $ok = false;
                     break;
                 }
+                $importedTranslationCount += pg_affected_rows($insert);
             }
         }
         if ($ok) {
@@ -124,7 +127,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($ok) {
             $messageKey = 'translations_imported';
             foreach ($languages as $exportLanguage) {
-                $ok = $ok && fn_exportLanguageFile($exportLanguage);
+                if (fn_exportLanguageFile($exportLanguage)) {
+                    ++$updatedLanguageFileCount;
+                } else {
+                    $ok = false;
+                }
             }
             if (!$ok) {
                 $messageKey = 'translations_publish_failed';
@@ -212,7 +219,11 @@ foreach ($languages as $item) {
     $languageLinks .= '<option value="' . e($item) . '"' . $selected . '>' . e($item) . '</option>';
 }
 $languageLinks .= '</select>';
-$message = $messageKey === '' ? '' : '<div class="alert alert-' . e($messageType) . '" role="status">' . e(fn_t($messageKey)) . '</div>';
+$messageText = $messageKey === '' ? '' : fn_t($messageKey);
+if ($messageKey === 'translations_imported') {
+    $messageText = sprintf($messageText, $importedTranslationCount, $updatedLanguageFileCount);
+}
+$message = $messageKey === '' ? '' : '<div class="alert alert-' . e($messageType) . '" role="status">' . e($messageText) . '</div>';
 page_start(fn_t('nav_translations'), $currentUser);
 echo fn_templateRender('translations.html', [
     '_message_html' => $message,
