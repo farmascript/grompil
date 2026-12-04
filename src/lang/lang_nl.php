@@ -278,6 +278,7 @@ $arrSubst = array (
   'company_default_language' => 'Standaardtaal',
   'company_edit' => 'bedrijf  aanpassen',
   'company_enterprise_number' => 'Ondernemingsnummer',
+  'company_enterprise_number_invalid' => 'Gebruik 9 of 10 cijfers voor het ondernemingsnummer; spaties en punten zijn alleen opmaak.',
   'company_enterprise_number_status' => 'Status ondernemingsnummer',
   'company_invalid' => 'Controleer het bedrijfsnaam, unieke code, landcode, taal en facturatie-e-mailadres.',
   'company_kbo_address' => 'Maatschappelijke zetel volgens KBO',

@@ -23,7 +23,7 @@ document.addEventListener('click', async (event) => {
     const data = new URLSearchParams({
         action: 'kbo_lookup',
         csrf_token: form.querySelector('[name="csrf_token"]')?.value || '',
-        number: input.value,
+        number: input.value.trim().toUpperCase().replace(/[.\s]+/g, '').replace(/^BE/, ''),
     });
     button.disabled = true;
     result.textContent = button.dataset.loading || '…';

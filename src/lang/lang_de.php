@@ -278,6 +278,7 @@ $arrSubst = array (
   'company_default_language' => 'Standardsprache',
   'company_edit' => 'Unternehmen bearbeiten',
   'company_enterprise_number' => 'Unternehmensnummer',
+  'company_enterprise_number_invalid' => 'Geben Sie 9 oder 10 Ziffern für die Unternehmensnummer ein; Leerzeichen und Punkte dienen nur der Formatierung.',
   'company_enterprise_number_status' => 'Status der Unternehmensnummer',
   'company_invalid' => 'Prüfen Sie Unternehmensname, eindeutigen Code, Ländercode, Sprache und Rechnungs-E-Mail.',
   'company_kbo_address' => 'Sitz laut ZDU',

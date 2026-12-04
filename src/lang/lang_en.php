@@ -278,6 +278,7 @@ $arrSubst = array (
   'company_default_language' => 'Default language',
   'company_edit' => 'Edit company',
   'company_enterprise_number' => 'Enterprise number',
+  'company_enterprise_number_invalid' => 'Enter 9 or 10 digits for the enterprise number; spaces and periods are formatting only.',
   'company_enterprise_number_status' => 'Enterprise number status',
   'company_invalid' => 'Check the company name, unique code, country code, language and billing email.',
   'company_kbo_address' => 'Registered office according to CBE',

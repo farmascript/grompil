@@ -278,6 +278,7 @@ $arrSubst = array (
   'company_default_language' => 'Langue par défaut',
   'company_edit' => 'Modifier la société',
   'company_enterprise_number' => 'Numéro d’entreprise',
+  'company_enterprise_number_invalid' => 'Saisissez 9 ou 10 chiffres pour le numéro d’entreprise ; les espaces et les points servent uniquement de mise en forme.',
   'company_enterprise_number_status' => 'Statut du numéro d’entreprise',
   'company_invalid' => 'Vérifiez le nom, le code unique, le code pays, la langue et l’adresse e-mail de facturation.',
   'company_kbo_address' => 'Siège social selon la BCE',

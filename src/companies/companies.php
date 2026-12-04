@@ -36,7 +36,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'kbo_l
         echo json_encode(['message' => fn_t('access_denied')]);
         exit;
     }
-    $digits = preg_replace('/\D+/', '', (string) ($_POST['number'] ?? '')) ?? '';
+    $lookupNumber = strtoupper(trim((string) ($_POST['number'] ?? '')));
+    $lookupNumber = preg_replace('/[.\s]+/u', '', $lookupNumber) ?? '';
+    $digits = str_starts_with($lookupNumber, 'BE') ? substr($lookupNumber, 2) : $lookupNumber;
+    if (preg_match('/^\d{9,10}$/D', $digits) !== 1) {
+        http_response_code(422);
+        echo json_encode(['message' => fn_t('company_enterprise_number_invalid')], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        exit;
+    }
     try {
         $details = grompil_kbo_lookup($digits);
         echo json_encode(['kbo' => $details], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
@@ -126,6 +133,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $companyId = (int) ($_POST['id'] ?? 0);
         $normalizedVatNumber = grompil_normalize_be_vat_number($fields['vat_number']);
         $vatNumberValid = $normalizedVatNumber !== null;
+        $normalizedEnterpriseNumber = grompil_normalize_be_enterprise_number($fields['enterprise_number']);
+        $enterpriseNumberValid = $normalizedEnterpriseNumber !== null;
+        if ($enterpriseNumberValid) {
+            $fields['enterprise_number'] = $normalizedEnterpriseNumber;
+        }
         if ($vatNumberValid) {
             $fields['vat_number'] = $normalizedVatNumber;
         }
@@ -150,6 +162,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             && preg_match('/^[A-Z]{2}$/', $fields['country_code']) === 1
             && ($fields['billing_email'] === '' || filter_var($fields['billing_email'], FILTER_VALIDATE_EMAIL))
             && $vatNumberValid
+            && $enterpriseNumberValid
             && $normalizedIban !== null
             && ($companyId > 0 || !$requiresInitialAdmin || filter_var($initialAdminEmail, FILTER_VALIDATE_EMAIL))
             && array_key_exists($fields['store_theme'], ['default' => true] + array_fill_keys(array_map(
@@ -164,13 +177,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
 
         if (!$valid || !$numberStatusesValid) {
-            $messageKey = !$vatNumberValid
+            $messageKey = !$enterpriseNumberValid
+                ? 'company_enterprise_number_invalid'
+                : (!$vatNumberValid
                 ? 'company_vat_number_invalid'
                 : ($normalizedIban === null
                     ? 'company_bank_account_invalid'
                     : ($companyId === 0 && $requiresInitialAdmin && !filter_var($initialAdminEmail, FILTER_VALIDATE_EMAIL)
                 ? 'company_admin_email_invalid'
-                : (!$numberStatusesValid ? 'company_number_status_invalid' : 'company_invalid')));
+                : (!$numberStatusesValid ? 'company_number_status_invalid' : 'company_invalid'))));
         } else {
             $values = array_values($fields);
             if ($companyId > 0) {
@@ -330,7 +345,7 @@ while ($companyResult && $company = pg_fetch_assoc($companyResult)) {
             (string) $company['city'],
         ], static fn (string $value): bool => $value !== '')),
         'company_slug' => (string) $company['slug'],
-        'company_location' => e(trim((string) $company['postal_code'] . ' ' . (string) $company['city']))
+        '_company_location_html' => e(trim((string) $company['postal_code'] . ' ' . (string) $company['city']))
             . grompil_google_maps_link($company['wgs84_latitude'], $company['wgs84_longitude']),
         'company_language' => (string) $company['default_language'],
         'company_users_count' => (string) $company['users_count'],
@@ -384,13 +399,12 @@ echo fn_templateRender('companies.html', [
     'slug_value' => (string) $fields['slug'],
     'name_value' => (string) $fields['name'],
     '_company_classification_options_html' => $companyClassOptionsHtml,
-    'enterprise_number_value' => (string) $fields['enterprise_number'],
+    'enterprise_number_value' => grompil_format_be_number($fields['enterprise_number']),
     '_enterprise_number_status_options_html' => $renderNumberStatusOptions(
         (string) $fields['enterprise_number_status'],
         isset($existingNumberStatuses['enterprise_number_status']) ? (string) $existingNumberStatuses['enterprise_number_status'] : null
     ),
-    'vat_number_value' => $fields['vat_number'] === '' ? 'BE'
-        : (str_starts_with(strtoupper($fields['vat_number']), 'BE') ? strtoupper($fields['vat_number']) : 'BE' . $fields['vat_number']),
+    'vat_number_value' => grompil_format_be_number($fields['vat_number'], true),
     'apb_number_value' => (string) $fields['apb_number'],
     'bank_account_number_value' => (string) $fields['bank_account_number'],
     '_vat_number_status_options_html' => $renderNumberStatusOptions(

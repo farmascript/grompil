@@ -27,6 +27,7 @@ require_once __DIR__ . '/mailer.php';
 function grompil_normalize_be_vat_number(mixed $value): ?string
 {
     $vatNumber = strtoupper(trim((string) ($value ?? '')));
+    $vatNumber = preg_replace('/[.\s]+/u', '', $vatNumber) ?? '';
     if ($vatNumber === '' || $vatNumber === 'BE') {
         return '';
     }
@@ -34,6 +35,44 @@ function grompil_normalize_be_vat_number(mixed $value): ?string
         $vatNumber = substr($vatNumber, 2);
     }
     return preg_match('/^\d{10}$/D', $vatNumber) === 1 ? 'BE' . $vatNumber : null;
+}
+
+/**
+ * Normalize a Belgian enterprise number by removing display separators.
+ *
+ * @param mixed $value Submitted enterprise number.
+ * @return ?string Clean 9- or 10-digit number, empty when blank, or null when invalid.
+ */
+function grompil_normalize_be_enterprise_number(mixed $value): ?string
+{
+    $number = preg_replace('/[.\s]+/u', '', trim((string) ($value ?? ''))) ?? '';
+    if ($number === '') {
+        return '';
+    }
+    return preg_match('/^\d{9,10}$/D', $number) === 1 ? $number : null;
+}
+
+/**
+ * Format a clean Belgian enterprise or VAT number for display in an input.
+ *
+ * @param mixed $value Stored or submitted number.
+ * @param bool $vatNumber Whether to include the BE prefix.
+ * @return string Display-formatted number.
+ */
+function grompil_format_be_number(mixed $value, bool $vatNumber = false): string
+{
+    $raw = strtoupper(trim((string) ($value ?? '')));
+    $clean = preg_replace('/[.\s]+/u', '', $raw) ?? '';
+    if ($vatNumber && str_starts_with($clean, 'BE')) {
+        $clean = substr($clean, 2);
+    }
+    if ($clean !== '' && preg_match('/^\d{10}$/D', $clean) === 1) {
+        $clean = substr($clean, 0, 4) . '.' . substr($clean, 4, 3) . '.' . substr($clean, 7, 3);
+    }
+    if ($vatNumber) {
+        return $clean === '' ? 'BE' : 'BE ' . $clean;
+    }
+    return $clean;
 }
 
 /**
