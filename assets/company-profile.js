@@ -19,20 +19,29 @@ companyClassification?.addEventListener('change', updateCompanyAdminField);
 updateCompanyAdminField();
 
 const companyEditorModal = document.querySelector('#companyEditorModal');
-if (companyEditorModal && companyEditorModal.dataset.companyEditorOpen === '1' && window.bootstrap?.Modal) {
-    window.bootstrap.Modal.getOrCreateInstance(companyEditorModal).show();
-}
-companyEditorModal?.addEventListener('shown.bs.modal', () => {
-    companyEditorModal.querySelector('input:not([type="hidden"]), select, textarea')?.focus();
-});
-companyEditorModal?.addEventListener('hidden.bs.modal', () => {
-    const url = new URL(window.location.href);
-    if (url.searchParams.has('edit') || url.searchParams.has('new')) {
-        url.searchParams.delete('edit');
-        url.searchParams.delete('new');
-        window.history.replaceState({}, '', url);
+if (companyEditorModal) {
+    companyEditorModal.addEventListener('shown.bs.modal', () => {
+        companyEditorModal.querySelector('input:not([type="hidden"]), select, textarea')?.focus();
+    });
+    companyEditorModal.addEventListener('hidden.bs.modal', () => {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('edit') || url.searchParams.has('new')) {
+            url.searchParams.delete('edit');
+            url.searchParams.delete('new');
+            window.history.replaceState({}, '', url);
+        }
+    });
+    const showCompanyEditorModal = () => {
+        if (companyEditorModal.dataset.companyEditorOpen === '1' && window.bootstrap?.Modal) {
+            window.bootstrap.Modal.getOrCreateInstance(companyEditorModal).show();
+        }
+    };
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', showCompanyEditorModal, { once: true });
+    } else {
+        showCompanyEditorModal();
     }
-});
+}
 
 document.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-kbo-check]');
