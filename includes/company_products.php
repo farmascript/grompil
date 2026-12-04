@@ -169,8 +169,7 @@ function grompil_company_product_dispensing_info(int $companyId, array $cnks): a
                 COALESCE(locations.location_codes, \'\') AS locations,
                 pending_order.quantity,
                 pending_order.wholesaler_name,
-                pending_order.order_date,
-                pending_order.order_time
+                pending_order.placed_at
          FROM ct_company_products cp
          LEFT JOIN LATERAL (
             SELECT SUM(quantity_delta) AS balance
@@ -185,8 +184,7 @@ function grompil_company_product_dispensing_info(int $companyId, array $cnks): a
          LEFT JOIN LATERAL (
             SELECT ordered_line.quantity_ordered::TEXT AS quantity,
                    wholesaler.name AS wholesaler_name,
-                   to_char(COALESCE(purchase_order.sent_at, purchase_order.ordered_at, purchase_order.created_at) AT TIME ZONE \'Europe/Brussels\', \'DD-MM-YYYY\') AS order_date,
-                   to_char(COALESCE(purchase_order.sent_at, purchase_order.ordered_at, purchase_order.created_at) AT TIME ZONE \'Europe/Brussels\', \'HH24:MI\') AS order_time
+                   COALESCE(purchase_order.sent_at, purchase_order.ordered_at, purchase_order.created_at)::TEXT AS placed_at
             FROM dt_purchase_order_lines ordered_line
             JOIN ct_purchase_orders purchase_order
               ON purchase_order.company_id=ordered_line.company_id
@@ -205,13 +203,14 @@ function grompil_company_product_dispensing_info(int $companyId, array $cnks): a
 
     $info = [];
     while ($result && $row = pg_fetch_assoc($result)) {
+        $placedAt = strtotime((string) ($row['placed_at'] ?? ''));
         $info[(string) $row['cnk']] = [
             'stock' => (string) ($row['stock'] ?? '0'),
             'locations' => (string) ($row['locations'] ?? ''),
             'order_quantity' => (string) ($row['quantity'] ?? ''),
             'order_wholesaler' => (string) ($row['wholesaler_name'] ?? ''),
-            'order_date' => (string) ($row['order_date'] ?? ''),
-            'order_time' => (string) ($row['order_time'] ?? ''),
+            'order_date' => $placedAt !== false ? date('d-m-Y', $placedAt) : '',
+            'order_time' => $placedAt !== false ? date('H:i', $placedAt) : '',
         ];
     }
     return $info;

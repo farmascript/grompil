@@ -16,6 +16,8 @@
 
 declare(strict_types=1);
 
+date_default_timezone_set('Europe/Brussels');
+
 require_once __DIR__ . '/database_config.php';
 require_once __DIR__ . '/error_page.php';
 require_once __DIR__ . '/contact_locations.php';
