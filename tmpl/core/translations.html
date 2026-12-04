@@ -109,6 +109,13 @@
         </div>
     </form>
 </div>
+<div class="modal fade" id="translationsSavedModal" tabindex="-1" aria-labelledby="translationsSavedModalTitle" aria-hidden="true" data-translation-saved-modal data-auto-open="@_translations_saved_modal_open@">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <div class="modal-header"><h2 class="modal-title fs-5" id="translationsSavedModalTitle">@translations_saved_title@</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@close@"></button></div>
+        <div class="modal-body" role="status" aria-live="polite" data-translation-saved-message>@translations_saved@</div>
+        <div class="modal-footer"><button type="button" class="btn btn-primary" data-bs-dismiss="modal">@close@</button></div>
+    </div></div>
+</div>
 <script>
     (() => {
         const searchForm = document.querySelector('[data-translation-search]');
@@ -120,6 +127,8 @@
         const pageStatusElement = document.querySelector('[data-translation-page-status]');
         const unsavedElement = document.querySelector('[data-translation-unsaved]');
         const saveMessageElement = document.querySelector('[data-translation-save-message]');
+        const savedModalElement = document.querySelector('[data-translation-saved-modal]');
+        const savedModalMessage = savedModalElement?.querySelector('[data-translation-saved-message]');
         const topPaginationContainer = document.querySelector('[data-translation-pagination-top]');
         const paginations = [...document.querySelectorAll('[data-translation-pagination]')];
         const saveButtons = [...document.querySelectorAll('[data-translation-save]')];
@@ -329,8 +338,15 @@
                     textarea.dataset.originalValue = textarea.value;
                 });
                 saveMessageElement.className = 'alert alert-success';
-                saveMessageElement.textContent = data.message || '';
-                saveMessageElement.hidden = false;
+                if (window.bootstrap && savedModalElement) {
+                    saveMessageElement.hidden = true;
+                    saveMessageElement.textContent = '';
+                    if (savedModalMessage) savedModalMessage.textContent = data.message || '';
+                    bootstrap.Modal.getOrCreateInstance(savedModalElement).show();
+                } else {
+                    saveMessageElement.textContent = data.message || '';
+                    saveMessageElement.hidden = false;
+                }
                 updateSaveState();
             } catch (error) {
                 saveMessageElement.className = 'alert alert-danger';
@@ -339,6 +355,9 @@
                 updateSaveState();
             }
         });
+        if (savedModalElement?.dataset.autoOpen === 'true' && window.bootstrap) {
+            bootstrap.Modal.getOrCreateInstance(savedModalElement).show();
+        }
         window.addEventListener('beforeunload', (event) => {
             if (drafts.size === 0) return;
             event.preventDefault();

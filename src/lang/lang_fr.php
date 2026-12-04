@@ -879,6 +879,7 @@ $arrSubst = array (
   'translations_save_button' => 'Enregistrer et publier',
   'translations_save_error' => 'Impossible d’enregistrer les traductions. Vos modifications sont conservées. Réessayez.',
   'translations_saved' => 'Traductions enregistrées et fichier de langue publié.',
+  'translations_saved_title' => 'Enregistré',
   'translations_text_label' => 'Texte',
   'translations_unsaved_count' => 'Traductions non enregistrées : {count}.',
   'translations_unsaved_warning' => 'Des traductions ne sont pas enregistrées. Voulez-vous vraiment quitter cette page ?',

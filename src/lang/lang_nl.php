@@ -879,6 +879,7 @@ $arrSubst = array (
   'translations_save_button' => 'Opslaan en publiceren',
   'translations_save_error' => 'De vertalingen konden niet worden opgeslagen. Je wijzigingen zijn behouden. Probeer opnieuw.',
   'translations_saved' => 'Vertalingen opgeslagen en taalbestand gepubliceerd.',
+  'translations_saved_title' => 'Opgeslagen',
   'translations_text_label' => 'Tekst',
   'translations_unsaved_count' => 'Niet-opgeslagen vertalingen: {count}.',
   'translations_unsaved_warning' => 'Er zijn niet-opgeslagen vertalingen. Weet je zeker dat je deze pagina wilt verlaten?',

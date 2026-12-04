@@ -879,6 +879,7 @@ $arrSubst = array (
   'translations_save_button' => 'Speichern und veröffentlichen',
   'translations_save_error' => 'Die Übersetzungen konnten nicht gespeichert werden. Ihre Änderungen bleiben erhalten. Bitte versuchen Sie es erneut.',
   'translations_saved' => 'Übersetzungen gespeichert und Sprachdatei veröffentlicht.',
+  'translations_saved_title' => 'Gespeichert',
   'translations_text_label' => 'Text',
   'translations_unsaved_count' => 'Nicht gespeicherte Übersetzungen: {count}.',
   'translations_unsaved_warning' => 'Es gibt nicht gespeicherte Übersetzungen. Möchten Sie diese Seite wirklich verlassen?',

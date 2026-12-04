@@ -227,13 +227,19 @@ if ($messageKey === 'translations_imported') {
     }
     $messageText = sprintf($messageText, $importedTranslationCount, $updatedLanguageFileCount);
 }
-$message = $messageKey === '' ? '' : '<div class="alert alert-' . e($messageType) . '" role="status">' . e($messageText) . '</div>';
+$translationsSavedModalOpen = $messageKey === 'translations_saved';
+$message = $messageKey === '' || $translationsSavedModalOpen
+    ? ''
+    : '<div class="alert alert-' . e($messageType) . '" role="status">' . e($messageText) . '</div>';
 page_start(fn_t('nav_translations'), $currentUser);
 echo fn_templateRender('translations.html', [
     '_message_html' => $message,
     '_language_links_html' => $languageLinks,
     'language' => $language,
     'language_name' => strtoupper($language),
+    'translations_saved_title' => fn_t('translations_saved_title'),
+    'translations_saved' => fn_t('translations_saved'),
+    '_translations_saved_modal_open' => $translationsSavedModalOpen ? 'true' : 'false',
     '_csrf_field_html' => csrf_field(),
 ]);
 page_end();

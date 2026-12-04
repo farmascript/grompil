@@ -879,6 +879,7 @@ $arrSubst = array (
   'translations_save_button' => 'Save and publish',
   'translations_save_error' => 'The translations could not be saved. Your changes have been kept. Please try again.',
   'translations_saved' => 'Translations saved and language file published.',
+  'translations_saved_title' => 'Saved',
   'translations_text_label' => 'Text',
   'translations_unsaved_count' => 'Unsaved translations: {count}.',
   'translations_unsaved_warning' => 'Some translations are not saved. Are you sure you want to leave this page?',
