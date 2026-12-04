@@ -64,7 +64,8 @@ function grompil_module_access_rules(): array
         'company_members.php' => ['company_permission' => 'company.users.manage', 'platform_without_company' => true],
         'customers.php' => ['company_permission' => 'company.users.manage'],
         'customers-list.php' => ['company_permission' => 'company.users.manage'],
-        'company-products.php' => ['company_permission' => 'company.settings.manage'],
+        'company-products.php' => ['company_permission' => 'company.settings.manage', 'company_permission_alternatives' => ['pharmacy.dispense']],
+        'company-purchase-orders.php' => ['company_permission' => 'company.settings.manage', 'company_permission_alternatives' => ['pharmacy.dispense']],
         'login-history.php' => ['company_permission' => 'company.users.manage', 'platform_without_company' => true],
         'mb_caregivers.php' => ['company_permission' => 'company.users.manage', 'platform_without_company' => true],
         'sam-products.php' => [],
@@ -143,7 +144,12 @@ function grompil_can_access_module(string $module, ?array $user, ?array $company
         && (($user['company_id'] ?? null) !== null || !is_platform_operator($user))) return false;
     if (isset($rule['company_permission'])) {
         if (($rule['platform_without_company'] ?? false) && is_platform_operator($user)) return true;
-        return $company !== null && has_company_permission($rule['company_permission'], $company, $user);
+        if ($company === null) return false;
+        if (has_company_permission($rule['company_permission'], $company, $user)) return true;
+        foreach (($rule['company_permission_alternatives'] ?? []) as $permission) {
+            if (is_string($permission) && has_company_permission($permission, $company, $user)) return true;
+        }
+        return false;
     }
     return true;
 }

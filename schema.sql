@@ -2218,6 +2218,7 @@ CREATE TABLE IF NOT EXISTS st_company_product_stock_movements (
     company_product_id BIGINT NOT NULL,
     location_id BIGINT,
     purchase_order_line_id BIGINT,
+    dispensing_history_id BIGINT,
     movement_type VARCHAR(20) NOT NULL
         CHECK (movement_type IN ('opening', 'receipt', 'dispense', 'return', 'correction')),
     quantity_delta NUMERIC(12,3) NOT NULL CHECK (quantity_delta <> 0),
@@ -2230,7 +2231,11 @@ CREATE TABLE IF NOT EXISTS st_company_product_stock_movements (
         REFERENCES dt_company_product_locations(company_id, company_product_id, id) ON DELETE RESTRICT,
     FOREIGN KEY (company_id, company_product_id, purchase_order_line_id)
         REFERENCES dt_purchase_order_lines(company_id, company_product_id, id) ON DELETE RESTRICT,
+    FOREIGN KEY (company_id, dispensing_history_id)
+        REFERENCES st_dispensing_history(company_id, id) ON DELETE RESTRICT,
     CHECK (purchase_order_line_id IS NULL OR movement_type IN ('receipt', 'correction')),
+    CHECK (dispensing_history_id IS NULL OR movement_type IN ('dispense', 'correction')),
+    CHECK (purchase_order_line_id IS NULL OR dispensing_history_id IS NULL),
     CHECK (
         (movement_type IN ('opening', 'receipt', 'return') AND quantity_delta > 0)
         OR (movement_type = 'dispense' AND quantity_delta < 0)
@@ -2286,6 +2291,8 @@ COMMENT ON TABLE dt_purchase_order_lines IS
     'Purchase order line snapshots preserve product/package and purchase price context for later reconciliation.';
 COMMENT ON COLUMN st_company_product_stock_movements.purchase_order_line_id IS
     'Optional purchase line reference for receipt/correction movements; received quantity remains traceable in the append-only stock ledger.';
+COMMENT ON COLUMN st_company_product_stock_movements.dispensing_history_id IS
+    'Completed dispensing history whose sale or correction caused this stock movement.';
 COMMENT ON TABLE dt_company_product_prices IS
     'Versioned company product prices with type, origin, VAT category and legal restrictions.';
 

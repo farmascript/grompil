@@ -30,7 +30,7 @@ The model is deliberately sparse: shared products remain in `xt_prod` and relate
 | `dt_company_product_stock_settings` | Existing thresholds and quantities, plus an optional preferred wholesaler relationship. The previous free-text `preferred_supplier` remains during migration of existing UI/data. |
 | `ct_purchase_orders` | Order header, buyer, wholesaler, order number, method, status, timestamps, currency, and notes. |
 | `dt_purchase_order_lines` | Ordered quantity and a snapshot of CNK, description, packaging, supplier item reference, purchase price and VAT information. |
-| `st_company_product_stock_movements` | Existing append-only stock ledger. A receipt or a linked correction can point to its purchase-order line. |
+| `st_company_product_stock_movements` | Existing append-only stock ledger. Receipts can link to purchase lines; sales and their corrections link to dispensing history. |
 
 All purchasing records carry `company_id`, composite foreign keys, tenant row-level security, and application-role grants. A pharmacy can only manage its own supplier relationships and orders. A wholesaler does not receive access to the buyer's order records through this relationship.
 
@@ -47,6 +47,14 @@ All purchasing records carry `company_id`, composite foreign keys, tenant row-le
 
 Every stock change must go through the shared stock movement service and ledger. Do not add a writable stock-total field or update a balance directly. The order history can be read by joining `ct_purchase_orders`, `dt_purchase_order_lines`, and linked stock movements.
 
+## Dispensing and the order list
+
+When a dispensing is definitively completed, each sold CNK creates a negative `dispense` movement linked to the completed dispensing history. A first sale also creates the sparse `ct_company_products` association if the company did not manage that CNK yet. The quantity is deducted from the company-wide balance; no storage location is guessed automatically.
+
+An open dispensing session does not affect stock. Discarding it therefore requires no stock reversal. When an existing dispensing history is corrected, the application compares its currently recorded net stock effect with the corrected lines and appends only the signed difference as a `correction` movement. This covers deleted lines and changed quantities without editing the stock ledger. Corrections to older history that predates stock tracking establish the current lines as the first recorded stock effect.
+
+The **Bestelrol** is a stock view, not a purchase-order record: it lists managed products whose balance is at or below the reorder threshold. A negative balance is included automatically, even when no explicit threshold has been configured (the default is zero). Later ordering screens can turn those suggestions into actual `ct_purchase_orders` and `dt_purchase_order_lines`.
+
 ## Extension rules
 
 - Treat this schema as a starting point, not a closed contract. Add behavior through small migrations and reusable services, keeping company scoping and historical traceability intact.
@@ -59,6 +67,6 @@ Every stock change must go through the shared stock movement service and ledger.
 
 ## Deployment and current implementation boundary
 
-For an existing database, apply `migrations/20261204_103246_company_purchasing_foundation.sql` as a database administrator after the company product-management migration. A fresh database receives the same structures from `schema.sql`. The migration registers the `wholesaler` company classification and grants tenant-scoped access to the new purchasing tables.
+For an existing database, apply `migrations/20261204_103246_company_purchasing_foundation.sql` after the company product-management migration, then apply `migrations/20261204_110033_dispensing_stock_movements.sql` after the dispensing-history tables exist. A fresh database receives the same structures from `schema.sql`. The first migration registers the `wholesaler` company classification and grants tenant-scoped access to the new purchasing tables; the second links stock movements to dispensing history.
 
-This change provides tables, constraints, security policies and workflow documentation. It does not add a purchase-order GUI or change the current stock-management interface. Those can be developed incrementally against this foundation and revised by later migrations as the real pharmacy workflow is tested.
+The current interface adds a Bestelrol view, a read-only list of recorded orders, and dispensing navigation for stock, orders and deliveries. It does not yet create orders, send them, receive deliveries, or inspect deliveries; those menu entries remain inactive. These workflows can be developed incrementally against this foundation and revised by later migrations as the real pharmacy workflow is tested.

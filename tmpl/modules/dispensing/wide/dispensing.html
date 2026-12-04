@@ -11,7 +11,9 @@
         <nav class="d-flex align-items-center gap-3 small" aria-label="@dispense_title@">
             <span class="active">@dispense_title@</span>
             <span class="disabled" aria-disabled="true">@dispense_prescriptions@</span>
-            <span class="disabled" aria-disabled="true">@dispense_stock@</span>
+            @_dispense_stock_navigation_html@
+            @_dispense_orders_navigation_html@
+            @_dispense_deliveries_navigation_html@
             <span class="disabled" aria-disabled="true">@dispense_patient@</span>
             @_dispense_company_admin_dashboard_html@
             <span class="disabled" aria-disabled="true">@dispense_right_panel@</span>

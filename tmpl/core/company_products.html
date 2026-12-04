@@ -10,7 +10,7 @@
 @_company_products_catalog_search_html@
 
 <section class="card shadow-sm mb-4">
-    <div class="card-header fw-semibold">@company_products_list_title@</div>
+    <div class="card-header d-flex align-items-center justify-content-between gap-2"><div class="fw-semibold">@company_products_list_title@ @_company_products_order_roll_help_html@</div>@_company_products_order_roll_link_html@</div>
     <div class="table-responsive">
         <table class="table table-striped align-middle mb-0">
             <thead>
@@ -19,7 +19,7 @@
                     <th scope="col">@company_products_description@</th>
                     <th scope="col">@company_products_packaging@</th>
                     <th scope="col" class="text-end">@company_products_current_stock@</th>
-                    <th scope="col" class="text-end">@company_products_manage@</th>
+                    @_company_products_manage_header_html@
                 </tr>
             </thead>
             <tbody>

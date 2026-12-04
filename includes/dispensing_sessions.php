@@ -18,6 +18,112 @@ declare(strict_types=1);
 require_once __DIR__ . '/company_products.php';
 
 /**
+ * Reconcile the stock effect of a completed dispensing history with its current lines.
+ *
+ * @param int $companyId Tenant identifier.
+ * @param int $historyId Completed history record.
+ * @param string $sessionId Open dispensing session being completed.
+ * @param string $actorCode User completing the session.
+ * @param bool $isCorrection Whether this replaces an existing history.
+ * @return void
+ */
+function grompil_dispensing_sync_history_stock(
+    int $companyId,
+    int $historyId,
+    string $sessionId,
+    string $actorCode,
+    bool $isCorrection
+): void {
+    $products = db_query_params(
+        'dispensing.stock_ensure_products',
+        'SELECT cnk, max(product_name_nl) AS description
+         FROM dt_dispensing_lines
+         WHERE company_id=$1 AND dispensing_session_id=$2::UUID
+         GROUP BY cnk ORDER BY cnk',
+        [$companyId, $sessionId]
+    );
+    while ($products && $product = pg_fetch_assoc($products)) {
+        if (grompil_company_product_ensure_for_sale(
+            $companyId,
+            (string) $product['cnk'],
+            (string) $product['description'],
+            $actorCode
+        ) === null) {
+            throw new RuntimeException('Could not register dispensed product in company stock.');
+        }
+    }
+
+    $targetsResult = db_query_params(
+        'dispensing.stock_target_quantities',
+        'SELECT product.id AS company_product_id, SUM(line.quantity)::INTEGER AS target_quantity
+         FROM dt_dispensing_lines line
+         JOIN ct_company_products product
+           ON product.company_id=line.company_id AND product.cnk=line.cnk
+         WHERE line.company_id=$1 AND line.dispensing_session_id=$2::UUID
+         GROUP BY product.id',
+        [$companyId, $sessionId]
+    );
+    $targets = [];
+    while ($targetsResult && $target = pg_fetch_assoc($targetsResult)) {
+        $targets[(int) $target['company_product_id']] = (int) $target['target_quantity'];
+    }
+
+    $current = [];
+    if ($isCorrection) {
+        $currentResult = db_query_params(
+            'dispensing.stock_current_history_effect',
+            'SELECT company_product_id, SUM(quantity_delta)::TEXT AS quantity_delta
+             FROM st_company_product_stock_movements
+             WHERE company_id=$1 AND dispensing_history_id=$2
+             GROUP BY company_product_id',
+            [$companyId, $historyId]
+        );
+        while ($currentResult && $row = pg_fetch_assoc($currentResult)) {
+            $current[(int) $row['company_product_id']] = (int) round((float) $row['quantity_delta']);
+        }
+    }
+
+    $productIds = array_unique(array_merge(array_keys($targets), array_keys($current)));
+    $note = function_exists('fn_t') ? fn_t('dispensing_history_stock_note') : 'Dispensing history';
+    $note = substr($note . ' #' . $historyId, 0, 500);
+    foreach ($productIds as $productId) {
+        $targetDelta = -(int) ($targets[$productId] ?? 0);
+        if ($isCorrection) {
+            $movementDelta = $targetDelta - (int) ($current[$productId] ?? 0);
+            if ($movementDelta === 0) {
+                continue;
+            }
+            $saved = grompil_company_product_record_stock_movement(
+                $companyId,
+                (int) $productId,
+                'correction',
+                (string) $movementDelta,
+                $note,
+                $actorCode,
+                null,
+                null,
+                $historyId
+            );
+        } else {
+            $saved = grompil_company_product_record_stock_movement(
+                $companyId,
+                (int) $productId,
+                'dispense',
+                (string) $targetDelta,
+                $note,
+                $actorCode,
+                null,
+                null,
+                $historyId
+            );
+        }
+        if (!$saved) {
+            throw new RuntimeException('Could not record dispensing stock movement.');
+        }
+    }
+}
+
+/**
  * Format a customer's display name with a sentence-case first name and uppercase surname.
  *
  * @param string $firstName The customer's first name.
@@ -1221,6 +1327,7 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                         'DELETE FROM st_dispensing_history_lines WHERE history_id = $1 AND id <= $2',
                         [$sourceHistoryId, $oldHistoryLineMax]
                     );
+                    grompil_dispensing_sync_history_stock($companyId, $sourceHistoryId, $sessionId, $actorCode, true);
                     $historyUpdated = true;
                 }
             } else {
@@ -1262,6 +1369,7 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                      WHERE line.company_id = $2 AND line.dispensing_session_id = $3::UUID',
                     [$historyId, $companyId, $sessionId, $walkinTitle]
                 );
+                grompil_dispensing_sync_history_stock($companyId, $historyId, $sessionId, $actorCode, false);
             }
             db_query_params(
                 'dispensing.session_lines_clear',

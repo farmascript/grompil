@@ -1117,6 +1117,15 @@ if (grompil_is_company_administrator($currentUser, $company)) {
         . '<path d="M1 14.5V2.8c0-.4.3-.8.8-.8h7.4c.4 0 .8.4.8.8v3.1h4.2c.4 0 .8.4.8.8v7.8h-1.5v-2h-3v2h-9.5ZM3 4.5v1.2h2V4.5H3Zm3.5 0v1.2h2V4.5h-2ZM3 7v1.2h2V7H3Zm3.5 0v1.2h2V7h-2ZM3 9.5v1.2h2V9.5H3Zm3.5 0v1.2h2V9.5h-2Zm4 1.5h3V8.2h-3V11Z"/>'
         . '</svg></a>';
 }
+$companyStockNavigationHtml = '<a class="dispense-nav-link" href="' . e(fn_appBaseHref() . 'company-products.php?order_roll=1') . '">' . e(fn_t('dispense_stock')) . '</a>';
+$companyOrdersNavigationHtml = '<div class="dropdown dispense-nav-dropdown">'
+    . '<button class="dispense-nav-dropdown-toggle dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">' . e(fn_t('dispense_orders')) . '</button>'
+    . '<ul class="dropdown-menu"><li><a class="dropdown-item" href="' . e(fn_appBaseHref() . 'company-purchase-orders.php') . '">' . e(fn_t('dispense_orders_view')) . '</a></li>'
+    . '<li><span class="dropdown-item disabled" aria-disabled="true">' . e(fn_t('dispense_order_send')) . '</span></li></ul></div>';
+$companyDeliveriesNavigationHtml = '<div class="dropdown dispense-nav-dropdown">'
+    . '<button class="dispense-nav-dropdown-toggle dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">' . e(fn_t('dispense_deliveries')) . '</button>'
+    . '<ul class="dropdown-menu"><li><span class="dropdown-item disabled" aria-disabled="true">' . e(fn_t('dispense_delivery_receive')) . '</span></li>'
+    . '<li><span class="dropdown-item disabled" aria-disabled="true">' . e(fn_t('dispense_delivery_review')) . '</span></li></ul></div>';
 header('Cache-Control: no-store, private');
 page_start(fn_t('dispense_title'), $currentUser, $dispensingTemplateVariant === 'wide');
 echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
@@ -1247,6 +1256,12 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     'dispense_price_unavailable' => fn_t('dispense_price_unavailable'),
     'dispense_logged_in' => fn_t('dispense_logged_in'),
     'dispense_prescriptions' => fn_t('dispense_prescriptions'),
+    'dispense_orders' => fn_t('dispense_orders'),
+    'dispense_orders_view' => fn_t('dispense_orders_view'),
+    'dispense_order_send' => fn_t('dispense_order_send'),
+    'dispense_deliveries' => fn_t('dispense_deliveries'),
+    'dispense_delivery_receive' => fn_t('dispense_delivery_receive'),
+    'dispense_delivery_review' => fn_t('dispense_delivery_review'),
     'dispense_right_panel' => fn_t('dispense_right_panel'),
     'dispense_stock' => fn_t('dispense_stock'),
     'dispense_safety' => fn_t('dispense_safety'),
@@ -1323,6 +1338,9 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     '_contact_manager_modal_open' => $contactManagerModalOpen && $selectedPatient !== null ? 'true' : 'false',
     '_dispense_brand_html' => $companyBrandHtml,
     '_dispense_company_admin_dashboard_html' => $companyDashboardLinkHtml,
+    '_dispense_stock_navigation_html' => $companyStockNavigationHtml,
+    '_dispense_orders_navigation_html' => $companyOrdersNavigationHtml,
+    '_dispense_deliveries_navigation_html' => $companyDeliveriesNavigationHtml,
     '_dispense_alert_html' => $messageHtml,
     '_dispense_patient_actions_html' => $addPatientButtonHtml,
     '_dispense_patient_panel_html' => $patientPanelHtml,

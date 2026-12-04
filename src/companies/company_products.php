@@ -21,12 +21,19 @@ require_once GROMPIL_ROOT . '/includes/company_products.php';
 
 $actor = require_login();
 $company = require_company_context($actor);
+$orderRoll = is_scalar($_GET['order_roll'] ?? null) && (string) $_GET['order_roll'] === '1';
+$locationApiRequested = is_scalar($_GET['location_api'] ?? null) && (string) $_GET['location_api'] === '1';
+$canManageProducts = $company !== null && has_company_permission('company.settings.manage', $company, $actor);
 if (!grompil_can_access_module('company-products.php', $actor, $company)) {
+    grompil_show_error(403, 40152, fn_t('access_denied'), 'Geen toegang');
+}
+if (!$canManageProducts
+    && !(($orderRoll && $_SERVER['REQUEST_METHOD'] === 'GET')
+        || ($locationApiRequested && $_SERVER['REQUEST_METHOD'] === 'POST'))) {
     grompil_show_error(403, 40152, fn_t('access_denied'), 'Geen toegang');
 }
 $companyId = (int) $company['id'];
 $userCode = (string) $actor['user_code'];
-$locationApiRequested = is_scalar($_GET['location_api'] ?? null) && (string) $_GET['location_api'] === '1';
 if ($locationApiRequested) {
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store, private');
@@ -404,9 +411,12 @@ $productResult = db_query_params(
          FROM st_company_product_stock_movements movement
          WHERE movement.company_id=cp.company_id AND movement.company_product_id=cp.id
      ) stock ON TRUE
+     LEFT JOIN dt_company_product_stock_settings settings
+       ON settings.company_id=cp.company_id AND settings.company_product_id=cp.id
      WHERE cp.company_id=$1 AND cp.is_active
+       AND (NOT $2::BOOLEAN OR COALESCE(stock.current_stock, 0) <= COALESCE(settings.reorder_threshold, 0))
      ORDER BY lower(COALESCE(NULLIF(catalog.description, ''), NULLIF(cp.description, ''), cp.cnk)), cp.cnk",
-    [$companyId]
+    [$companyId, $orderRoll ? 'true' : 'false']
 );
 $companyProducts = [];
 while ($productResult && $row = pg_fetch_assoc($productResult)) {
@@ -463,10 +473,11 @@ foreach ($companyProducts as $product) {
     $active = (int) $product['id'] === $selectedId;
     $productRowsHtml .= '<tr' . ($active ? ' class="table-primary"' : '') . '><td><code>' . e((string) $product['cnk']) . '</code></td>'
         . '<td>' . e((string) ($product['description'] ?: '—')) . '</td><td>' . e((string) ($product['package_display'] ?: '—')) . '</td><td class="text-end">' . e((string) $product['current_stock']) . '</td>'
-        . '<td class="text-end"><a class="btn btn-sm btn-outline-primary" href="company-products.php?product_id=' . (int) $product['id'] . '">' . e(fn_t('company_products_manage')) . '</a></td></tr>';
+        . ($orderRoll ? '' : '<td class="text-end"><a class="btn btn-sm btn-outline-primary" href="company-products.php?product_id=' . (int) $product['id'] . '">' . e(fn_t('company_products_manage')) . '</a></td>') . '</tr>';
 }
 if ($productRowsHtml === '') {
-    $productRowsHtml = '<tr><td colspan="5" class="text-center text-secondary py-3">' . e(fn_t('company_products_empty')) . '</td></tr>';
+    $emptyKey = $orderRoll ? 'company_products_order_roll_empty' : 'company_products_empty';
+    $productRowsHtml = '<tr><td colspan="' . ($orderRoll ? '4' : '5') . '" class="text-center text-secondary py-3">' . e(fn_t($emptyKey)) . '</td></tr>';
 }
 
 $catalogRowsHtml = '';
@@ -500,9 +511,16 @@ $catalogSearchHtml .= '<details class="mt-3"><summary>' . e(fn_t('company_produc
     . '<input class="form-control" id="manual-product-cnk" name="cnk" inputmode="numeric" pattern="[0-9]{7}" maxlength="7" required></div><div class="col-md-7"><label class="form-label" for="manual-product-description">'
     . e(fn_t('company_products_description')) . '</label><input class="form-control" id="manual-product-description" name="description" maxlength="500" required></div><div class="col-md-2 d-flex align-items-end">'
     . '<button class="btn btn-primary w-100" type="submit">' . e(fn_t('company_products_add')) . '</button></div></form></details></div></section>';
+if ($orderRoll) {
+    $catalogSearchHtml = '';
+}
+$orderRollLinkHtml = $canManageProducts
+    ? '<a class="btn btn-sm btn-outline-primary" href="company-products.php' . ($orderRoll ? '' : '?order_roll=1') . '">'
+        . e(fn_t($orderRoll ? 'company_products_all_stock' : 'company_products_order_roll')) . '</a>'
+    : '';
 
 $detailsHtml = '';
-if ($selectedProduct) {
+if ($selectedProduct && !$orderRoll) {
     $productId = (int) $selectedProduct['id'];
     $settingsForm = '<section class="card shadow-sm mb-4"><div class="card-header fw-semibold">' . e(fn_t('company_products_stock_settings')) . '</div><div class="card-body bg-body-tertiary">'
         . '<p class="text-secondary">' . e(fn_t('company_products_stock_settings_help')) . '</p><form method="post" action="company-products.php?product_id=' . $productId . '">' . $csrf
@@ -595,19 +613,22 @@ if ($selectedProduct) {
         . $settingsForm . $locationsHtml . $movementHtml . $pricesHtml;
 }
 
-page_start(fn_t('company_products_title'), $actor);
+page_start(fn_t($orderRoll ? 'company_products_order_roll' : 'company_products_title'), $actor);
 echo fn_templateRender('company_products.html', [
-    'company_products_title' => fn_t('company_products_title'),
-    'company_products_intro' => fn_t('company_products_intro'),
+    'company_products_title' => fn_t($orderRoll ? 'company_products_order_roll' : 'company_products_title'),
+    'company_products_intro' => fn_t($orderRoll ? 'company_products_order_roll_help' : 'company_products_intro'),
     '_company_products_feedback_html' => $feedbackHtml,
     '_company_products_catalog_search_html' => $catalogSearchHtml,
     '_company_products_product_rows_html' => $productRowsHtml,
     '_company_products_details_html' => $detailsHtml,
-    'company_products_list_title' => fn_t('company_products_list_title'),
+    'company_products_list_title' => fn_t($orderRoll ? 'company_products_order_roll' : 'company_products_list_title'),
+    '_company_products_order_roll_help_html' => $orderRoll
+        ? '<p class="small text-secondary mb-0">' . e(fn_t('company_products_order_roll_help')) . '</p>' : '',
+    '_company_products_order_roll_link_html' => $orderRollLinkHtml,
+    '_company_products_manage_header_html' => $orderRoll ? '' : '<th scope="col" class="text-end">' . e(fn_t('company_products_manage')) . '</th>',
     'company_products_current_stock' => fn_t('company_products_current_stock'),
     'company_products_description' => fn_t('company_products_description'),
     'company_products_packaging' => fn_t('company_products_packaging'),
-    'company_products_manage' => fn_t('company_products_manage'),
 ]);
 echo '<script src="' . e(fn_appBaseHref() . 'assets/company-products.js?v=' . rawurlencode(fn_appVersion())) . '" defer></script>';
 page_end();

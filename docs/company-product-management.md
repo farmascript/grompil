@@ -25,10 +25,10 @@ The company administrator opens **Artikelbeheer** from the company dashboard or 
 2. Add a catalog CNK to the active company, or enter a seven-digit CNK and description manually.
 3. Assign multiple company-specific location codes to one CNK.
 4. Configure minimum stock, reorder threshold, order quantity, and a preferred supplier. These three settings use whole-number quantities; stock movements remain decimal-capable for products that may be weighed or measured fractionally.
-5. Record an opening balance, receipt, dispensing, return, or signed correction. The current stock is the sum of those movements; movements can optionally be assigned to a location.
+5. Record an opening balance, receipt, return, or signed correction. Completed dispensing sessions automatically append negative movements; corrections append only the signed difference. The current stock is the sum of those movements; movements can optionally be assigned to a location.
 6. Record price versions for base purchase price, public price, maximum public price, or another price. Each version captures its VAT category, source, supplier where relevant, validity start, and legal notes. Adding a replacement closes the active version with the same price type and supplier; previous versions remain visible.
 
-All company-owned rows carry `company_id`, use composite product references, and have row-level security. The page is currently limited to users who can manage company settings.
+All company-owned rows carry `company_id`, use composite product references, and have row-level security. Dispensing users can open the read-only Bestelrol; product association, stock settings, location editing, and prices remain limited to company administrators.
 
 ## Data model
 
@@ -51,11 +51,11 @@ Shared read/write entry points for later modules are in `includes/company_produc
 
 This module stores and displays company-specific data. It does not yet change the dispensing screen, calculate a retail price, provide the purchase-order interface, check prescription or reimbursement rules, or validate legal price limits. A `public_maximum` price is a recorded ceiling, not an automatic rule applied to the company's public price. Those behaviors must be added through reusable product/price/stock services so every module reads the same company-scoped data.
 
-The purchase-data foundation is now in place; ordering and receiving screens are still future work. See [company-purchasing.md](company-purchasing.md) for its workflow and extension rules. Existing `preferred_supplier` text is retained for compatibility while modules migrate to `preferred_wholesaler_company_id`. The stock ledger remains the source of truth; no module may directly update a stock total.
+The purchase-data foundation and a read-only order-history screen are now in place. Creating orders, sending them, and receiving or checking deliveries remain future work; the matching delivery menu entries are shown as inactive placeholders. See [company-purchasing.md](company-purchasing.md) for its workflow, dispensing integration and extension rules. Existing `preferred_supplier` text is retained for compatibility while modules migrate to `preferred_wholesaler_company_id`. The stock ledger remains the source of truth; no module may directly update a stock total. The **Bestelrol** view includes items at or below their reorder threshold, including negative stock.
 
 ## Database and translation workflow
 
-For an existing database, back it up and apply `migrations/20261202_183215_company_product_management.sql` and `migrations/20261204_103246_company_purchasing_foundation.sql` as a database administrator before deploying these data changes. The migrations enable tenant row-level security and grant the detected application role access. New databases receive the same structure from `schema.sql`.
+For an existing database, back it up and apply `migrations/20261202_183215_company_product_management.sql`, `migrations/20261204_103246_company_purchasing_foundation.sql`, and `migrations/20261204_110033_dispensing_stock_movements.sql` in that order as a database administrator before deploying these data changes. The migrations enable tenant row-level security and grant the detected application role access. New databases receive the same structure from `schema.sql`.
 
-After deploying the language files, open **Vertalingen beheren**, import missing texts, and publish the language files. Then sign in as a company administrator and use **Artikelbeheer** from the dashboard. No catalog source is required to exercise manual CNK entry; catalog search results depend on which source catalogs are installed and populated.
+After deploying the language files, open **Vertalingen beheren**, import missing texts, and publish the language files. Then sign in as a company administrator and use **Artikelbeheer** from the dashboard. Dispensing users can open the read-only **Voorraad / Bestelrol** from the dispensing screen; company product setup remains available to administrators. No catalog source is required to exercise manual CNK entry; catalog search results depend on which source catalogs are installed and populated.
 

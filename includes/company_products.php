@@ -260,11 +260,13 @@ function grompil_company_product_record_stock_movement(
     string $quantityDelta,
     string $note,
     string $userCode,
-    ?int $locationId = null
+    ?int $locationId = null,
+    ?int $purchaseOrderLineId = null,
+    ?int $dispensingHistoryId = null
 ): bool {
     $quantityDelta = str_replace(',', '.', trim($quantityDelta));
     $allowedTypes = ['opening', 'receipt', 'dispense', 'return', 'correction'];
-    $quantityPattern = $movementType === 'correction'
+    $quantityPattern = in_array($movementType, ['dispense', 'correction'], true)
         ? '/^-?\d{1,9}(?:\.\d{1,3})?$/D'
         : '/^\d{1,9}(?:\.\d{1,3})?$/D';
     if (!in_array($movementType, $allowedTypes, true)
@@ -272,14 +274,18 @@ function grompil_company_product_record_stock_movement(
         || (float) $quantityDelta === 0.0
         || ($movementType === 'dispense' && (float) $quantityDelta > 0)
         || (in_array($movementType, ['opening', 'receipt', 'return'], true) && (float) $quantityDelta < 0)
+        || ($purchaseOrderLineId !== null && !in_array($movementType, ['receipt', 'correction'], true))
+        || ($dispensingHistoryId !== null && !in_array($movementType, ['dispense', 'correction'], true))
+        || ($purchaseOrderLineId !== null && $dispensingHistoryId !== null)
         || strlen($note) > 500) {
         return false;
     }
     $result = db_query_params(
         'company_products.record_stock_movement',
         'INSERT INTO st_company_product_stock_movements
-            (company_id, company_product_id, location_id, movement_type, quantity_delta, note, created_by_user_code)
-         SELECT $1, cp.id, $3, $4, $5::NUMERIC, $6, $7
+            (company_id, company_product_id, location_id, purchase_order_line_id, dispensing_history_id,
+             movement_type, quantity_delta, note, created_by_user_code)
+         SELECT $1, cp.id, $3, $8, $9, $4, $5::NUMERIC, $6, $7
          FROM ct_company_products cp
          WHERE cp.company_id=$1 AND cp.id=$2 AND cp.is_active
            AND ($3::BIGINT IS NULL OR EXISTS (
@@ -287,8 +293,39 @@ function grompil_company_product_record_stock_movement(
                WHERE location.company_id=$1 AND location.company_product_id=$2
                  AND location.id=$3 AND location.is_active
            ))',
-        [$companyId, $companyProductId, $locationId, $movementType, $quantityDelta, $note, $userCode]
+        [$companyId, $companyProductId, $locationId, $movementType, $quantityDelta, $note, $userCode,
+            $purchaseOrderLineId, $dispensingHistoryId]
     );
     return $result && pg_affected_rows($result) > 0;
+}
+
+/**
+ * Ensure a sold product is represented in the company's sparse product set.
+ *
+ * @param int $companyId Tenant identifier.
+ * @param string $cnk Seven-digit CNK.
+ * @param string $description Product description fallback.
+ * @param string $userCode User recording the sale.
+ * @return int|null Company product identifier.
+ */
+function grompil_company_product_ensure_for_sale(int $companyId, string $cnk, string $description, string $userCode): ?int
+{
+    if ($companyId <= 0 || preg_match('/^[0-9]{7}$/D', $cnk) !== 1 || strlen($description) > 500) {
+        return null;
+    }
+    $result = db_query_params(
+        'company_products.ensure_for_dispensing',
+        'INSERT INTO ct_company_products
+            (company_id, cnk, description, is_active, created_by_user_code, updated_by_user_code)
+         VALUES ($1, $2, $3, TRUE, $4, $4)
+         ON CONFLICT (company_id, cnk) DO UPDATE
+         SET description = CASE WHEN ct_company_products.description = \'\' THEN EXCLUDED.description
+                                ELSE ct_company_products.description END,
+             is_active = TRUE, updated_by_user_code = EXCLUDED.updated_by_user_code, updated_at = now()
+         RETURNING id',
+        [$companyId, $cnk, $description, $userCode]
+    );
+    $row = $result ? pg_fetch_assoc($result) : false;
+    return is_array($row) ? (int) $row['id'] : null;
 }
 
