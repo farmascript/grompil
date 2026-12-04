@@ -1,0 +1,64 @@
+<!--
+/**
+ * @date_cre: Fri 2026-12-04 10:32:46
+ * @date_mut: Fri 2026-12-04 10:32:46
+ *
+ * @credit_software: Lieven Maus
+ * @credit_code: ChatGPT, Codex
+ *
+ * @copyright: gromPil SaaS - copyright 1981-present - Lieven Maus
+ * @info_email: info@grompil.com
+ *
+ * @description: Documents the initial company purchasing data model and its workflow boundaries.
+ */
+-->
+
+# Company purchasing: initial data foundation
+
+## Purpose and current scope
+
+This is a small data foundation for company-specific purchasing. It supports wholesaler relationships, order headers and lines, product/order history, and linking accepted deliveries to the existing stock ledger. It does not yet provide ordering or receiving screens, send orders electronically, or process supplier invoices.
+
+The model is deliberately sparse: shared products remain in `xt_prod` and related catalog tables. A company has a `ct_company_products` row only for a CNK it manages. A wholesaler is an ordinary `bt_companies` record classified as `wholesaler`; the wholesaler's addresses and contacts use the existing `dt_company_locations` and `dt_company_contacts` tables. No second company, address, or contact registry is introduced.
+
+## Tables and responsibilities
+
+| Table | Responsibility |
+|---|---|
+| `ct_company_wholesalers` | A buyer company's relationship with one wholesaler, including its supplier account reference, preferred order method, and extensible non-secret technical settings. |
+| `ct_company_products` | Existing sparse association between a company and a CNK it manages. |
+| `dt_company_product_stock_settings` | Existing thresholds and quantities, plus an optional preferred wholesaler relationship. The previous free-text `preferred_supplier` remains during migration of existing UI/data. |
+| `ct_purchase_orders` | Order header, buyer, wholesaler, order number, method, status, timestamps, currency, and notes. |
+| `dt_purchase_order_lines` | Ordered quantity and a snapshot of CNK, description, packaging, supplier item reference, purchase price and VAT information. |
+| `st_company_product_stock_movements` | Existing append-only stock ledger. A receipt or a linked correction can point to its purchase-order line. |
+
+All purchasing records carry `company_id`, composite foreign keys, tenant row-level security, and application-role grants. A pharmacy can only manage its own supplier relationships and orders. A wholesaler does not receive access to the buyer's order records through this relationship.
+
+## Intended workflow
+
+1. A platform administrator registers the wholesaler as a company and sets its classification to **Groothandel**. Shared company details, locations and contacts remain in the existing company modules.
+2. A company administrator creates an active wholesaler relationship. The supplier account reference and order method belong to that buyer/wholesaler relationship, not to the global wholesaler company.
+3. Product-level reorder settings can point to that relationship. A company still manages only the products it has associated with its own catalog.
+4. An order is prepared with one header and one line per ordered product. Each line stores a historical snapshot so later catalog descriptions, packaging, or price changes cannot rewrite the order context. The same product may appear on many orders and therefore has a traceable order history.
+5. The order can be sent manually or, in a later integration, electronically. The initial data model records which method and status were used; it does not implement a transport protocol.
+6. On delivery, a future receiving workflow compares the delivery with the order. Only accepted quantities become positive stock movements of type `receipt`, linked to the order line. Partial deliveries create additional movements for that line. A linked `correction` movement can document a receipt correction without editing or deleting ledger history.
+7. Received quantity is derived from the signed sum of linked receipt/correction movements. The future receiving service updates the order to `partially_received` or `completed` in the same database transaction as its stock movements. It must reject over-receipt or invalid status transitions according to an explicit business rule.
+8. The purchase amount can be derived from ordered quantity and the stored unit price snapshot. Matching an invoice, recording invoice numbers, credits, and price differences is a later workflow; those documents must not overwrite order or stock history.
+
+Every stock change must go through the shared stock movement service and ledger. Do not add a writable stock-total field or update a balance directly. The order history can be read by joining `ct_purchase_orders`, `dt_purchase_order_lines`, and linked stock movements.
+
+## Extension rules
+
+- Treat this schema as a starting point, not a closed contract. Add behavior through small migrations and reusable services, keeping company scoping and historical traceability intact.
+- Keep wholesaler connection configuration in `ordering_settings` only when it is non-secret, structured JSON with documented keys and validation. Passwords, private keys, tokens and other credentials belong in a protected secret store, never in this JSON or ordinary company fields.
+- Add separate receipt/delivery records only when the workflow needs a durable delivery-note header, rejected quantities, a staged inspection, or multiple deliveries with their own supplier documents. Until then, linked ledger movements are sufficient and avoid an extra table.
+- Add lot numbers and expiry dates as receipt-level/product-batch data when those rules are implemented; do not make current stock rows pretend to represent batches.
+- Add FAGG controlled-substance vouchers and related audit records as a dedicated regulated workflow when requirements and interfaces are known. Do not overload order notes or generic JSON for legally significant records.
+- Add invoice and credit-note records separately when reconciliation is implemented. Preserve original order-line snapshots and stock movements when a supplier invoice differs from the order.
+- Keep order interfaces, manual entry, electronic ordering, receiving, stock, dispensing and future billing on shared catalog, price and stock services rather than duplicating business rules in each screen.
+
+## Deployment and current implementation boundary
+
+For an existing database, apply `migrations/20261204_103246_company_purchasing_foundation.sql` as a database administrator after the company product-management migration. A fresh database receives the same structures from `schema.sql`. The migration registers the `wholesaler` company classification and grants tenant-scoped access to the new purchasing tables.
+
+This change provides tables, constraints, security policies and workflow documentation. It does not add a purchase-order GUI or change the current stock-management interface. Those can be developed incrementally against this foundation and revised by later migrations as the real pharmacy workflow is tested.

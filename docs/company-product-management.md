@@ -1,7 +1,7 @@
 <!--
 /**
  * @date_cre: Wed 2026-12-02 18:32:15
- * @date_mut: Wed 2026-12-02 18:32:15
+ * @date_mut: Fri 2026-12-04 10:32:46
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -35,10 +35,13 @@ All company-owned rows carry `company_id`, use composite product references, and
 | Table | Use |
 |---|---|
 | `ct_company_products` | Sparse company-to-CNK association and local description fallback |
-| `dt_company_product_stock_settings` | Minimum/reorder/order quantities and preferred supplier |
+| `dt_company_product_stock_settings` | Minimum/reorder/order quantities, legacy supplier text, and optional preferred wholesaler relationship |
 | `dt_company_product_locations` | Multiple active location codes per company CNK |
-| `st_company_product_stock_movements` | Append-only operational stock ledger, optionally tied to a location |
+| `st_company_product_stock_movements` | Append-only operational stock ledger, optionally tied to a location and purchase-order line |
 | `dt_company_product_prices` | Versioned company price, VAT, source, supplier and legal notes |
+| `ct_company_wholesalers` | Company-specific relationship and ordering settings for a wholesaler in `bt_companies` |
+| `ct_purchase_orders` | Company-scoped order header |
+| `dt_purchase_order_lines` | Order lines with immutable product/package/price context |
 
 Amounts are stored as numeric values, not formatted strings. CNKs are text so leading zeroes are retained. The source catalog is not changed by company-specific editing.
 
@@ -46,13 +49,13 @@ Shared read/write entry points for later modules are in `includes/company_produc
 
 ## Boundaries and next integrations
 
-This module stores and displays company-specific data. It does not yet change the dispensing screen, calculate a retail price, create supplier orders, check prescription or reimbursement rules, or validate legal price limits. A `public_maximum` price is a recorded ceiling, not an automatic rule applied to the company's public price. Those behaviors must be added through reusable product/price/stock services so every module reads the same company-scoped data.
+This module stores and displays company-specific data. It does not yet change the dispensing screen, calculate a retail price, provide the purchase-order interface, check prescription or reimbursement rules, or validate legal price limits. A `public_maximum` price is a recorded ceiling, not an automatic rule applied to the company's public price. Those behaviors must be added through reusable product/price/stock services so every module reads the same company-scoped data.
 
-Supplier names are plain company-specific text in this first version. A supplier registry and ordered/incoming quantities can be introduced when purchase orders are implemented. The stock ledger is the source of truth; do not directly update a stock total when adding future workflows.
+The purchase-data foundation is now in place; ordering and receiving screens are still future work. See [company-purchasing.md](company-purchasing.md) for its workflow and extension rules. Existing `preferred_supplier` text is retained for compatibility while modules migrate to `preferred_wholesaler_company_id`. The stock ledger remains the source of truth; no module may directly update a stock total.
 
 ## Database and translation workflow
 
-For an existing database, back it up and apply `migrations/20261202_183215_company_product_management.sql` as a database administrator before deploying the page. The migration enables tenant row-level security and grants the detected application role access. New databases receive the same structure from `schema.sql`.
+For an existing database, back it up and apply `migrations/20261202_183215_company_product_management.sql` and `migrations/20261204_103246_company_purchasing_foundation.sql` as a database administrator before deploying these data changes. The migrations enable tenant row-level security and grant the detected application role access. New databases receive the same structure from `schema.sql`.
 
 After deploying the language files, open **Vertalingen beheren**, import missing texts, and publish the language files. Then sign in as a company administrator and use **Artikelbeheer** from the dashboard. No catalog source is required to exercise manual CNK entry; catalog search results depend on which source catalogs are installed and populated.
 

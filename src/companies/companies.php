@@ -318,8 +318,7 @@ while ($companyResult && $company = pg_fetch_assoc($companyResult)) {
         . '" type="submit">' . e(fn_t($isPublic ? 'company_public_hide' : 'company_public_show')) . '</button></form>';
     $rows .= fn_templateRender('companies_row.html', [
         'company_name' => (string) $company['name'],
-        'company_classification' => (string) ($company['company_classification_key'] === 'pharmacy'
-            ? fn_t('company_classification_pharmacy') : fn_t('company_classification_business')),
+        'company_classification' => fn_t('company_classification_' . (string) $company['company_classification_key']),
         'company_search' => implode(' ', array_filter([
             (string) $company['name'],
             (string) $company['slug'],

@@ -335,7 +335,8 @@ SELECT 'company_classification', seed.item_key, '@' || seed.translation_key || '
 FROM root
 CROSS JOIN (VALUES
     ('pharmacy', 'company_classification_pharmacy', 'Pharmacy; customers are patients.', 10),
-    ('business', 'company_classification_business', 'Business; customers are clients.', 20)
+    ('business', 'company_classification_business', 'Business; customers are clients.', 20),
+    ('wholesaler', 'company_classification_wholesaler', 'Supplier company used for pharmacy purchasing.', 30)
 ) AS seed(item_key, translation_key, info, sort_order)
 ON CONFLICT (list_key, "key") DO NOTHING;
 
@@ -2087,12 +2088,109 @@ CREATE TABLE IF NOT EXISTS dt_company_product_stock_settings (
     reorder_threshold NUMERIC(12,3) NOT NULL DEFAULT 0 CHECK (reorder_threshold >= 0),
     order_quantity NUMERIC(12,3) NOT NULL DEFAULT 0 CHECK (order_quantity >= 0),
     preferred_supplier VARCHAR(160) NOT NULL DEFAULT '',
+    preferred_wholesaler_company_id BIGINT,
     updated_by_user_code VARCHAR(6) NOT NULL REFERENCES bt_users(user_code) ON DELETE RESTRICT,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (company_id, company_product_id),
     FOREIGN KEY (company_id, company_product_id)
         REFERENCES ct_company_products(company_id, id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS ct_company_wholesalers (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    company_id BIGINT NOT NULL REFERENCES bt_companies(id) ON DELETE CASCADE,
+    wholesaler_company_id BIGINT NOT NULL REFERENCES bt_companies(id) ON DELETE RESTRICT,
+    supplier_account_reference VARCHAR(120) NOT NULL DEFAULT '',
+    order_method VARCHAR(24) NOT NULL DEFAULT 'manual'
+        CHECK (order_method IN ('manual', 'electronic', 'other')),
+    ordering_settings JSONB NOT NULL DEFAULT '{}'::JSONB
+        CHECK (jsonb_typeof(ordering_settings) = 'object'),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_by_user_code VARCHAR(6) NOT NULL REFERENCES bt_users(user_code) ON DELETE RESTRICT,
+    updated_by_user_code VARCHAR(6) NOT NULL REFERENCES bt_users(user_code) ON DELETE RESTRICT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (company_id, wholesaler_company_id),
+    UNIQUE (company_id, id),
+    CHECK (company_id <> wholesaler_company_id)
+);
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ct_company_products_company_id_id_cnk_key') THEN
+        ALTER TABLE ct_company_products
+            ADD CONSTRAINT ct_company_products_company_id_id_cnk_key UNIQUE (company_id, id, cnk);
+    END IF;
+END;
+$$;
+
+ALTER TABLE dt_company_product_stock_settings
+    ADD COLUMN IF NOT EXISTS preferred_wholesaler_company_id BIGINT;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'dt_company_product_stock_settings_wholesaler_fk') THEN
+        ALTER TABLE dt_company_product_stock_settings
+            ADD CONSTRAINT dt_company_product_stock_settings_wholesaler_fk
+            FOREIGN KEY (company_id, preferred_wholesaler_company_id)
+            REFERENCES ct_company_wholesalers(company_id, wholesaler_company_id) ON DELETE RESTRICT;
+    END IF;
+END;
+$$;
+
+CREATE TABLE IF NOT EXISTS ct_purchase_orders (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    company_id BIGINT NOT NULL,
+    wholesaler_company_id BIGINT NOT NULL,
+    order_number VARCHAR(80) NOT NULL,
+    supplier_reference VARCHAR(120) NOT NULL DEFAULT '',
+    order_status VARCHAR(24) NOT NULL DEFAULT 'draft'
+        CHECK (order_status IN ('draft', 'sent', 'partially_received', 'completed', 'cancelled')),
+    order_method VARCHAR(24) NOT NULL DEFAULT 'manual'
+        CHECK (order_method IN ('manual', 'electronic', 'other')),
+    currency_code CHAR(3) NOT NULL DEFAULT 'EUR',
+    note TEXT NOT NULL DEFAULT '',
+    ordered_at TIMESTAMPTZ,
+    sent_at TIMESTAMPTZ,
+    completed_at TIMESTAMPTZ,
+    created_by_user_code VARCHAR(6) NOT NULL REFERENCES bt_users(user_code) ON DELETE RESTRICT,
+    updated_by_user_code VARCHAR(6) NOT NULL REFERENCES bt_users(user_code) ON DELETE RESTRICT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (company_id, order_number),
+    UNIQUE (company_id, id),
+    FOREIGN KEY (company_id, wholesaler_company_id)
+        REFERENCES ct_company_wholesalers(company_id, wholesaler_company_id) ON DELETE RESTRICT
+);
+CREATE INDEX IF NOT EXISTS ct_purchase_orders_supplier_history_idx
+    ON ct_purchase_orders (company_id, wholesaler_company_id, created_at DESC, id DESC);
+
+CREATE TABLE IF NOT EXISTS dt_purchase_order_lines (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    company_id BIGINT NOT NULL,
+    purchase_order_id BIGINT NOT NULL,
+    company_product_id BIGINT NOT NULL,
+    product_cnk VARCHAR(7) NOT NULL CHECK (product_cnk ~ '^[0-9]{7}$'),
+    product_description TEXT NOT NULL DEFAULT '',
+    package_display VARCHAR(160) NOT NULL DEFAULT '',
+    supplier_item_reference VARCHAR(120) NOT NULL DEFAULT '',
+    quantity_ordered NUMERIC(12,3) NOT NULL CHECK (quantity_ordered > 0),
+    unit_purchase_price NUMERIC(12,4) CHECK (unit_purchase_price IS NULL OR unit_purchase_price >= 0),
+    vat_category VARCHAR(40) NOT NULL DEFAULT '',
+    vat_rate NUMERIC(5,2) CHECK (vat_rate IS NULL OR (vat_rate >= 0 AND vat_rate <= 100)),
+    note VARCHAR(500) NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    FOREIGN KEY (company_id, purchase_order_id)
+        REFERENCES ct_purchase_orders(company_id, id) ON DELETE RESTRICT,
+    FOREIGN KEY (company_id, company_product_id, product_cnk)
+        REFERENCES ct_company_products(company_id, id, cnk) ON DELETE RESTRICT,
+    UNIQUE (company_id, id),
+    UNIQUE (company_id, company_product_id, id)
+);
+CREATE INDEX IF NOT EXISTS dt_purchase_order_lines_order_idx
+    ON dt_purchase_order_lines (company_id, purchase_order_id, id);
+CREATE INDEX IF NOT EXISTS dt_purchase_order_lines_product_idx
+    ON dt_purchase_order_lines (company_id, company_product_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS dt_company_product_locations (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -2119,6 +2217,7 @@ CREATE TABLE IF NOT EXISTS st_company_product_stock_movements (
     company_id BIGINT NOT NULL,
     company_product_id BIGINT NOT NULL,
     location_id BIGINT,
+    purchase_order_line_id BIGINT,
     movement_type VARCHAR(20) NOT NULL
         CHECK (movement_type IN ('opening', 'receipt', 'dispense', 'return', 'correction')),
     quantity_delta NUMERIC(12,3) NOT NULL CHECK (quantity_delta <> 0),
@@ -2129,6 +2228,9 @@ CREATE TABLE IF NOT EXISTS st_company_product_stock_movements (
         REFERENCES ct_company_products(company_id, id) ON DELETE RESTRICT,
     FOREIGN KEY (company_id, company_product_id, location_id)
         REFERENCES dt_company_product_locations(company_id, company_product_id, id) ON DELETE RESTRICT,
+    FOREIGN KEY (company_id, company_product_id, purchase_order_line_id)
+        REFERENCES dt_purchase_order_lines(company_id, company_product_id, id) ON DELETE RESTRICT,
+    CHECK (purchase_order_line_id IS NULL OR movement_type IN ('receipt', 'correction')),
     CHECK (
         (movement_type IN ('opening', 'receipt', 'return') AND quantity_delta > 0)
         OR (movement_type = 'dispense' AND quantity_delta < 0)
@@ -2174,6 +2276,16 @@ COMMENT ON TABLE dt_company_product_locations IS
     'One company product may be stored at multiple company-defined location codes.';
 COMMENT ON TABLE st_company_product_stock_movements IS
     'Append-only stock ledger; current stock is the sum of quantity_delta.';
+COMMENT ON TABLE ct_company_wholesalers IS
+    'Company-specific wholesaler relationship and extensible non-secret ordering settings. Reuses bt_companies and company contact/address tables.';
+COMMENT ON COLUMN ct_company_wholesalers.ordering_settings IS
+    'Non-secret extensible ordering configuration only; credentials and secrets must use a dedicated protected secret store.';
+COMMENT ON TABLE ct_purchase_orders IS
+    'Company-scoped purchase order header. Delivery receipts are recorded as stock ledger movements linked to order lines.';
+COMMENT ON TABLE dt_purchase_order_lines IS
+    'Purchase order line snapshots preserve product/package and purchase price context for later reconciliation.';
+COMMENT ON COLUMN st_company_product_stock_movements.purchase_order_line_id IS
+    'Optional purchase line reference for receipt/correction movements; received quantity remains traceable in the append-only stock ledger.';
 COMMENT ON TABLE dt_company_product_prices IS
     'Versioned company product prices with type, origin, VAT category and legal restrictions.';
 
@@ -2183,6 +2295,9 @@ BEGIN
     FOREACH table_name IN ARRAY ARRAY[
         'ct_company_products',
         'dt_company_product_stock_settings',
+        'ct_company_wholesalers',
+        'ct_purchase_orders',
+        'dt_purchase_order_lines',
         'dt_company_product_locations',
         'st_company_product_stock_movements',
         'dt_company_product_prices'
@@ -2224,11 +2339,11 @@ BEGIN
     ORDER BY CASE WHEN rolname::text = current_database() || '_app' THEN 0 ELSE 1 END
     LIMIT 1;
     IF app_role IS NOT NULL THEN
-        EXECUTE format('GRANT SELECT, INSERT, UPDATE ON ct_company_products, dt_company_product_stock_settings, dt_company_product_locations, dt_company_product_prices TO %I', app_role);
-        EXECUTE format('REVOKE DELETE ON ct_company_products, dt_company_product_stock_settings, dt_company_product_locations, dt_company_product_prices FROM %I', app_role);
+        EXECUTE format('GRANT SELECT, INSERT, UPDATE ON ct_company_products, dt_company_product_stock_settings, ct_company_wholesalers, ct_purchase_orders, dt_purchase_order_lines, dt_company_product_locations, dt_company_product_prices TO %I', app_role);
+        EXECUTE format('REVOKE DELETE ON ct_company_products, dt_company_product_stock_settings, ct_company_wholesalers, ct_purchase_orders, dt_purchase_order_lines, dt_company_product_locations, dt_company_product_prices FROM %I', app_role);
         EXECUTE format('GRANT SELECT, INSERT ON st_company_product_stock_movements TO %I', app_role);
         EXECUTE format('REVOKE UPDATE, DELETE ON st_company_product_stock_movements FROM %I', app_role);
-        EXECUTE format('GRANT USAGE, SELECT ON SEQUENCE ct_company_products_id_seq, dt_company_product_locations_id_seq, st_company_product_stock_movements_id_seq, dt_company_product_prices_id_seq TO %I', app_role);
+        EXECUTE format('GRANT USAGE, SELECT ON SEQUENCE ct_company_products_id_seq, ct_company_wholesalers_id_seq, ct_purchase_orders_id_seq, dt_purchase_order_lines_id_seq, dt_company_product_locations_id_seq, st_company_product_stock_movements_id_seq, dt_company_product_prices_id_seq TO %I', app_role);
         FOREACH catalog_table IN ARRAY ARRAY['xt_prod', 'xt_sam_public_products', 'xt_chem'] LOOP
             IF to_regclass('public.' || catalog_table) IS NOT NULL THEN
                 EXECUTE format('GRANT SELECT ON TABLE public.%I TO %I', catalog_table, app_role);

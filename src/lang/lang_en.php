@@ -305,6 +305,7 @@ $arrSubst = array (
   'company_classification_label' => 'Company classification',
   'company_classification_pharmacy' => 'Pharmacy',
   'company_classification_business' => 'Business',
+  'company_classification_wholesaler' => 'Wholesaler',
   'company_customer_term_pharmacy' => 'patient',
   'company_customer_term_business' => 'customer',
   'company_customer_code_label_pharmacy' => 'Patient code',
