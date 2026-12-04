@@ -88,7 +88,9 @@ try:
     with source.open("r", encoding=encoding, newline="") as input_handle:
         reader = csv.reader(input_handle, strict=True)
         with temporary.open("w", encoding="utf-8", newline="") as output_handle:
-            writer = csv.writer(output_handle, lineterminator="\n")
+            # Quote empty descriptions too, so PostgreSQL COPY reads them as
+            # empty strings instead of NULL under the default CSV NULL rules.
+            writer = csv.writer(output_handle, lineterminator="\n", quoting=csv.QUOTE_ALL)
             writer.writerow(["cnk", "volgcode", "description_nl", "description_fr", "source_code"])
 
             for line_number, row in enumerate(reader, start=1):
