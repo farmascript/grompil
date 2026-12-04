@@ -206,6 +206,7 @@ $feedbackKey = match ((string) ($_GET['result'] ?? '')) {
     'invalid' => 'company_products_invalid',
     'failed' => 'company_products_failed',
     'location_in_use' => 'company_products_location_in_use',
+    'order_failed' => 'company_wholesalers_order_failed',
     default => '',
 };
 
@@ -514,6 +515,49 @@ $catalogSearchHtml .= '<details class="mt-3"><summary>' . e(fn_t('company_produc
 if ($orderRoll) {
     $catalogSearchHtml = '';
 }
+$orderRollSuppliers = [];
+$orderRollActionHtml = '';
+if ($orderRoll) {
+    $supplierResult = db_query_params(
+        'company_products.order_roll_wholesalers',
+        'SELECT relation.wholesaler_company_id, company.name, company.slug
+         FROM ct_company_wholesalers relation
+         JOIN bt_companies company ON company.id=relation.wholesaler_company_id AND company.is_active
+         JOIN ft_dd_varia classification ON classification.id=company.company_classification_id
+         WHERE relation.company_id=$1 AND relation.is_active
+           AND classification.list_key=\'company_classification\' AND classification."key"=\'wholesaler\'
+         ORDER BY lower(company.name), company.slug',
+        [$companyId]
+    );
+    while ($supplierResult && $supplier = pg_fetch_assoc($supplierResult)) {
+        $orderRollSuppliers[] = $supplier;
+    }
+    if ($orderRollSuppliers !== [] && $companyProducts !== []) {
+        $supplierOptions = '<option value="">' . e(fn_t('company_wholesalers_select')) . '</option>';
+        foreach ($orderRollSuppliers as $supplier) {
+            $supplierOptions .= '<option value="' . (int) $supplier['wholesaler_company_id'] . '">'
+                . e($supplier['name'] . ' · ' . $supplier['slug']) . '</option>';
+        }
+        $orderRollActionHtml = '<button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#orderToWholesalerModal">'
+            . e(fn_t('company_products_order_forward')) . '</button>'
+            . '<div class="modal fade" id="orderToWholesalerModal" tabindex="-1" aria-labelledby="orderToWholesalerTitle" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">'
+            . '<div class="modal-header"><h2 class="modal-title fs-5" id="orderToWholesalerTitle">' . e(fn_t('company_products_order_forward')) . '</h2><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="' . e(fn_t('close')) . '"></button></div>'
+            . '<form method="post" action="' . e(fn_appBaseHref() . 'company-purchase-order-create.php') . '"><div class="modal-body bg-body-tertiary">' . csrf_field()
+            . '<p class="text-secondary">' . e(fn_t('company_products_order_draft_note')) . '</p><label class="form-label" for="order-wholesaler">' . e(fn_t('company_wholesalers_company')) . '</label>'
+            . '<select class="form-select" id="order-wholesaler" name="wholesaler_company_id" required>' . $supplierOptions . '</select></div><div class="modal-footer">'
+            . '<button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">' . e(fn_t('cancel')) . '</button>'
+            . '<button class="btn btn-primary" type="submit">' . e(fn_t('company_products_order_prepare')) . '</button></div></form></div></div></div>';
+    } else {
+        $emptyMessage = $orderRollSuppliers === []
+            ? fn_t('company_wholesalers_none_linked')
+            : fn_t('company_products_order_roll_empty');
+        $orderRollActionHtml = '<span class="small text-secondary">' . e($emptyMessage) . '</span>';
+    }
+    if ($canManageProducts) {
+        $orderRollActionHtml .= ' <a class="btn btn-sm btn-outline-secondary" href="' . e(fn_appBaseHref() . 'company-wholesalers.php') . '">'
+            . e(fn_t('company_wholesalers_manage')) . '</a>';
+    }
+}
 $orderRollLinkHtml = $canManageProducts
     ? '<a class="btn btn-sm btn-outline-primary" href="company-products.php' . ($orderRoll ? '' : '?order_roll=1') . '">'
         . e(fn_t($orderRoll ? 'company_products_all_stock' : 'company_products_order_roll')) . '</a>'
@@ -625,6 +669,7 @@ echo fn_templateRender('company_products.html', [
     '_company_products_order_roll_help_html' => $orderRoll
         ? '<p class="small text-secondary mb-0">' . e(fn_t('company_products_order_roll_help')) . '</p>' : '',
     '_company_products_order_roll_link_html' => $orderRollLinkHtml,
+    '_company_products_order_roll_action_html' => $orderRollActionHtml,
     '_company_products_manage_header_html' => $orderRoll ? '' : '<th scope="col" class="text-end">' . e(fn_t('company_products_manage')) . '</th>',
     '_company_products_return_html' => $orderRoll
         ? '<a class="btn btn-outline-secondary" href="' . e(fn_appBaseHref() . 'dispense.php') . '">' . e(fn_t('dispensing_history_back_to_dispensing')) . '</a>'

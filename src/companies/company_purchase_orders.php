@@ -25,7 +25,7 @@ $result = db_query_params(
     'company_purchase_orders.list',
     'SELECT orders.id, orders.order_number, orders.supplier_reference, orders.order_status,
             orders.order_method, orders.currency_code, orders.created_at, orders.sent_at,
-            orders.completed_at, wholesaler.name AS wholesaler_name,
+            orders.completed_at, wholesaler.name AS wholesaler_name, wholesaler.slug AS wholesaler_code,
             lines.id AS line_id, lines.product_cnk, lines.product_description,
             lines.package_display, lines.quantity_ordered, lines.unit_purchase_price,
             lines.vat_category, lines.vat_rate
@@ -51,6 +51,7 @@ while ($result && $row = pg_fetch_assoc($result)) {
             'sent_at' => (string) ($row['sent_at'] ?? ''),
             'completed_at' => (string) ($row['completed_at'] ?? ''),
             'wholesaler' => (string) $row['wholesaler_name'],
+            'wholesaler_code' => (string) $row['wholesaler_code'],
             'lines' => [],
         ];
     }
@@ -84,7 +85,7 @@ foreach ($orders as $order) {
     $cards .= '<section class="card shadow-sm mb-3"><div class="card-header d-flex flex-wrap gap-2 align-items-center">'
         . '<strong>' . e(fn_t('company_purchase_orders_number')) . ' ' . e($order['order_number']) . '</strong>'
         . '<span class="badge text-bg-light">' . e(fn_t('company_purchase_order_status_' . $order['status'])) . '</span>'
-        . '<span class="text-secondary">' . e($order['wholesaler']) . '</span>'
+        . '<span class="text-secondary">' . e($order['wholesaler'] . ' · ' . $order['wholesaler_code']) . '</span>'
         . '<span class="ms-auto text-secondary small">' . e(date('d/m/Y H:i', strtotime($order['created_at']))) . '</span></div>'
         . '<div class="card-body p-0"><div class="table-responsive"><table class="table table-sm table-striped align-middle mb-0"><thead><tr>'
         . '<th>CNK</th><th>' . e(fn_t('company_products_description')) . '</th><th class="text-end">' . e(fn_t('company_products_quantity')) . '</th>'
@@ -95,10 +96,14 @@ if ($cards === '') {
     $cards = '<section class="card shadow-sm"><div class="card-body text-center text-secondary py-5">'
         . e(fn_t('company_purchase_orders_empty')) . '</div></section>';
 }
+$createdId = filter_var($_GET['created'] ?? 0, FILTER_VALIDATE_INT);
+$createdAlert = is_int($createdId) && $createdId > 0
+    ? '<div class="alert alert-success" role="status">' . e(fn_t('company_purchase_orders_draft_saved')) . '</div>'
+    : '';
 
 page_start(fn_t('company_purchase_orders_title'), $user);
 echo '<main class="container-fluid py-4"><div class="d-flex justify-content-between align-items-start gap-3 flex-wrap mb-4">'
     . '<div><h1 class="h2">' . e(fn_t('company_purchase_orders_title')) . '</h1><p class="text-secondary mb-0">'
     . e(fn_t('company_purchase_orders_intro')) . '</p></div><a class="btn btn-outline-secondary" href="dispense.php">'
-    . e(fn_t('dispensing_history_back_to_dispensing')) . '</a></div>' . $cards . '</main>';
+    . e(fn_t('dispensing_history_back_to_dispensing')) . '</a></div>' . $createdAlert . $cards . '</main>';
 page_end();
