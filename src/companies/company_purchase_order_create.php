@@ -26,7 +26,7 @@ verify_csrf();
 $companyId = (int) $company['id'];
 $userCode = (string) $user['user_code'];
 $wholesalerId = filter_var($_POST['wholesaler_company_id'] ?? 0, FILTER_VALIDATE_INT);
-if (!is_int($wholesalerId) || $wholesalerId < 1) {
+if (!is_int($wholesalerId) || $wholesalerId < 1 || ($_POST['order_method'] ?? '') !== 'manual') {
     redirect('company-products.php?order_roll=1&result=order_failed');
 }
 $transactionStarted = false;
@@ -55,10 +55,10 @@ try {
         'company_purchase_order_create.header',
         'INSERT INTO ct_purchase_orders
             (company_id, wholesaler_company_id, order_number, order_status, order_method,
-             created_by_user_code, updated_by_user_code)
-         VALUES ($1, $2, $3, \'draft\', $4, $5, $5)
+             created_by_user_code, updated_by_user_code, ordered_at, sent_at)
+         VALUES ($1, $2, $3, \'sent\', $4, $5, $5, now(), now())
          RETURNING id',
-        [$companyId, $wholesalerId, $orderNumber, $relation['order_method'], $userCode]
+        [$companyId, $wholesalerId, $orderNumber, 'manual', $userCode]
     );
     $orderId = (int) (pg_fetch_result($orderResult, 0, 'id') ?: 0);
     if ($orderId < 1) {
@@ -107,7 +107,7 @@ try {
         throw new RuntimeException('Could not commit purchase order.');
     }
     $transactionStarted = false;
-    redirect('company-purchase-orders.php?created=' . $orderId);
+    redirect('company-products.php?order_roll=1&result=order_sent');
 } catch (Throwable $error) {
     if ($transactionStarted) {
         db_query_params('company_purchase_order_create.rollback', 'ROLLBACK');
