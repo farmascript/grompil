@@ -3,8 +3,13 @@
 @_company_products_feedback_html@
 <header class="mb-4">
     <span class="eyebrow">@workspace_label@</span>
-    <h1 class="h2 mt-2">@company_products_title@</h1>
-    <p class="text-secondary">@company_products_intro@</p>
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+        <div>
+            <h1 class="h2 mt-2">@company_products_title@</h1>
+            <p class="text-secondary mb-0">@company_products_intro@</p>
+        </div>
+        @_company_products_return_html@
+    </div>
 </header>
 
 @_company_products_catalog_search_html@

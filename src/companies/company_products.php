@@ -626,6 +626,9 @@ echo fn_templateRender('company_products.html', [
         ? '<p class="small text-secondary mb-0">' . e(fn_t('company_products_order_roll_help')) . '</p>' : '',
     '_company_products_order_roll_link_html' => $orderRollLinkHtml,
     '_company_products_manage_header_html' => $orderRoll ? '' : '<th scope="col" class="text-end">' . e(fn_t('company_products_manage')) . '</th>',
+    '_company_products_return_html' => $orderRoll
+        ? '<a class="btn btn-outline-secondary" href="' . e(fn_appBaseHref() . 'dispense.php') . '">' . e(fn_t('dispensing_history_back_to_dispensing')) . '</a>'
+        : '',
     'company_products_current_stock' => fn_t('company_products_current_stock'),
     'company_products_description' => fn_t('company_products_description'),
     'company_products_packaging' => fn_t('company_products_packaging'),
