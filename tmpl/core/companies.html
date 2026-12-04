@@ -10,14 +10,63 @@
         @companies_intro@
     </p>
 </div>
-<div class="row g-4">
-    <section class="col-xl-4">
-        <div class="card border-0 shadow-sm company-data-entry-card">
-            <div class="card-body">
-                <h2 class="h5">
-                    @form_title@
-                </h2>
-                <form method="post" action="companies.php" autocomplete="off" data-company-kbo-form data-company-new-form="@_company_new_form_attr@" data-kbo-endpoint="companies.php">
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+            <h2 class="h5 mb-0">@companies_heading@</h2>
+            <a class="btn btn-grompil" href="companies.php?new=1">
+                @company_new@
+            </a>
+        </div>
+        <div class="row g-3 mb-3">
+            <div class="col-md-8 position-relative" data-company-picker>
+                <label class="form-label" for="company-search">@company_name_label@</label>
+                <input class="form-control" id="company-search" type="search" autocomplete="off"
+                    aria-autocomplete="list" aria-controls="company-search-results" aria-expanded="false"
+                    placeholder="@company_name_label@">
+                <div class="list-group position-absolute w-100 shadow mt-1" id="company-search-results"
+                    role="listbox" hidden></div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="company-classification-filter">@company_classification_filter@</label>
+                <select class="form-select" id="company-classification-filter">
+                    <option value="all">@company_classification_all@</option>
+                    @_company_classification_filter_options_html@
+                </select>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table align-middle" id="companies-table">
+                <thead>
+                    <tr>
+                        <th title="@company_name_label@">@company_table_name@</th>
+                        <th title="@company_classification_label@">@company_table_classification@</th>
+                        <th title="@company_city_label@">@company_table_city@</th>
+                        <th title="@company_default_language@">@company_table_language@</th>
+                        <th title="@col_users@">@company_table_users@</th>
+                        <th>@col_status@</th>
+                        <th title="@company_public_label@">@company_table_public@</th>
+                        <th title="@edit@ / @company_members_link@"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @_company_rows_html@
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="companyEditorModal" tabindex="-1" aria-labelledby="companyEditorModalLabel"
+    aria-hidden="true" data-company-editor-open="@_company_editor_open@">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="companyEditorModalLabel">@form_title@</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@close@"></button>
+            </div>
+            <div class="modal-body company-data-entry-card">
+                <form method="post" action="@_company_form_action@" autocomplete="off" data-company-kbo-form data-company-new-form="@_company_new_form_attr@" data-kbo-endpoint="companies.php">
                     @_csrf_field_html@
                     <input type="hidden" name="id" value="@company_id@">
                     <div class="mb-3">
@@ -141,77 +190,15 @@
                         </label>
                     </div>
                     <div class="d-flex justify-content-end gap-2">
-                        <a class="btn btn-outline-secondary" href="companies.php?new=1">@cancel@</a>
+                        <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">@cancel@</button>
                         <button class="btn btn-grompil" type="submit">@save@</button>
                     </div>
                 </form>
             </div>
         </div>
-    </section>
-    <section class="col-xl-8">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body">
-                <h2 class="h5">
-                    @companies_heading@
-                </h2>
-                <div class="row g-3 mb-3">
-                    <div class="col-md-8 position-relative" data-company-picker>
-                        <label class="form-label" for="company-search">
-                            @company_name_label@
-                        </label>
-                        <input class="form-control" id="company-search" type="search" autocomplete="off"
-                            aria-autocomplete="list" aria-controls="company-search-results" aria-expanded="false"
-                            placeholder="@company_name_label@">
-                        <div class="list-group position-absolute w-100 shadow mt-1" id="company-search-results"
-                            role="listbox" hidden></div>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label" for="company-classification-filter">@company_classification_filter@</label>
-                        <select class="form-select" id="company-classification-filter">
-                            <option value="all">@company_classification_all@</option>
-                            @_company_classification_filter_options_html@
-                        </select>
-                    </div>
-                </div>
-                <div class="table-responsive">
-                    <table class="table align-middle" id="companies-table">
-                        <thead>
-                            <tr>
-                                <th title="@company_name_label@">
-                                    @company_table_name@
-                                </th>
-                                <th title="@company_classification_label@">
-                                    @company_table_classification@
-                                </th>
-                                <th title="@company_city_label@">
-                                    @company_table_city@
-                                </th>
-                                <th title="@company_default_language@">
-                                    @company_table_language@
-                                </th>
-                                <th title="@col_users@">
-                                    @company_table_users@
-                                </th>
-                                <th>
-                                    @col_status@
-                                </th>
-                                <th title="@company_public_label@">
-                                    @company_table_public@
-                                </th>
-                                <th>
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @_company_rows_html@
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </section>
+    </div>
 </div>
 <script src="@_asset_base_href@assets/company-picker.js?v=20261204-2"></script>
-<script src="@_asset_base_href@assets/company-profile.js?v=20261204-7"></script>
+<script src="@_asset_base_href@assets/company-profile.js?v=20261204-8"></script>
 
 <!-- 426742 e-->

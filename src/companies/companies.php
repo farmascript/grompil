@@ -396,6 +396,10 @@ $renderNumberStatusOptions = static function (string $selected, ?string $existin
 };
 
 page_start(fn_t('companies_heading'), $currentUser, true);
+$formCompanyId = $_SERVER['REQUEST_METHOD'] === 'POST'
+    && ($messageKey === 'company_saved' || ($_POST['action'] ?? '') === 'toggle_public')
+    ? 0
+    : $companyId;
 $companyClassOptionsHtml = '';
 $companyClassificationFilterOptionsHtml = '';
 foreach ($companyClassOptions as $classOption) {
@@ -408,8 +412,15 @@ foreach ($companyClassOptions as $classOption) {
 }
 echo fn_templateRender('companies.html', [
     '_message_html' => $messageKey === '' ? '' : '<div class="alert alert-info" role="status">' . e(fn_t($messageKey)) . '</div>',
-    'form_title' => fn_t($editing ? 'company_edit' : 'company_new'),
-    'company_id' => (string) ($editing['id'] ?? ''),
+    'form_title' => fn_t($formCompanyId > 0 ? 'company_edit' : 'company_new'),
+    'company_id' => $formCompanyId > 0 ? (string) $formCompanyId : '',
+    '_company_form_action' => $formCompanyId > 0 ? 'companies.php?edit=' . $formCompanyId : 'companies.php',
+    '_company_editor_open' => (
+        (isset($_GET['new']) && $_GET['new'] === '1')
+        || ($editing !== null && $_SERVER['REQUEST_METHOD'] !== 'POST')
+        || ($_SERVER['REQUEST_METHOD'] === 'POST' && $messageKey !== '' && $messageKey !== 'company_saved'
+            && ($_POST['action'] ?? '') !== 'toggle_public')
+    ) ? '1' : '0',
     '_company_new_form_attr' => $companyId === 0 && $_SERVER['REQUEST_METHOD'] !== 'POST' ? '1' : '0',
     'slug_value' => (string) $fields['slug'],
     'name_value' => (string) $fields['name'],

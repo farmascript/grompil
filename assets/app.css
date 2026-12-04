@@ -60,7 +60,8 @@ body {
     background-color: #f0f3ed;
 }
 
-.company-data-entry-card .card-body {
+.company-data-entry-card .card-body,
+.company-data-entry-card.modal-body {
     background-color: #f1f5f3;
 }
 
@@ -74,14 +75,23 @@ body {
     overflow-wrap: anywhere;
 }
 
-#companies-table th:nth-child(1) { width: 16%; }
-#companies-table th:nth-child(2) { width: 12%; }
-#companies-table th:nth-child(3) { width: 11%; }
+#companies-table th:nth-child(1) { width: 22%; }
+#companies-table th:nth-child(2) { width: 13%; }
+#companies-table th:nth-child(3) { width: 16%; }
 #companies-table th:nth-child(4) { width: 8%; }
 #companies-table th:nth-child(5) { width: 7%; }
 #companies-table th:nth-child(6) { width: 9%; }
 #companies-table th:nth-child(7) { width: 16%; }
-#companies-table th:nth-child(8) { width: 21%; }
+#companies-table th:nth-child(8) { width: 9%; }
+
+.company-row-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: .25rem;
+}
 
 .dispensing-history-filter-card {
     background-color: #f1f5f3;

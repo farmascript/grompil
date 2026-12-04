@@ -28,10 +28,22 @@
         </div>
         @_company_public_form_html@
     </td>
-    <td class="text-nowrap">
-        <a href="companies.php?edit=@company_id@">@edit@</a>
-        <br>
-        <a href="company_members.php?company_id=@company_id@">@company_members_link@</a>
+    <td class="text-nowrap text-end">
+        <div class="d-inline-flex gap-1">
+            <a class="btn btn-sm btn-outline-secondary company-row-action" href="companies.php?edit=@company_id@"
+                aria-label="@edit@ @company_name@" title="@edit@ @company_name@">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M12.854.146a.5.5 0 0 0-.707 0L10.5 1.793l3.707 3.707 1.647-1.647a.5.5 0 0 0 0-.707zM9.793 2.5 1 11.293V15h3.707L13.5 6.207z"/>
+                </svg>
+            </a>
+            <a class="btn btn-sm btn-outline-secondary company-row-action" href="company_members.php?company_id=@company_id@"
+                aria-label="@company_members_link@ @company_name@" title="@company_members_link@ @company_name@">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6m5.5 6c0-2.21-2.46-4-5.5-4s-5.5 1.79-5.5 4v1h11z"/>
+                    <path d="M2.5 6.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4m-.75 2C.72 8.82 0 9.79 0 11v1h2v-1c0-1.03.4-1.9 1.1-2.58A6 6 0 0 0 1.75 8.5"/>
+                </svg>
+            </a>
+        </div>
     </td>
 </tr>
 
