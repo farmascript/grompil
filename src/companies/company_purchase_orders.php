@@ -34,7 +34,8 @@ $result = db_query_params(
      LEFT JOIN dt_purchase_order_lines lines
        ON lines.company_id = orders.company_id AND lines.purchase_order_id = orders.id
      WHERE orders.company_id = $1
-     ORDER BY orders.created_at DESC, orders.id DESC, lines.id',
+     ORDER BY orders.sent_at DESC NULLS LAST,
+              COALESCE(orders.ordered_at, orders.created_at) DESC, orders.id DESC, lines.id',
     [$companyId]
 );
 $orders = [];
@@ -69,6 +70,18 @@ while ($result && $row = pg_fetch_assoc($result)) {
 }
 
 $cards = '';
+$formatBrusselsDateTime = static function (string $value): string {
+    if (trim($value) === '') {
+        return '';
+    }
+    try {
+        return (new DateTimeImmutable($value))
+            ->setTimezone(new DateTimeZone('Europe/Brussels'))
+            ->format('d/m/Y H:i');
+    } catch (Throwable) {
+        return '';
+    }
+};
 foreach ($orders as $order) {
     $lineRows = '';
     foreach ($order['lines'] as $line) {
@@ -82,15 +95,24 @@ foreach ($orders as $order) {
     if ($lineRows === '') {
         $lineRows = '<tr><td colspan="5" class="text-secondary">' . e(fn_t('company_purchase_orders_no_lines')) . '</td></tr>';
     }
-    $cards .= '<section class="card shadow-sm mb-3"><div class="card-header d-flex flex-wrap gap-2 align-items-center">'
-        . '<strong>' . e(fn_t('company_purchase_orders_number')) . ' ' . e($order['order_number']) . '</strong>'
+    $detailsId = 'purchase-order-details-' . (int) $id;
+    $orderedAtDisplay = $formatBrusselsDateTime($order['created_at']);
+    $sentAtDisplay = $formatBrusselsDateTime($order['sent_at']);
+    $sentAtLabel = $sentAtDisplay !== ''
+        ? e(fn_t('company_purchase_orders_sent_at')) . ': ' . e($sentAtDisplay)
+        : e(fn_t('company_purchase_orders_not_sent'));
+    $cards .= '<section class="card shadow-sm mb-2"><div class="card-header d-flex flex-wrap gap-2 align-items-center">'
+        . '<span class="text-secondary small">' . e($orderedAtDisplay) . '</span>'
+        . '<span class="fw-semibold">' . e($order['wholesaler']) . '</span>'
+        . '<span class="text-secondary small">' . $sentAtLabel . '</span>'
+        . '<div class="ms-auto d-flex flex-wrap gap-2 align-items-center"><strong>'
+        . e(fn_t('company_purchase_orders_number')) . ' ' . e($order['order_number']) . '</strong>'
         . '<span class="badge text-bg-light">' . e(fn_t('company_purchase_order_status_' . $order['status'])) . '</span>'
-        . '<span class="text-secondary">' . e($order['wholesaler'] . ' · ' . $order['wholesaler_code']) . '</span>'
-        . '<span class="ms-auto text-secondary small">' . e(date('d/m/Y H:i', strtotime($order['created_at']))) . '</span></div>'
-        . '<div class="card-body p-0"><div class="table-responsive"><table class="table table-sm table-striped align-middle mb-0"><thead><tr>'
+        . '<button class="btn btn-sm btn-outline-primary p-1 d-inline-flex align-items-center" type="button" data-bs-toggle="collapse" data-bs-target="#' . e($detailsId) . '" aria-expanded="false" aria-controls="' . e($detailsId) . '" title="' . e(fn_t('company_purchase_orders_details')) . '" aria-label="' . e(fn_t('company_purchase_orders_details')) . '"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8s2.35-4 6.5-4 6.5 4 6.5 4-2.35 4-6.5 4-6.5-4-6.5-4Z" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="1.8" stroke="currentColor" stroke-width="1.3"/></svg></button></div></div>'
+        . '<div class="collapse" id="' . e($detailsId) . '"><div class="card-body p-0"><div class="table-responsive"><table class="table table-sm table-striped align-middle mb-0"><thead><tr>'
         . '<th>CNK</th><th>' . e(fn_t('company_products_description')) . '</th><th class="text-end">' . e(fn_t('company_products_quantity')) . '</th>'
-        . '<th class="text-end">' . e(fn_t('company_purchase_orders_unit_price')) . '</th><th>' . e(fn_t('company_purchase_orders_vat')) . '</th>'
-        . '</tr></thead><tbody>' . $lineRows . '</tbody></table></div></div></section>';
+            . '<th class="text-end">' . e(fn_t('company_purchase_orders_unit_price')) . '</th><th>' . e(fn_t('company_purchase_orders_vat')) . '</th>'
+            . '</tr></thead><tbody>' . $lineRows . '</tbody></table></div></div></div></section>';
 }
 if ($cards === '') {
     $cards = '<section class="card shadow-sm"><div class="card-body text-center text-secondary py-5">'
