@@ -140,6 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             && ($fields['enterprise_number_status'] !== 'known' || $fields['enterprise_number'] !== '')
             && ($fields['vat_number_status'] !== 'known' || $fields['vat_number'] !== '');
         $normalizedIban = grompil_normalize_valid_iban($fields['bank_account_number']);
+        $requiresInitialAdmin = $fields['company_classification_key'] !== 'wholesaler';
         $valid = preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $fields['slug']) === 1
             && strlen($fields['slug']) <= 80
             && $fields['name'] !== ''
@@ -150,7 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             && ($fields['billing_email'] === '' || filter_var($fields['billing_email'], FILTER_VALIDATE_EMAIL))
             && $vatNumberValid
             && $normalizedIban !== null
-            && ($companyId > 0 || filter_var($initialAdminEmail, FILTER_VALIDATE_EMAIL))
+            && ($companyId > 0 || !$requiresInitialAdmin || filter_var($initialAdminEmail, FILTER_VALIDATE_EMAIL))
             && array_key_exists($fields['store_theme'], ['default' => true] + array_fill_keys(array_map(
                 static fn (string $path): string => basename(dirname($path)),
                 glob(GROMPIL_ROOT . '/tmpl/themes/*/store.html') ?: []
@@ -167,7 +168,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ? 'company_vat_number_invalid'
                 : ($normalizedIban === null
                     ? 'company_bank_account_invalid'
-                    : ($companyId === 0 && !filter_var($initialAdminEmail, FILTER_VALIDATE_EMAIL)
+                    : ($companyId === 0 && $requiresInitialAdmin && !filter_var($initialAdminEmail, FILTER_VALIDATE_EMAIL)
                 ? 'company_admin_email_invalid'
                 : (!$numberStatusesValid ? 'company_number_status_invalid' : 'company_invalid')));
         } else {
@@ -222,13 +223,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         && grompil_save_company_contact((int) $createdCompany['id'], 'phone', 'main', $fields['phone'])
                         && grompil_save_company_head_office((int) $createdCompany['id'], $fields)
                         && seed_company_roles((int) $createdCompany['id'])
-                        && create_initial_company_administrator(
+                        && (!$requiresInitialAdmin || create_initial_company_administrator(
                             (int) $createdCompany['id'],
                             $fields['name'],
                             $fields['slug'],
                             $initialAdminEmail,
                             $fields['default_language']
-                        );
+                        ));
                 }
                 $result = $result && (bool) $companiesQuery('companies.create.commit', 'COMMIT');
                 if (!$result && $transaction) {
@@ -296,7 +297,8 @@ if (isset($_GET['edit'])) {
 $companyResult = $companiesQuery(
     'companies.list',
     "SELECT c.*, classification.\"key\" AS company_classification_key,
-            location.postal_code, location.city, count(cu.user_code) AS users_count
+            location.postal_code, location.city, location.wgs84_latitude, location.wgs84_longitude,
+            count(cu.user_code) AS users_count
      FROM bt_companies AS c
      JOIN ft_dd_varia AS classification ON classification.id = c.company_classification_id
      LEFT JOIN LATERAL (
@@ -433,8 +435,8 @@ echo fn_templateRender('companies.html', [
     'store_hero_image_file_value' => (string) $fields['store_hero_image_file'],
     '_store_theme_options_html' => fn_companyStoreThemeOptions((string) $fields['store_theme']),
     '_initial_admin_field_html' => $companyId > 0 ? ''
-        : '<div class="mb-3"><label class="form-label" for="initial-admin-email">' . e(fn_t('company_admin_email_label')) . '</label>'
-            . '<input class="form-control" id="initial-admin-email" name="initial_admin_email" type="email" maxlength="254" required value="'
+        : '<div class="mb-3" data-company-admin-field><label class="form-label" for="initial-admin-email">' . e(fn_t('company_admin_email_label')) . '</label>'
+            . '<input class="form-control" id="initial-admin-email" name="initial_admin_email" type="email" maxlength="254" data-required-for-tenant value="'
             . e($initialAdminEmail) . '"><div class="form-text">' . e(fn_t('company_admin_email_help')) . '</div></div>',
     '_active_checked' => !$editing || $editing['is_active'] === 't' ? 'checked' : '',
     '_public_checked' => $publicEnabled ? 'checked' : '',

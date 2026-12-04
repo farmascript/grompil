@@ -1,3 +1,16 @@
+const companyClassification = document.querySelector('#company-classification');
+const companyAdminField = document.querySelector('[data-company-admin-field]');
+const companyAdminEmail = companyAdminField?.querySelector('[name="initial_admin_email"]');
+const updateCompanyAdminField = () => {
+    if (!companyClassification || !companyAdminField || !companyAdminEmail) return;
+    const isWholesaler = companyClassification.value === 'wholesaler';
+    companyAdminField.hidden = isWholesaler;
+    companyAdminEmail.required = !isWholesaler;
+    if (isWholesaler) companyAdminEmail.value = '';
+};
+companyClassification?.addEventListener('change', updateCompanyAdminField);
+updateCompanyAdminField();
+
 document.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-kbo-check]');
     if (!button) return;

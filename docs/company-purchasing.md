@@ -36,7 +36,7 @@ All purchasing records carry `company_id`, composite foreign keys, tenant row-le
 
 ## Intended workflow
 
-1. A platform administrator registers the wholesaler as a company and sets its classification to **Groothandel**. Shared company details, locations and contacts remain in the existing company modules.
+1. A platform administrator registers the wholesaler as a company and sets its classification to **Groothandel**. A wholesaler record does not need a Grompil administrator account; the KBO lookup is optional and its failure does not prevent manual entry. Shared company details, locations and contacts remain in the existing company modules.
 2. A company administrator creates an active wholesaler relationship in **Groothandels beheren**. The supplier account reference and order method belong to that buyer/wholesaler relationship, not to the global wholesaler company. The wholesaler's company slug is shown as its code from `bt_companies`.
 3. Product-level reorder settings can point to that relationship. A company still manages only the products it has associated with its own catalog.
 4. From **Bestelrol**, a dispensing user selects a linked wholesaler and prepares a draft order. Product lines use their configured order quantity; if none is set, the quantity fills the gap from current stock to the reorder threshold, with at least one unit. Products with a preferred wholesaler are included only in that supplier's order. Each line stores an immutable product/package/price snapshot.
