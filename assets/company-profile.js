@@ -1,11 +1,13 @@
 const companyClassification = document.querySelector('#company-classification');
 const companyAdminField = document.querySelector('[data-company-admin-field]');
 const companyAdminEmail = companyAdminField?.querySelector('[name="initial_admin_email"]');
-const clearNewCompanyEnterpriseNumber = () => {
-    const input = document.querySelector('[data-company-kbo-form][data-company-new-form="1"] [name="company_enterprise_number"]');
-    if (input) input.value = '';
+const resetNewCompanyForm = () => {
+    const form = document.querySelector('[data-company-kbo-form][data-company-new-form="1"]');
+    if (!form) return;
+    form.reset();
+    updateCompanyAdminField();
 };
-window.addEventListener('pageshow', clearNewCompanyEnterpriseNumber);
+window.addEventListener('pageshow', resetNewCompanyForm);
 const updateCompanyAdminField = () => {
     if (!companyClassification || !companyAdminField || !companyAdminEmail) return;
     const needsCompanyAdmin = !['wholesaler', 'unassigned'].includes(companyClassification.value);
