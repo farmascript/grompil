@@ -387,7 +387,7 @@ $renderNumberStatusOptions = static function (string $selected, ?string $existin
     return $html;
 };
 
-page_start(fn_t('companies_heading'), $currentUser);
+page_start(fn_t('companies_heading'), $currentUser, true);
 $companyClassOptionsHtml = '';
 $companyClassificationFilterOptionsHtml = '';
 foreach ($companyClassOptions as $classOption) {
