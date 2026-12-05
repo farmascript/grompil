@@ -38,7 +38,7 @@ do
 
 
 
-    if ! keuze=$(gum choose --header 'Kies een actie' --label-delimiter '|' \
+    if ! keuze=$(gum choose --header "Kies een actie\r" --label-delimiter '|' \
         "$logOptie|toonLog" \
 		"$txtExit|exit 0"); \
 		then
