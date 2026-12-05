@@ -997,6 +997,7 @@
         if (!response.ok) {
             const error = new Error(data.error || page.dataset.textSessionError || '');
             error.data = data;
+            error.status = response.status;
             throw error;
         }
         return data;
@@ -2712,12 +2713,16 @@
                 receiptConfirmButton.disabled = false;
                 return;
             }
+            const reason = String(error?.data?.error || '').trim();
+            const status = Number(error?.status);
+            const diagnostic = reason || (Number.isInteger(status) && status > 0 ? `HTTP ${status}` : '');
+            const message = `${page.dataset.textSessionError || ''}${diagnostic ? ` (${diagnostic})` : ''}`;
             if (receiptError) {
-                receiptError.textContent = page.dataset.textSessionError || '';
+                receiptError.textContent = message;
                 receiptError.classList.remove('d-none');
             }
             receiptConfirmButton.disabled = false;
-            showSessionError();
+            showSessionError(message);
         }
     }
 
