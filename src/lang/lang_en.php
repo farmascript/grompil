@@ -1362,6 +1362,7 @@ $arrSubst = array (
   'company_purchase_orders_total' => 'Total',
   'company_purchase_orders_ordered_label' => 'Ordered',
   'company_purchase_orders_sent_label' => 'Sent',
+  'company_purchase_orders_partial_total_help' => 'Subtotal of lines with a known purchase price; one or more lines have no purchase price.',
   'company_purchase_orders_details' => 'Details',
   'company_purchase_orders_search' => 'Search this order',
   'company_purchase_orders_search_placeholder' => 'Search by CNK or description',

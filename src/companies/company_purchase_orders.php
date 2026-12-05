@@ -37,9 +37,8 @@ $formatOrderTotal = static function (array $order): string {
     if (($order['total_available'] ?? 'f') !== 't' || !is_numeric($order['total_price'] ?? null)) {
         return '—';
     }
-    $amount = number_format((float) $order['total_price'], 2, ',', '.');
     $currency = trim((string) ($order['currency'] ?? 'EUR'));
-    return $amount . ($currency === 'EUR' ? '€' : ' ' . $currency);
+    return grompil_format_price($order['total_price'], $currency);
 };
 
 if ((string) ($_GET['order_details'] ?? '') === '1') {
@@ -79,6 +78,7 @@ if ((string) ($_GET['order_details'] ?? '') === '1') {
     $vatTotals = [];
     $totalPrice = 0.0;
     $totalAvailable = true;
+    $pricedLineCount = 0;
     $hasLines = false;
     while ($lineResult && $line = pg_fetch_assoc($lineResult)) {
         $lineData = [
@@ -104,6 +104,7 @@ if ((string) ($_GET['order_details'] ?? '') === '1') {
         $lineTotal = (float) $lineData['unit_price'] * (int) $lineData['quantity'];
         $vatTotals[$vatCode]['amount'] += $lineTotal;
         $totalPrice += $lineTotal;
+        $pricedLineCount++;
     }
     uksort($vatTotals, static function (string|int $left, string|int $right): int {
         $left = (string) $left;
@@ -127,10 +128,12 @@ if ((string) ($_GET['order_details'] ?? '') === '1') {
         'sent_at' => $formatBrusselsDateTime((string) ($order['sent_at'] ?? '')),
         'ordered_label' => fn_t('company_purchase_orders_ordered_label'),
         'sent_label' => fn_t('company_purchase_orders_sent_label'),
-        'wholesaler_label' => fn_t('company_purchase_orders_order_wholesaler_label'),
+        'wholesaler_label' => fn_t('company_products_order_wholesaler_label'),
         'total_label' => fn_t('company_purchase_orders_total'),
+        'partial_total_help' => fn_t('company_purchase_orders_partial_total_help'),
         'vat_totals' => $vatSummary,
-        'total_price' => $totalAvailable && $hasLines ? number_format($totalPrice, 4, '.', '') : null,
+        'total_price' => $hasLines && $pricedLineCount > 0 ? number_format($totalPrice, 4, '.', '') : null,
+        'total_incomplete' => !$totalAvailable,
         'currency' => (string) $order['currency_code'],
         'lines' => $lines,
     ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
@@ -207,7 +210,7 @@ echo '<main class="container-fluid py-4"><div class="d-flex justify-content-betw
     . e(fn_t('dispensing_history_back_to_dispensing')) . '</a></div>' . $createdAlert . $cards . '</main>'
     . '<div class="modal fade" id="purchaseOrderDetailsModal" tabindex="-1" aria-labelledby="purchaseOrderDetailsTitle" aria-hidden="true" data-purchase-order-modal data-endpoint="' . e(fn_appBaseHref() . 'company-purchase-orders.php') . '" data-loading="' . e(fn_t('company_purchase_orders_loading')) . '" data-error="' . e(fn_t('company_purchase_orders_load_error')) . '" data-empty="' . e(fn_t('company_purchase_orders_no_lines')) . '" data-no-match="' . e(fn_t('company_purchase_orders_no_match')) . '">'
     . '<div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">'
-    . '<div class="modal-header align-items-start"><div class="flex-grow-1 pe-3"><h2 class="modal-title fs-5" id="purchaseOrderDetailsTitle" data-purchase-order-title>' . e(fn_t('company_purchase_orders_details')) . '</h2><div class="d-flex justify-content-between align-items-start flex-wrap gap-3"><div class="small text-secondary" data-purchase-order-meta></div><div class="small text-end ms-auto"><span data-purchase-order-vat-totals></span><strong class="d-block" data-purchase-order-total></strong></div></div></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="' . e(fn_t('close')) . '"></button></div>'
+    . '<div class="modal-header align-items-start"><div class="flex-grow-1 pe-3"><h2 class="modal-title fs-5" id="purchaseOrderDetailsTitle" data-purchase-order-title>' . e(fn_t('company_purchase_orders_details')) . '</h2><div class="d-flex justify-content-between align-items-start flex-wrap gap-3"><div class="small text-secondary" data-purchase-order-meta></div><div class="small text-end ms-auto d-flex flex-wrap justify-content-end gap-3"><span data-purchase-order-vat-totals></span><strong data-purchase-order-total></strong></div></div></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="' . e(fn_t('close')) . '"></button></div>'
     . '<div class="modal-body"><label class="form-label" for="purchase-order-line-search">' . e(fn_t('company_purchase_orders_search')) . '</label><input class="form-control mb-3" id="purchase-order-line-search" type="search" autocomplete="off" data-purchase-order-search placeholder="' . e(fn_t('company_purchase_orders_search_placeholder')) . '"><div class="small text-secondary mb-2" role="status" aria-live="polite" data-purchase-order-feedback></div><div class="table-responsive"><table class="table table-sm table-striped align-middle mb-0"><thead><tr><th>CNK</th><th>' . e(fn_t('company_products_description')) . '</th><th class="text-end">' . e(fn_t('company_products_quantity')) . '</th><th class="text-end">' . e(fn_t('company_purchase_orders_unit_price')) . '</th><th>' . e(fn_t('company_purchase_orders_vat')) . '</th></tr></thead><tbody data-purchase-order-lines></tbody></table></div></div>'
     . '<div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">' . e(fn_t('close')) . '</button></div></div></div></div>'
     . '<script src="' . e(fn_appBaseHref() . 'assets/company-purchase-orders.js?v=' . rawurlencode(fn_appVersion())) . '" defer></script>';

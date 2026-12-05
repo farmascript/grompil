@@ -35,6 +35,19 @@ and the dispensing modal rules are in `assets/dispensing.css` (`#patientModal .m
 and `#contact-manager-modal .contact-manager-row`).
 Keep future screens aligned with these colors and roles.
 
+## Price display
+
+Display AP, PP, and other euro amounts in one fixed format: two digits after a
+dot, followed immediately by `€`, including trailing zeroes. Examples are
+`2.25€`, `220.15€`, `3288.10€`, and `0.00€`. Do not add a thousands separator
+or display `EUR` for euro amounts. Keep the stored numeric precision unchanged;
+this is a display rule, not a database rounding rule.
+
+Price values in lists and tables must align by their right edge. Use
+`.price-amount` for the value, which reserves a common width, right-aligns the
+text, and uses tabular digits. A missing price remains blank or a dash according
+to the surrounding workflow; never display a missing value as `0.00€`.
+
 Mark deceased patient/customer suggestions with the muted rose surface and text
 colors above. This is a resting state distinct from the green-gray active and
 hover surfaces; keep the deceased marker and date readable in both states.

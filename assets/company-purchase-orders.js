@@ -15,9 +15,9 @@
 
     function formatAmount(value, currency = '') {
         if (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) return '—';
-        const locale = document.documentElement.lang || 'nl-BE';
-        const formatted = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value));
-        return `${formatted}${currency ? ` ${currency}` : ''}`;
+        const formatted = Number(value).toFixed(2);
+        const currencyLabel = currency === 'EUR' ? '€' : currency;
+        return currencyLabel === '€' ? `${formatted}€` : `${formatted}${currencyLabel ? ` ${currencyLabel}` : ''}`;
     }
 
     function renderLines() {
@@ -54,9 +54,14 @@
 
             const priceCell = row.insertCell();
             priceCell.className = 'text-end';
-            priceCell.textContent = line.unit_price
-                ? formatAmount(line.unit_price, modalElement.dataset.currency || '')
-                : '—';
+            if (line.unit_price) {
+                const price = document.createElement('span');
+                price.className = 'price-amount';
+                price.textContent = formatAmount(line.unit_price, modalElement.dataset.currency || '');
+                priceCell.append(price);
+            } else {
+                priceCell.textContent = '—';
+            }
 
             const vatCell = row.insertCell();
             vatCell.textContent = [line.vat_category, line.vat_rate ? `${line.vat_rate}%` : ''].filter(Boolean).join(' ') || '—';
@@ -73,7 +78,10 @@
         if (title) title.textContent = button.closest('.card')?.querySelector('strong')?.textContent || 'Details';
         if (meta) meta.textContent = '';
         if (vatTotals) vatTotals.textContent = '';
-        if (total) total.textContent = '';
+        if (total) {
+            total.textContent = '';
+            total.title = '';
+        }
         if (search) {
             search.value = '';
             search.disabled = true;
@@ -106,7 +114,10 @@
                 const groups = Array.isArray(data.vat_totals) ? data.vat_totals : [];
                 vatTotals.textContent = groups.map((group) => `${group.code}: ${formatAmount(group.amount, data.currency || '')}`).join(' - ');
             }
-            if (total) total.textContent = `${data.total_label || 'Total'}: ${formatAmount(data.total_price, data.currency || '')}`;
+            if (total) {
+                total.textContent = `${data.total_label || 'Total'}${data.total_incomplete ? '*' : ''}: ${formatAmount(data.total_price, data.currency || '')}`;
+                total.title = data.total_incomplete ? (data.partial_total_help || '') : '';
+            }
             if (search) search.disabled = false;
             if (tableBody) modalElement.dataset.currency = data.currency || '';
             renderLines();
@@ -132,6 +143,9 @@
         if (feedback) feedback.textContent = '';
         if (meta) meta.textContent = '';
         if (vatTotals) vatTotals.textContent = '';
-        if (total) total.textContent = '';
+        if (total) {
+            total.textContent = '';
+            total.title = '';
+        }
     });
 })();

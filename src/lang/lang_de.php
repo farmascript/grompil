@@ -1362,6 +1362,7 @@ $arrSubst = array (
   'company_purchase_orders_total' => 'Gesamt',
   'company_purchase_orders_ordered_label' => 'Bestellt',
   'company_purchase_orders_sent_label' => 'Versendet',
+  'company_purchase_orders_partial_total_help' => 'Zwischensumme der Positionen mit bekanntem Einkaufspreis; für mindestens eine Position fehlt der Preis.',
   'company_purchase_orders_details' => 'Details',
   'company_purchase_orders_search' => 'Bestellung durchsuchen',
   'company_purchase_orders_search_placeholder' => 'Nach CNK oder Beschreibung suchen',

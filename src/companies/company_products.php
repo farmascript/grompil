@@ -516,7 +516,7 @@ if ($orderRoll) {
         return strnatcasecmp($left, $right);
     });
 }
-$formatOrderAmount = static fn(float $amount): string => number_format($amount, 2, ',', '.') . '€';
+$formatOrderAmount = static fn(float $amount): string => grompil_format_price($amount);
 $orderTotalsSummaryHtml = '';
 if ($orderRoll) {
     $vatTotals = [];
@@ -580,7 +580,7 @@ foreach ($companyProducts as $product) {
     $active = (int) $product['id'] === $selectedId;
     $productRowsHtml .= '<tr' . ($active ? ' class="table-primary"' : '') . '><td><code>' . e((string) $product['cnk']) . '</code></td>'
         . '<td>' . e((string) ($product['description'] ?: '—')) . '</td><td>' . e((string) ($product['package_display'] ?: '—')) . '</td><td class="text-end">' . e((string) $product['current_stock']) . '</td>'
-        . ($orderRoll ? '<td class="text-end text-nowrap">' . e(is_numeric($product['purchase_ap'] ?? null) ? $formatOrderAmount((float) $product['purchase_ap']) : '—') . '</td><td>' . e((string) (($product['btw_code'] ?? '') !== '' ? $product['btw_code'] : '—')) . '</td>' : '')
+        . ($orderRoll ? '<td class="text-end text-nowrap"><span class="price-amount">' . e(is_numeric($product['purchase_ap'] ?? null) ? $formatOrderAmount((float) $product['purchase_ap']) : '—') . '</span></td><td>' . e((string) (($product['btw_code'] ?? '') !== '' ? $product['btw_code'] : '—')) . '</td>' : '')
         . ($orderRoll ? '' : '<td class="text-end"><a class="btn btn-sm btn-outline-primary" href="company-products.php?product_id=' . (int) $product['id'] . '">' . e(fn_t('company_products_manage')) . '</a></td>') . '</tr>';
 }
 if ($productRowsHtml === '') {
@@ -741,7 +741,7 @@ if ($selectedProduct && !$orderRoll) {
     $priceResult = db_query_params('company_products.prices', 'SELECT id, price_type, amount, currency_code, vat_category, price_origin, supplier_name, legal_restrictions, valid_from, valid_until, is_active FROM dt_company_product_prices WHERE company_id=$1 AND company_product_id=$2 ORDER BY is_active DESC, valid_from DESC, id DESC', [$companyId, $productId]);
     $priceRows = '';
     while ($price = $priceResult ? pg_fetch_assoc($priceResult) : false) {
-        $priceRows .= '<tr><td>' . e(fn_t('company_products_price_' . $price['price_type'])) . '</td><td class="text-end">' . e((string) $price['amount']) . ' ' . e(trim((string) $price['currency_code'])) . '</td><td>' . e((string) $price['vat_category']) . '</td><td>' . e(fn_t('company_products_origin_' . $price['price_origin'])) . '</td><td>' . e((string) $price['supplier_name']) . '</td><td>' . e((string) $price['valid_from']) . ($price['valid_until'] ? ' – ' . e((string) $price['valid_until']) : '') . '</td><td>' . e($price['legal_restrictions']) . '</td><td>';
+        $priceRows .= '<tr><td>' . e(fn_t('company_products_price_' . $price['price_type'])) . '</td><td class="text-end"><span class="price-amount">' . e(grompil_format_price($price['amount'], (string) $price['currency_code'])) . '</span></td><td>' . e((string) $price['vat_category']) . '</td><td>' . e(fn_t('company_products_origin_' . $price['price_origin'])) . '</td><td>' . e((string) $price['supplier_name']) . '</td><td>' . e((string) $price['valid_from']) . ($price['valid_until'] ? ' – ' . e((string) $price['valid_until']) : '') . '</td><td>' . e($price['legal_restrictions']) . '</td><td>';
         if ($price['is_active'] === 't') {
             $priceRows .= '<form method="post" action="company-products.php?product_id=' . $productId . '">' . $csrf . '<input type="hidden" name="action" value="end_price"><input type="hidden" name="product_id" value="' . $productId . '"><input type="hidden" name="price_id" value="' . (int) $price['id'] . '"><button class="btn btn-sm btn-outline-secondary" type="submit">' . e(fn_t('company_products_price_end')) . '</button></form>';
         } else {

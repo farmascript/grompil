@@ -1362,6 +1362,7 @@ $arrSubst = array (
   'company_purchase_orders_total' => 'Totaal',
   'company_purchase_orders_ordered_label' => 'Besteld',
   'company_purchase_orders_sent_label' => 'Verzonden',
+  'company_purchase_orders_partial_total_help' => 'Deelsom van regels met een bekende AP; voor een of meer regels ontbreekt de aankoopprijs.',
   'company_purchase_orders_details' => 'Details',
   'company_purchase_orders_search' => 'Zoek in bestelling',
   'company_purchase_orders_search_placeholder' => 'Zoek op CNK of omschrijving',

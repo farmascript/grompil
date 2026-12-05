@@ -1862,7 +1862,7 @@
                 cnkCell.append(cnk);
 
                 const publicPriceCell = document.createElement('td');
-                publicPriceCell.className = 'dispense-line-public-price';
+                publicPriceCell.className = 'dispense-line-public-price price-amount text-end';
                 publicPriceCell.textContent = formatPublicPrice(product.public_price);
 
                 const legalCodeCell = document.createElement('td');
@@ -2767,7 +2767,7 @@
             title.textContent = `${product.cnk} — ${productName}`;
             title.title = title.textContent;
             const price = document.createElement('span');
-            price.className = 'product-suggestion-price';
+            price.className = 'product-suggestion-price price-amount';
             price.textContent = formatPublicPrice(product.public_price);
             const stock = document.createElement('span');
             stock.className = 'product-suggestion-stock';

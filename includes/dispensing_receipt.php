@@ -15,6 +15,8 @@
  */
 declare(strict_types=1);
 
+require_once __DIR__ . '/price_format.php';
+
 /**
  * Creates a small, dependency-free PDF from the fixed dispensing receipt layout.
  *
@@ -106,15 +108,13 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
             $package = trim(preg_replace('/[\s\p{Z}]+/u', ' ', $package) ?? $package);
             $productDescription = trim($productName . ' ' . $package);
             $publicPriceValue = trim((string) ($line['public_price'] ?? ''));
-            $publicPrice = $publicPriceValue !== '' && is_numeric($publicPriceValue)
-                ? number_format((float) $publicPriceValue, 2, '.', '') . '€'
-                : '';
+            $publicPrice = grompil_format_price($publicPriceValue);
             $items[] = [
                 'segments' => [
                     ['text' => (string) ($line['statusShortCode'] ?? ''), 'x' => $margin],
                     ['text' => ' · ' . (string) ($line['cnk'] ?? ''), 'x' => $margin + 15],
                     ['text' => ' · ' . $quantity, 'x' => $margin + 60],
-                    ['text' => str_pad($publicPrice, 10, ' ', STR_PAD_LEFT), 'x' => $margin + 85],
+                    ['text' => $publicPrice, 'align' => 'right', 'right' => $margin + 123],
                     ['text' => $productDescription, 'bold' => true, 'x' => $margin + 128],
                 ],
                 'size' => 8,
@@ -131,13 +131,11 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
             }
             $groupPriceTotal += (float) $price * (int) ($line['quantity'] ?? 0);
         }
-        $groupPrice = $groupPriceAvailable
-            ? number_format($groupPriceTotal, 2, '.', '') . '€'
-            : '—';
+        $groupPrice = $groupPriceAvailable ? grompil_format_price($groupPriceTotal) : '—';
         $items[] = [
             'segments' => [
                 ['text' => str_replace('{count}', (string) $groupCount, $text['subtotal']), 'bold' => true, 'x' => $margin],
-                ['text' => str_pad($groupPrice, 10, ' ', STR_PAD_LEFT), 'bold' => true, 'x' => $margin + 85],
+                ['text' => $groupPrice, 'bold' => true, 'align' => 'right', 'right' => $margin + 123],
             ],
             'size' => 9,
         ];
@@ -171,6 +169,9 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
                 $encoded = str_replace(['\\', '(', ')', "\r", "\n"], ['\\\\', '\\(', '\\)', '', ''], $encoded);
                 $font = !empty($segment['bold']) ? 'F2' : 'F1';
                 $segmentSize = min((float) ($segment['size'] ?? $size), $size);
+                if (($segment['align'] ?? '') === 'right' && isset($segment['right'])) {
+                    $x = (float) $segment['right'] - strlen($encoded) * $segmentSize * 0.52;
+                }
                 $pageCommands[] = sprintf('BT /%s %.2f Tf 1 0 0 1 %.2f %.2f Tm (%s) Tj ET', $font, $segmentSize, $x, $y, $encoded);
                 $x += strlen($encoded) * $segmentSize * 0.52;
             }

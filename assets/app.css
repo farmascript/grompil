@@ -978,3 +978,4 @@ body:has(.app-function-bar){padding-bottom:6rem}
 .app-function-key[data-action-key="none"]{opacity:.55}
 @media(max-width:760px){.app-function-bar__layer{grid-template-columns:repeat(12,minmax(4.5rem,1fr))}.app-function-bar__hint{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 @media(hover:none) and (pointer:coarse){body:has(.app-function-bar){padding-bottom:7rem}}
+.price-amount{display:inline-block;min-width:9ch;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
