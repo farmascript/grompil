@@ -25,7 +25,7 @@ pgpass_file=$(mktemp)
 chmod 600 "$pgpass_file"
 trap 'rm -f -- "$pgpass_file"' EXIT
 
-connection_info=$(
+if ! connection_info=$(
     GROMPIL_IMPORT_ROOT="$project_root" \
     GROMPIL_IMPORT_PGPASS="$pgpass_file" \
     php -r '
@@ -43,11 +43,27 @@ connection_info=$(
             exit(1);
         }
         chmod(getenv("GROMPIL_IMPORT_PGPASS"), 0600);
-        echo implode("\t", [$host, $port, $database, $user]);
+        echo implode(PHP_EOL, [$host, $port, $database, $user]);
     '
-)
+); then
+    echo "Could not read the application's private PostgreSQL configuration." >&2
+    exit 1
+fi
 
-IFS=$'\t' read -r db_host db_port db_name db_user <<< "$connection_info"
+if [[ -z "$connection_info" ]]; then
+    echo "The application's PostgreSQL configuration returned no connection details." >&2
+    exit 1
+fi
+
+mapfile -t db_connection_parts <<< "$connection_info"
+if [[ ${#db_connection_parts[@]} -ne 4 ]]; then
+    echo "The application's PostgreSQL configuration returned incomplete connection details." >&2
+    exit 1
+fi
+db_host=${db_connection_parts[0]}
+db_port=${db_connection_parts[1]}
+db_name=${db_connection_parts[2]}
+db_user=${db_connection_parts[3]}
 
 printf 'PostgreSQL: host=%s port=%s database=%s user=%s\n' "$db_host" "$db_port" "$db_name" "$db_user"
 
