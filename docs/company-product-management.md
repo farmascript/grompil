@@ -40,12 +40,22 @@ All company-owned rows carry `company_id`, use composite product references, and
 | `dt_company_product_stock_settings` | Minimum/reorder/order quantities, legacy supplier text, and optional preferred wholesaler relationship |
 | `dt_company_product_locations` | Multiple active location codes per company CNK |
 | `st_company_product_stock_movements` | Append-only operational stock ledger, optionally tied to a location and purchase-order line |
-| `dt_company_product_prices` | Versioned company price, VAT, source, supplier and legal notes |
+| `dt_company_product_prices` | Shared per-CNK source prices and metadata, company-specific source overrides, and versioned company price entries |
 | `ct_company_wholesalers` | Company-specific relationship and ordering settings for a wholesaler in `bt_companies` |
 | `ct_purchase_orders` | Company-scoped order header |
 | `dt_purchase_order_lines` | Order lines with immutable product/package/price context |
 
 Amounts are stored as numeric values, not formatted strings. CNKs are text so leading zeroes are retained. The source catalog is not changed by company-specific editing.
+
+## Shared CNK price data
+
+The existing `dt_company_product_prices` table also stores the shared rows imported from `prod_cnk_info.csv`; no second price table is used. A row with `price_type = 'catalog_info'` and `company_id IS NULL` is the shared source record for one CNK. A row of that type with a company ID overrides the shared source record for that CNK. The imported columns are retained as source fields: `pp`, `ap`, `btw_code`, `code_vvd`, `code_type`, `code_wett`, `pp_type`, `verkoops_vorm`, `bewaarcode`, `recept_nodig`, and `stup_nr`. `catalogue_source` records the input source name.
+
+`pp` is the public price and `ap` the purchase price. Both use `NUMERIC(12,4)`; zero is a real zero-euro amount. Empty input values become SQL `NULL`. CNKs beginning with `09` are skipped by the importer. CNKs remain text, including leading zeroes. The shared `btw_code` is also copied to the generic `vat_category` field used by existing purchase-price records.
+
+Company-specific versioned price rows (`base_purchase`, `public`, and other existing types) continue to take precedence over the imported values for their respective price type. If there is no company price version for `base_purchase` or `public`, the effective-price helper falls back to `ap` or `pp` from the company-specific catalog row, then the shared row. Only platform operators may insert or change shared rows; approved company users can access their own company rows. Ordinary modules should resolve prices through `grompil_company_product_effective_prices()` and source metadata through `grompil_company_product_catalog_info()`.
+
+Apply `migrations/20261205_100000_prod_cnk_info_prices.sql` once to an existing database. To load or refresh the source CSV, run `bash scripts/import_prod_cnk_info.sh path/to/prod_cnk_info.csv` from the project directory, adding normal `psql` connection options after the CSV path if needed. The script uses a temporary staging table, validates the seven-digit CNK and numeric formats, rejects duplicate non-09 CNKs, skips the 09 range, and upserts the shared rows. It preserves `0.0000` as zero while empty prices remain NULL. The CSV itself can stay outside the repository.
 
 Shared read/write entry points for later modules are in `includes/company_products.php`: `grompil_company_product_catalog_search()` searches the common catalog and returns CNK, description, and available package display; other helpers find a company CNK, calculate stock for the whole item or a location, resolve price versions for a date, and append a stock movement. New modules should call these helpers instead of maintaining separate catalog, stock, or price logic.
 
@@ -65,7 +75,7 @@ After reviewing the generated UTF-8 CSV, load it into the shared table, for exam
 
 ## Database and translation workflow
 
-For an existing database, back it up and apply `migrations/20261202_183215_company_product_management.sql`, `migrations/20261204_103246_company_purchasing_foundation.sql`, `migrations/20261204_110033_dispensing_stock_movements.sql`, and `migrations/20261204_111512_whole_stock_quantities.sql` in that order as a database administrator before deploying these data changes. The final migration stops if it finds fractional stock/order counts, so those rows can be reviewed instead of silently rounded. The migrations enable tenant row-level security and grant the detected application role access. New databases receive the same structure from `schema.sql`.
+For an existing database, back it up and apply `migrations/20261202_183215_company_product_management.sql`, `migrations/20261204_103246_company_purchasing_foundation.sql`, `migrations/20261204_110033_dispensing_stock_movements.sql`, `migrations/20261204_111512_whole_stock_quantities.sql`, and `migrations/20261205_100000_prod_cnk_info_prices.sql` in that order as a database administrator before deploying these data changes. The whole-stock migration stops if it finds fractional stock/order counts, so those rows can be reviewed instead of silently rounded. The migrations enable tenant row-level security and grant the detected application role access. New databases receive the same structure from `schema.sql`.
 
 After deploying the language files, open **Vertalingen beheren**, import missing texts, and publish the language files. Then sign in as a company administrator and use **Artikelbeheer** from the dashboard. Dispensing users can open the read-only **Voorraad / Bestelrol** from the dispensing screen; company product setup remains available to administrators. No catalog source is required to exercise manual CNK entry; catalog search results depend on which source catalogs are installed and populated.
 

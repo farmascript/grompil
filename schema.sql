@@ -2248,11 +2248,24 @@ CREATE INDEX IF NOT EXISTS st_company_product_stock_movements_balance_idx
 
 CREATE TABLE IF NOT EXISTS dt_company_product_prices (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id BIGINT NOT NULL,
-    company_product_id BIGINT NOT NULL,
+    company_id BIGINT,
+    company_product_id BIGINT,
+    cnk VARCHAR(7) NOT NULL CHECK (cnk ~ '^[0-9]{7}$'),
     price_type VARCHAR(32) NOT NULL
-        CHECK (price_type IN ('base_purchase', 'public', 'public_maximum', 'other')),
-    amount NUMERIC(12,4) NOT NULL CHECK (amount >= 0),
+        CHECK (price_type IN ('base_purchase', 'public', 'public_maximum', 'other', 'catalog_info')),
+    amount NUMERIC(12,4) CHECK (amount IS NULL OR amount >= 0),
+    pp NUMERIC(12,4) CHECK (pp IS NULL OR pp >= 0),
+    ap NUMERIC(12,4) CHECK (ap IS NULL OR ap >= 0),
+    btw_code TEXT,
+    code_vvd TEXT,
+    code_type TEXT,
+    code_wett TEXT,
+    pp_type TEXT,
+    verkoops_vorm TEXT,
+    bewaarcode TEXT,
+    recept_nodig TEXT,
+    stup_nr TEXT,
+    catalogue_source VARCHAR(100) NOT NULL DEFAULT '',
     currency_code CHAR(3) NOT NULL DEFAULT 'EUR',
     vat_category VARCHAR(40) NOT NULL DEFAULT '',
     price_origin VARCHAR(24) NOT NULL DEFAULT 'company'
@@ -2262,12 +2275,18 @@ CREATE TABLE IF NOT EXISTS dt_company_product_prices (
     valid_from DATE NOT NULL DEFAULT CURRENT_DATE,
     valid_until DATE,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_by_user_code VARCHAR(6) NOT NULL REFERENCES bt_users(user_code) ON DELETE RESTRICT,
+    created_by_user_code VARCHAR(6) REFERENCES bt_users(user_code) ON DELETE RESTRICT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     FOREIGN KEY (company_id, company_product_id)
         REFERENCES ct_company_products(company_id, id) ON DELETE RESTRICT,
     CHECK (valid_until IS NULL OR valid_until >= valid_from),
-    CHECK (price_type = 'base_purchase' OR supplier_name = '')
+    CHECK (price_type = 'base_purchase' OR supplier_name = ''),
+    CHECK ((price_type = 'catalog_info' AND amount IS NULL)
+        OR (price_type <> 'catalog_info' AND amount IS NOT NULL)),
+    CHECK (price_type = 'catalog_info' OR (company_id IS NOT NULL AND company_product_id IS NOT NULL)),
+    CHECK (price_type <> 'catalog_info' OR company_product_id IS NULL),
+    CHECK (price_type <> 'catalog_info' OR created_by_user_code IS NULL OR company_id IS NOT NULL),
+    CHECK (price_type = 'catalog_info' OR created_by_user_code IS NOT NULL)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS dt_company_product_prices_active_uidx
     ON dt_company_product_prices (
@@ -2275,6 +2294,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS dt_company_product_prices_active_uidx
     ) WHERE is_active;
 CREATE INDEX IF NOT EXISTS dt_company_product_prices_history_idx
     ON dt_company_product_prices (company_id, company_product_id, price_type, valid_from DESC, id DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS dt_company_product_prices_shared_catalog_uidx
+    ON dt_company_product_prices (cnk)
+    WHERE price_type = 'catalog_info' AND company_id IS NULL AND is_active;
+CREATE UNIQUE INDEX IF NOT EXISTS dt_company_product_prices_company_catalog_uidx
+    ON dt_company_product_prices (company_id, cnk)
+    WHERE price_type = 'catalog_info' AND company_id IS NOT NULL AND is_active;
+CREATE INDEX IF NOT EXISTS dt_company_product_prices_catalog_lookup_idx
+    ON dt_company_product_prices (cnk, company_id)
+    WHERE price_type = 'catalog_info' AND is_active;
 
 COMMENT ON TABLE ct_company_products IS
     'Sparse company-specific product associations. A row is created only when a company manages the CNK.';
@@ -2305,7 +2333,15 @@ COMMENT ON COLUMN dt_company_product_stock_settings.reorder_threshold IS
 COMMENT ON COLUMN dt_company_product_stock_settings.order_quantity IS
     'Whole-unit default quantity to order.';
 COMMENT ON TABLE dt_company_product_prices IS
-    'Versioned company product prices with type, origin, VAT category and legal restrictions.';
+    'Versioned company price overrides and shared CNK price/catalog information in one table. Shared rows use company_id NULL; company rows take precedence.';
+COMMENT ON COLUMN dt_company_product_prices.pp IS
+    'Public price imported from prod_cnk_info.csv; 0.0000 is a real zero price, not missing data.';
+COMMENT ON COLUMN dt_company_product_prices.ap IS
+    'Purchase price imported from prod_cnk_info.csv; 0.0000 is a real zero price, not missing data.';
+COMMENT ON COLUMN dt_company_product_prices.btw_code IS
+    'Original btw field from prod_cnk_info.csv, preserved as source data.';
+COMMENT ON COLUMN dt_company_product_prices.catalogue_source IS
+    'Source identifier for imported catalog information, for example prod_cnk_info.csv.';
 
 DO $$
 DECLARE table_name TEXT;
@@ -2317,8 +2353,7 @@ BEGIN
         'ct_purchase_orders',
         'dt_purchase_order_lines',
         'dt_company_product_locations',
-        'st_company_product_stock_movements',
-        'dt_company_product_prices'
+        'st_company_product_stock_movements'
     ] LOOP
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', table_name);
         EXECUTE format('DROP POLICY IF EXISTS %I ON %I', table_name || '_company_scope', table_name);
@@ -2345,6 +2380,78 @@ BEGIN
     END LOOP;
 END;
 $$;
+
+ALTER TABLE dt_company_product_prices ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS dt_company_product_prices_company_scope ON dt_company_product_prices;
+DROP POLICY IF EXISTS dt_company_product_prices_select ON dt_company_product_prices;
+DROP POLICY IF EXISTS dt_company_product_prices_insert ON dt_company_product_prices;
+DROP POLICY IF EXISTS dt_company_product_prices_update ON dt_company_product_prices;
+CREATE POLICY dt_company_product_prices_select ON dt_company_product_prices
+    FOR SELECT
+    USING (
+        company_id IS NULL
+        OR (
+            company_id = NULLIF(current_setting('grompil.company_id', true), '')::BIGINT
+            AND (
+                current_setting('grompil.platform_operator', true) = 'true'
+                OR EXISTS (
+                    SELECT 1 FROM ct_company_users user_company
+                    WHERE user_company.company_id = dt_company_product_prices.company_id
+                      AND user_company.user_code = NULLIF(current_setting('grompil.user_code', true), '')
+                      AND user_company.is_active AND user_company.approval_status = 'approved'
+                )
+            )
+        )
+    );
+CREATE POLICY dt_company_product_prices_insert ON dt_company_product_prices
+    FOR INSERT
+    WITH CHECK (
+        (company_id IS NULL AND current_setting('grompil.platform_operator', true) = 'true')
+        OR (
+            company_id = NULLIF(current_setting('grompil.company_id', true), '')::BIGINT
+            AND (
+                current_setting('grompil.platform_operator', true) = 'true'
+                OR EXISTS (
+                    SELECT 1 FROM ct_company_users user_company
+                    WHERE user_company.company_id = dt_company_product_prices.company_id
+                      AND user_company.user_code = NULLIF(current_setting('grompil.user_code', true), '')
+                      AND user_company.is_active AND user_company.approval_status = 'approved'
+                )
+            )
+        )
+    );
+CREATE POLICY dt_company_product_prices_update ON dt_company_product_prices
+    FOR UPDATE
+    USING (
+        (company_id IS NULL AND current_setting('grompil.platform_operator', true) = 'true')
+        OR (
+            company_id = NULLIF(current_setting('grompil.company_id', true), '')::BIGINT
+            AND (
+                current_setting('grompil.platform_operator', true) = 'true'
+                OR EXISTS (
+                    SELECT 1 FROM ct_company_users user_company
+                    WHERE user_company.company_id = dt_company_product_prices.company_id
+                      AND user_company.user_code = NULLIF(current_setting('grompil.user_code', true), '')
+                      AND user_company.is_active AND user_company.approval_status = 'approved'
+                )
+            )
+        )
+    )
+    WITH CHECK (
+        (company_id IS NULL AND current_setting('grompil.platform_operator', true) = 'true')
+        OR (
+            company_id = NULLIF(current_setting('grompil.company_id', true), '')::BIGINT
+            AND (
+                current_setting('grompil.platform_operator', true) = 'true'
+                OR EXISTS (
+                    SELECT 1 FROM ct_company_users user_company
+                    WHERE user_company.company_id = dt_company_product_prices.company_id
+                      AND user_company.user_code = NULLIF(current_setting('grompil.user_code', true), '')
+                      AND user_company.is_active AND user_company.approval_status = 'approved'
+                )
+            )
+        )
+    );
 
 DO $$
 DECLARE app_role NAME;

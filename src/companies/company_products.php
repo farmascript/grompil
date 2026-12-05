@@ -354,9 +354,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $inserted = $closed && (bool) db_query_params(
                     'company_products.add_price',
                     'INSERT INTO dt_company_product_prices (
-                        company_id, company_product_id, price_type, amount, vat_category, price_origin,
+                        company_id, company_product_id, cnk, price_type, amount, vat_category, price_origin,
                         supplier_name, legal_restrictions, valid_from, created_by_user_code
-                     ) SELECT $1, cp.id, $3, $4::NUMERIC, $5, $6, $7, $8, $9::DATE, $10
+                     ) SELECT $1, cp.id, cp.cnk, $3, $4::NUMERIC, $5, $6, $7, $8, $9::DATE, $10
                        FROM ct_company_products cp WHERE cp.company_id=$1 AND cp.id=$2',
                     [$companyId, $postedProductId, $priceType, $amount, $vatCategory, $priceOrigin, $supplierName, $restrictions, $validFrom, $userCode]
                 );

@@ -86,7 +86,8 @@ try {
                 COALESCE(catalog.package_display, ''),
                 GREATEST(COALESCE(NULLIF(settings.order_quantity, 0),
                     GREATEST(COALESCE(settings.reorder_threshold, 0) - COALESCE(stock.balance, 0), 1)), 1)::BIGINT,
-                price.amount, COALESCE(price.vat_category, '')
+                COALESCE(company_price.amount, catalog_price.ap),
+                COALESCE(NULLIF(company_price.vat_category, ''), catalog_price.btw_code, '')
          FROM ct_company_products cp
          LEFT JOIN ({$catalogSql}) catalog ON catalog.cnk=cp.cnk
          LEFT JOIN dt_company_product_stock_settings settings
@@ -102,7 +103,17 @@ try {
               AND price_type='base_purchase' AND is_active AND valid_from <= CURRENT_DATE
               AND (valid_until IS NULL OR valid_until >= CURRENT_DATE)
             ORDER BY valid_from DESC, id DESC LIMIT 1
-         ) price ON TRUE
+         ) company_price ON TRUE
+         LEFT JOIN LATERAL (
+            SELECT ap, btw_code FROM dt_company_product_prices
+            WHERE cnk=cp.cnk AND price_type='catalog_info' AND is_active
+              AND (company_id=cp.company_id OR company_id IS NULL)
+              AND valid_from <= CURRENT_DATE
+              AND (valid_until IS NULL OR valid_until >= CURRENT_DATE)
+            ORDER BY CASE WHEN company_id=cp.company_id THEN 0 ELSE 1 END,
+                     valid_from DESC, id DESC
+            LIMIT 1
+         ) catalog_price ON TRUE
          WHERE cp.company_id=$1 AND cp.is_active
            AND COALESCE(stock.balance, 0) <= COALESCE(settings.reorder_threshold, 0)
            AND (settings.preferred_wholesaler_company_id IS NULL OR settings.preferred_wholesaler_company_id=$3)

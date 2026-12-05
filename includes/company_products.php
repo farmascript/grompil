@@ -318,23 +318,92 @@ function grompil_company_product_stock_balance(int $companyId, int $companyProdu
 }
 
 /**
- * Return the price versions applicable on a given date.
+ * Resolve the shared or company-specific source-data row for a CNK.
+ * A company row replaces the shared catalog row for all imported source fields.
+ *
+ * @param int $companyId Tenant identifier.
+ * @param string $cnk Seven-digit CNK.
+ * @param ?string $date ISO date; defaults to today.
+ * @return ?array<string, string|null>
+ */
+function grompil_company_product_catalog_info(int $companyId, string $cnk, ?string $date = null): ?array
+{
+    $date ??= date('Y-m-d');
+    $result = db_query_params(
+        'company_products.catalog_info',
+        'SELECT id::TEXT, company_id::TEXT, cnk, pp::TEXT, ap::TEXT, btw_code,
+                code_vvd, code_type, code_wett, pp_type, verkoops_vorm,
+                bewaarcode, recept_nodig, stup_nr, catalogue_source,
+                valid_from::TEXT, valid_until::TEXT
+         FROM dt_company_product_prices
+         WHERE cnk=$2 AND price_type=\'catalog_info\' AND is_active
+           AND (company_id=$1 OR company_id IS NULL)
+           AND valid_from <= $3::DATE AND (valid_until IS NULL OR valid_until >= $3::DATE)
+         ORDER BY CASE WHEN company_id=$1 THEN 0 ELSE 1 END, valid_from DESC, id DESC
+         LIMIT 1',
+        [$companyId, $cnk, $date]
+    );
+    $row = $result ? pg_fetch_assoc($result) : false;
+    return is_array($row) ? $row : null;
+}
+
+/**
+ * Return the price versions applicable on a given date, with company prices
+ * taking precedence over the company's CNK override and shared catalog values.
  *
  * @param int $companyId Tenant identifier.
  * @param int $companyProductId Company product identifier.
  * @param ?string $date ISO date; defaults to today.
- * @return list<array<string, string>>
+ * @return list<array<string, string|null>>
  */
 function grompil_company_product_effective_prices(int $companyId, int $companyProductId, ?string $date = null): array
 {
     $date ??= date('Y-m-d');
     $result = db_query_params(
         'company_products.effective_prices',
-        'SELECT id, price_type, amount::TEXT, currency_code, vat_category, price_origin,
-                supplier_name, legal_restrictions, valid_from::TEXT, valid_until::TEXT
-         FROM dt_company_product_prices
-         WHERE company_id=$1 AND company_product_id=$2 AND is_active
-           AND valid_from <= $3::DATE AND (valid_until IS NULL OR valid_until >= $3::DATE)
+        'WITH company_prices AS (
+            SELECT id, price_type, amount, currency_code, vat_category, price_origin,
+                   supplier_name, legal_restrictions, valid_from, valid_until
+            FROM dt_company_product_prices
+            WHERE company_id=$1 AND company_product_id=$2 AND price_type <> \'catalog_info\'
+              AND is_active AND valid_from <= $3::DATE
+              AND (valid_until IS NULL OR valid_until >= $3::DATE)
+         ), catalog_data AS (
+            SELECT catalog.id, catalog.pp, catalog.ap, catalog.btw_code,
+                   catalog.valid_from, catalog.valid_until
+            FROM dt_company_product_prices catalog
+            JOIN ct_company_products product ON product.company_id=$1
+                AND product.id=$2 AND product.cnk=catalog.cnk
+            WHERE catalog.price_type=\'catalog_info\' AND catalog.is_active
+              AND (catalog.company_id=$1 OR catalog.company_id IS NULL)
+              AND catalog.valid_from <= $3::DATE
+              AND (catalog.valid_until IS NULL OR catalog.valid_until >= $3::DATE)
+            ORDER BY CASE WHEN catalog.company_id=$1 THEN 0 ELSE 1 END,
+                     catalog.valid_from DESC, catalog.id DESC
+            LIMIT 1
+         ), effective_prices AS (
+            SELECT id, price_type, amount::TEXT AS amount, currency_code, vat_category, price_origin,
+                   supplier_name, legal_restrictions, valid_from::TEXT AS valid_from,
+                   valid_until::TEXT AS valid_until
+            FROM company_prices
+            UNION ALL
+            SELECT catalog_data.id, \'public\', catalog_data.pp::TEXT, \'EUR\',
+                   COALESCE(catalog_data.btw_code, \'\'), \'catalogue\', \'\', \'\',
+                   catalog_data.valid_from::TEXT, catalog_data.valid_until::TEXT
+            FROM catalog_data
+            WHERE catalog_data.pp IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM company_prices WHERE price_type=\'public\')
+            UNION ALL
+            SELECT catalog_data.id, \'base_purchase\', catalog_data.ap::TEXT, \'EUR\',
+                   COALESCE(catalog_data.btw_code, \'\'), \'catalogue\', \'\', \'\',
+                   catalog_data.valid_from::TEXT, catalog_data.valid_until::TEXT
+            FROM catalog_data
+            WHERE catalog_data.ap IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM company_prices WHERE price_type=\'base_purchase\')
+         )
+         SELECT id, price_type, amount, currency_code, vat_category, price_origin,
+                supplier_name, legal_restrictions, valid_from, valid_until
+         FROM effective_prices
          ORDER BY price_type, lower(supplier_name), valid_from DESC, id DESC',
         [$companyId, $companyProductId, $date]
     );
