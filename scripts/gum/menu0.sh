@@ -13,9 +13,9 @@ errorLogFile="$HOME/grompil_test/error_log"
 	txtExit=$(printf '\033[38;5;%smexit\033[39m' "$colorTxtChoice")
 
     if logGrootte=$(stat -c '%s' -- "$errorLogFile" 2>/dev/null); then
-        logOptie="$txtLog - $errorLogFile ($logGrootte bytes)"
+        logOptie="$txtLog [$errorLogFile ($logGrootte bytes)]"
     else
-        logOptie="$txtLog - $errorLogFile (niet beschikbaar)"
+        logOptie="$txtLog [$errorLogFile (niet beschikbaar)]"
     fi
 
 # safety test
@@ -26,7 +26,8 @@ fi
 
 
 
-while true; do
+while true; 
+do
     clear
 
     # splash banner
@@ -38,14 +39,14 @@ while true; do
 
 
     if ! keuze=$(gum choose --header 'Kies een actie' --label-delimiter '|' \
-        "$logOptie|toon log" \
-		"exit|$txtExit"); \
+        "$logOptie|toonLog" \
+		"$txtExit|exit 0"); \
 		then
         continue
     fi
 
     case "$keuze" in
-        'toon log')
+        'toonLog')
             if ! tail -n 40 -- "$errorLogFile"; then
                 printf 'Het logbestand kon niet worden gelezen.\n' >&2
             fi
