@@ -823,6 +823,7 @@
             const manageUrl = new URL(patientInput?.dataset.caregiverManageUrl || '', window.location.href);
             if (!patientInput?.dataset.caregiverManageUrl) throw new Error('Caregiver management unavailable');
             manageUrl.searchParams.set('return_to_dispense', '1');
+            manageUrl.searchParams.set('new_for_dispense', '1');
             manageUrl.searchParams.set('return_riziv', rizivNumber);
             window.location.assign(manageUrl.href);
         } catch {
@@ -1134,6 +1135,7 @@
                             addPrescriber.textContent = searchInput.dataset.addLabel;
                             if (hasManageAccess) {
                                 const manageUrl = new URL(searchInput.dataset.manageUrl, window.location.href);
+                                manageUrl.searchParams.set('new_for_dispense', '1');
                                 if (searchInput === newPrescriptionCaregiverInput) {
                                     manageUrl.searchParams.set('return_to_dispense', '1');
                                     if (pendingPrescriptionStatusKey) {

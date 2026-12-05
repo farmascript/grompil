@@ -918,6 +918,7 @@ $patientEditButtonHtml = '';
 $patientProfileButtonHtml = '';
 $patientProfileModalHtml = '';
 $caregiverManageUrl = grompil_can_access_module('mb_caregivers.php', $currentUser, $company)
+    || ($company !== null && has_company_permission('pharmacy.dispense', $company, $currentUser))
     ? fn_appBaseHref() . 'mb_caregivers.php' : '';
 $patientProfile = [
     'fixed_caregiver_code' => '', 'fixed_caregiver_name' => '', 'is_home_pharmacist' => false,

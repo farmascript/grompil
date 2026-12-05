@@ -2,10 +2,11 @@
 <div class="mb-4">
     <h1 class="h2">@caregivers_title@</h1>
     <p class="text-secondary">@caregivers_intro@</p>
+    @_caregivers_return_link_html@
 </div>
 @_caregivers_message_html@
 <div class="row g-4">
-    <div class="col-12 col-xl-4">
+    <div class="@caregivers_search_column_class@">
         <section class="card shadow-sm mb-3">
             <div class="card-body">
                 @_caregivers_search_html@
@@ -13,7 +14,7 @@
             </div>
         </section>
     </div>
-    <div class="col-12 col-xl-8">
+    <div class="@caregivers_form_column_class@">
         @_caregivers_identity_html@
         @_caregivers_details_html@
     </div>

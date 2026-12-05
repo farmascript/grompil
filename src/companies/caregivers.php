@@ -96,9 +96,12 @@ if ($company === null && $isPlatformOperator) {
 }
 $globalScope = $company === null && $isPlatformOperator;
 $isLookupRequest = ($_GET['ajax'] ?? '') === 'search';
+$newForDispense = (string) ($_GET['new_for_dispense'] ?? $_POST['new_for_dispense'] ?? '') === '1';
 $canManageCaregivers = grompil_can_access_module('mb_caregivers.php', $actor, $company);
 $canLookupCaregivers = $isLookupRequest && $company !== null && has_company_permission('pharmacy.dispense', $company, $actor);
-if (!$canManageCaregivers && !$canLookupCaregivers) {
+$canCreateCaregiverFromDispense = $newForDispense && !$isLookupRequest && $company !== null
+    && has_company_permission('pharmacy.dispense', $company, $actor);
+if (!$canManageCaregivers && !$canLookupCaregivers && !$canCreateCaregiverFromDispense) {
     grompil_show_error(403, 40152, fn_t('access_denied'), 'Geen toegang');
 }
 $companyId = $company === null ? null : (int) $company['id'];
@@ -235,6 +238,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = is_scalar($_POST['action'] ?? null) ? (string) $_POST['action'] : '';
     $postedCode = strtoupper(trim((string) ($_POST['caregiver_code'] ?? '')));
     $postedCode = preg_match('/^[A-Z0-9]{3}[A-Z0-9]{3}$/', $postedCode) === 1 ? $postedCode : '';
+    if ($canCreateCaregiverFromDispense && ($action !== 'save_caregiver' || $postedCode !== '')) {
+        grompil_show_error(403, 40152, fn_t('access_denied'), 'Geen toegang');
+    }
     $success = false;
     $transactionActive = false;
 
@@ -256,6 +262,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $identifierIssuer = trim((string) ($_POST['issuer'] ?? ''));
             $hasIdentifier = $identifierValue !== '';
             $validTypes = ['physician', 'dentist', 'veterinarian', 'midwife', 'other'];
+            if ($canCreateCaregiverFromDispense) {
+                $validTypes = ['physician', 'dentist'];
+            }
             if ($lastName === '' || !in_array($type, $validTypes, true)) {
                 $messageKey = 'caregivers_invalid';
             } elseif ($hasIdentifier && !in_array($identifierType, ['riziv', 'veterinary', 'professional', 'other'], true)) {
@@ -512,6 +521,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $returnParameters = [];
         if ($selectedCode !== '') $returnParameters['code'] = $selectedCode;
         elseif ($query !== '') $returnParameters['q'] = $query;
+        if ($canCreateCaregiverFromDispense) $returnParameters['new_for_dispense'] = '1';
         if ($action === 'save_caregiver' && $postedCode === '' && $returnToDispense) {
             $returnParameters['return_to_dispense'] = '1';
             if ($returnDispenseStatus !== '') $returnParameters['return_status'] = $returnDispenseStatus;
@@ -557,7 +567,7 @@ try {
 }
 
 $selected = null;
-if ($selectedCode !== '') {
+if ($selectedCode !== '' && !$canCreateCaregiverFromDispense) {
     try {
         $result = db_query_params('caregivers.load',
             'SELECT bc.*, (bc.owner_company_id=$2 OR $3::boolean) AS is_editable FROM bt_caregivers bc
@@ -570,12 +580,14 @@ if ($selectedCode !== '') {
 
 $caregiverCount = 0;
 try {
-    $countResult = db_query_params('caregivers.count',
-        'SELECT COUNT(*) AS caregiver_count FROM bt_caregivers
-         WHERE (owner_company_id IS NULL OR owner_company_id=$1) AND is_active',
-        [$companyId]);
-    if ($countResult && ($countRow = pg_fetch_assoc($countResult))) {
-        $caregiverCount = (int) $countRow['caregiver_count'];
+    if (!$canCreateCaregiverFromDispense) {
+        $countResult = db_query_params('caregivers.count',
+            'SELECT COUNT(*) AS caregiver_count FROM bt_caregivers
+             WHERE (owner_company_id IS NULL OR owner_company_id=$1) AND is_active',
+            [$companyId]);
+        if ($countResult && ($countRow = pg_fetch_assoc($countResult))) {
+            $caregiverCount = (int) $countRow['caregiver_count'];
+        }
     }
 } catch (GrompilDatabaseQueryException) { $caregiverCount = 0; }
 
@@ -598,7 +610,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['action'] ?? '') ==
     ]);
 }
 $typeOptions = '';
-foreach ($caregiverTypes as $key => $translationKey) {
+foreach (($canCreateCaregiverFromDispense
+    ? array_intersect_key($caregiverTypes, ['physician' => true, 'dentist' => true])
+    : $caregiverTypes) as $key => $translationKey) {
     $typeOptions .= '<option value="' . e($key) . '"' . (($caregiverFormValues['caregiver_type_key'] ?? 'physician') === $key ? ' selected' : '') . '>' . e(fn_t($translationKey)) . '</option>';
 }
 $identifierTypeOptions = '';
@@ -606,9 +620,16 @@ foreach ($identifierTypes as $key => $labelKey) {
     $identifierTypeOptions .= '<option value="' . e($key) . '"' . (($caregiverFormValues['identifier_type_key'] ?? 'riziv') === $key ? ' selected' : '') . '>' . e(fn_t($labelKey)) . '</option>';
 }
 $caregiverLastAutofocus = $selected === null && $messageKey === '' ? ' autofocus' : '';
+$caregiverFormQuery = [];
+if ($query !== '' && !$canCreateCaregiverFromDispense) $caregiverFormQuery['q'] = $query;
+if ($canCreateCaregiverFromDispense) $caregiverFormQuery['new_for_dispense'] = '1';
+if ($returnToDispense) $caregiverFormQuery['return_to_dispense'] = '1';
+if ($returnDispenseStatus !== '') $caregiverFormQuery['return_status'] = $returnDispenseStatus;
+$caregiverFormAction = 'mb_caregivers.php' . ($caregiverFormQuery !== [] ? '?' . http_build_query($caregiverFormQuery) : '');
 $identityForm = '<section class="card shadow-sm mb-4"><div class="card-header fw-semibold">' . e(fn_t($selected ? 'caregivers_edit' : 'caregivers_add')) . '</div><div class="card-body">'
-    . '<form method="post" action="mb_caregivers.php' . ($query !== '' ? '?q=' . rawurlencode($query) : '') . '" data-caregiver-riziv-form data-riziv-error="' . e(fn_t('caregivers_invalid_riziv')) . '">' . csrf_field()
+    . '<form method="post" action="' . e($caregiverFormAction) . '" data-caregiver-riziv-form data-riziv-error="' . e(fn_t('caregivers_invalid_riziv')) . '">' . csrf_field()
     . '<input type="hidden" name="action" value="save_caregiver"><input type="hidden" name="caregiver_code" value="' . e((string) ($selected['caregiver_code'] ?? '')) . '">'
+    . '<input type="hidden" name="new_for_dispense" value="' . ($canCreateCaregiverFromDispense ? '1' : '0') . '">'
     . '<input type="hidden" name="return_to_dispense" value="' . ($returnToDispense ? '1' : '0') . '"><input type="hidden" name="return_status" value="' . e($returnDispenseStatus) . '"><input type="hidden" name="return_line_id" value="' . ($returnDispenseLineId > 0 ? (string) $returnDispenseLineId : '') . '">'
     . '<div class="row g-3"><div class="col-md-4"><label class="form-label" for="caregiver-type">' . e(fn_t('caregivers_type')) . '</label><select class="form-select" id="caregiver-type" name="caregiver_type_key" required>' . $typeOptions . '</select></div>'
     . '<div class="col-md-4"><label class="form-label" for="caregiver-last">' . e(fn_t('patient_last_name')) . '</label><input class="form-control" id="caregiver-last" name="name_last" maxlength="160" required value="' . e((string) ($caregiverFormValues['name_last'] ?? '')) . '"' . $caregiverLastAutofocus . '></div>'
@@ -809,14 +830,19 @@ page_start(fn_t('caregivers_title'), $actor);
 echo fn_templateRender('mb_caregivers.html', [
     'caregivers_title' => fn_t('caregivers_title'),
     'caregivers_intro' => fn_t('caregivers_intro'),
+    'caregivers_search_column_class' => $canCreateCaregiverFromDispense ? 'd-none' : 'col-12 col-xl-4',
+    'caregivers_form_column_class' => $canCreateCaregiverFromDispense ? 'col-12' : 'col-12 col-xl-8',
+    '_caregivers_return_link_html' => $canCreateCaregiverFromDispense
+        ? '<a class="btn btn-outline-secondary btn-sm" href="' . e(fn_appBaseHref() . 'dispense.php' . ($returnDispenseStatus !== '' ? '?return_status=' . rawurlencode($returnDispenseStatus) : '')) . '">Terug naar afleveren</a>'
+        : '',
     '_caregivers_message_html' => $messageKey === '' || $successModalHtml !== '' ? '' : '<div class="alert alert-info" role="status">' . e(fn_t($messageKey)) . '</div>',
-    '_caregivers_search_html' => '<form method="get" action="mb_caregivers.php" data-caregiver-search data-search-minimum="3" data-search-hint="' . e(fn_t('caregivers_search_hint')) . '" data-search-empty="' . e(fn_t('caregivers_empty')) . '" data-search-unavailable="' . e(fn_t('caregivers_search_unavailable')) . '">'
+    '_caregivers_search_html' => $canCreateCaregiverFromDispense ? '' : '<form method="get" action="mb_caregivers.php" data-caregiver-search data-search-minimum="3" data-search-hint="' . e(fn_t('caregivers_search_hint')) . '" data-search-empty="' . e(fn_t('caregivers_empty')) . '" data-search-unavailable="' . e(fn_t('caregivers_search_unavailable')) . '">'
         . '<label class="form-label d-flex justify-content-between align-items-center" for="caregiver-query"><span>' . e(fn_t('caregivers_search')) . '</span><span class="badge text-bg-light">' . e(sprintf(fn_t('caregivers_total_count'), (string) $caregiverCount)) . '</span></label>'
         . '<div class="caregiver-search-wrap"><div class="input-group"><input class="form-control" id="caregiver-query" type="search" name="q" value="' . e($query) . '" placeholder="' . e(fn_t('caregivers_search_placeholder')) . '" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="caregiver-search-results" aria-expanded="false"><button class="btn btn-outline-primary" type="submit">' . e(fn_t('caregivers_search_button')) . '</button></div>'
         . '<div class="list-group caregiver-search-results" id="caregiver-search-results" data-caregiver-search-results role="listbox" hidden></div></div><div class="form-text" data-caregiver-search-status aria-live="polite"></div></form>',
-    '_caregivers_add_button_html' => '<a class="btn btn-success mt-3" href="mb_caregivers.php">' . e(fn_t('caregivers_add')) . '</a>',
+    '_caregivers_add_button_html' => $canCreateCaregiverFromDispense ? '' : '<a class="btn btn-success mt-3" href="mb_caregivers.php">' . e(fn_t('caregivers_add')) . '</a>',
     '_caregivers_identity_html' => $identityForm,
-    '_caregivers_details_html' => $detailHtml,
+    '_caregivers_details_html' => $canCreateCaregiverFromDispense ? '' : $detailHtml,
     '_caregivers_success_modal_html' => $successModalHtml,
 ]);
 page_end();
