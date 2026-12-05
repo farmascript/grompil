@@ -520,7 +520,7 @@ if ($orderRoll) {
     $vatTotals = [];
     foreach ($orderTotalsByVat as $vatCode => $vatTotal) {
         $vatAmount = $vatTotal['available'] ? $formatOrderAmount((float) $vatTotal['amount']) : '—';
-        $vatTotals[] = e($vatCode) . ': ' . e($vatAmount);
+        $vatTotals[] = e((string) $vatCode) . ': ' . e($vatAmount);
     }
     $orderTotalsSummaryHtml = '<div class="small d-flex align-items-center gap-3 flex-wrap justify-content-end" data-order-totals>'
         . ($vatTotals !== [] ? '<span>' . implode(' - ', $vatTotals) . '</span>' : '')
