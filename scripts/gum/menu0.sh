@@ -19,12 +19,18 @@ while true; do
         --align center --width 50 --margin "1 2" --padding "1 2" \
         'Welkom bij gromPil!'
 
-    if ! keuze=$(gum choose --header 'Kies een actie' 'toon log' 'exit'); then
+    if logGrootte=$(stat -c '%s' -- "$errorLogFile" 2>/dev/null); then
+        logOptie="toon log - $errorLogFile ($logGrootte bytes)"
+    else
+        logOptie="toon log - $errorLogFile (niet beschikbaar)"
+    fi
+
+    if ! keuze=$(gum choose --header 'Kies een actie' "$logOptie" 'exit'); then
         continue
     fi
 
     case "$keuze" in
-        'toon log')
+        "$logOptie")
             if ! tail -n 40 -- "$errorLogFile"; then
                 printf 'Het logbestand kon niet worden gelezen.\n' >&2
             fi
