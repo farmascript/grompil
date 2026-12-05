@@ -1309,6 +1309,7 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     'dispense_customer_profile_endpoint' => fn_appBaseHref() . 'dispense.php?customer_profile_api=1',
     'dispense_remove' => fn_t('delete'),
     'dispense_price_unavailable' => fn_t('dispense_price_unavailable'),
+    'dispense_public_price_total' => fn_t('dispense_public_price_total'),
     'dispense_logged_in' => fn_t('dispense_logged_in'),
     'dispense_prescriptions' => fn_t('dispense_prescriptions'),
     'dispense_orders' => fn_t('dispense_orders'),

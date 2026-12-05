@@ -1187,6 +1187,7 @@ $arrSubst = array (
   'dispensing_prescriber_continue' => 'Continue with prescription',
   'dispensing_prescriber_add' => 'Add prescriber',
   'dispense_price_unavailable' => 'Demo prices from 2020',
+  'dispense_public_price_total' => 'Total public price: {amount}',
   'dispense_working_user' => 'Pharmacy staff',
   'dispense_logged_in' => 'Secure work session',
   'dispense_prescriptions' => 'Prescriptions',

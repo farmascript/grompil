@@ -110,12 +110,17 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
             $productName = trim(preg_replace('/[\s\p{Z}]+/u', ' ', $productName) ?? $productName);
             $package = trim(preg_replace('/[\s\p{Z}]+/u', ' ', $package) ?? $package);
             $productDescription = trim($productName . ' ' . $package);
+            $publicPriceValue = trim((string) ($line['public_price'] ?? ''));
+            $publicPrice = $publicPriceValue !== '' && is_numeric($publicPriceValue)
+                ? number_format((float) $publicPriceValue, 2, '.', '') . '€'
+                : '';
             $items[] = [
                 'segments' => [
-                    ['text' => (string) ($line['statusShortCode'] ?? '')],
-                    ['text' => ' · ' . (string) ($line['cnk'] ?? '')],
-                    ['text' => ' · ' . $quantity . ' · '],
-                    ['text' => $productDescription, 'bold' => true],
+                    ['text' => (string) ($line['statusShortCode'] ?? ''), 'x' => $margin],
+                    ['text' => ' · ' . (string) ($line['cnk'] ?? ''), 'x' => $margin + 15],
+                    ['text' => ' · ' . $quantity, 'x' => $margin + 60],
+                    ['text' => str_pad($publicPrice, 10, ' ', STR_PAD_LEFT), 'x' => $margin + 85],
+                    ['text' => $productDescription, 'bold' => true, 'x' => $margin + 128],
                 ],
                 'size' => 8,
             ];
@@ -148,6 +153,7 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
             }
             $x = $margin;
             foreach ($segments as $segment) {
+                if (isset($segment['x'])) $x = (float) $segment['x'];
                 $encoded = iconv('UTF-8', 'Windows-1252//TRANSLIT', (string) $segment['text']);
                 if ($encoded === false) $encoded = preg_replace('/[^\x20-\x7E]/', '?', (string) $segment['text']) ?? '';
                 $encoded = str_replace(['\\', '(', ')', "\r", "\n"], ['\\\\', '\\(', '\\)', '', ''], $encoded);

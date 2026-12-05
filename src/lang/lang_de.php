@@ -1187,6 +1187,7 @@ $arrSubst = array (
   'dispensing_prescriber_continue' => 'Mit dem Rezept fortfahren',
   'dispensing_prescriber_add' => 'Verordnende Person hinzufügen',
   'dispense_price_unavailable' => 'Demo-Preise von 2020',
+  'dispense_public_price_total' => 'Gesamter Verkaufspreis: {amount}',
   'dispense_working_user' => 'Apothekenpersonal',
   'dispense_logged_in' => 'Geschützte Arbeitssitzung',
   'dispense_prescriptions' => 'Rezepte',

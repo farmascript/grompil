@@ -262,6 +262,7 @@
     const summary = document.querySelector('[data-basket-summary]');
     const partySelector = document.querySelector('[data-dispense-parties]');
     const activePartyLabel = document.querySelector('[data-dispense-active-party]');
+    const publicPriceTotalTemplate = document.querySelector('[data-public-price-total-template]');
     const sessionReferenceLabel = document.querySelector('[data-session-reference]');
     const copySessionButton = document.querySelector('[data-copy-session]');
     const closeDispensingButton = document.querySelector('[data-close-dispensing]');
@@ -692,6 +693,7 @@
         caregiverContinue: page.dataset.textCaregiverContinue,
         caregiverSelected: page.dataset.textCaregiverSelected,
         caregiverAdd: page.dataset.textCaregiverAdd,
+        publicPriceTotal: publicPriceTotalTemplate?.textContent || 'Totaal PP: {amount}',
         caregiverKeepForDispensing: page.dataset.textCaregiverKeepForDispensing,
         newPrescription: page.dataset.textNewPrescription,
         prescriptionKeepCaregiver: page.dataset.textPrescriptionKeepCaregiver,
@@ -1460,6 +1462,26 @@
             newPrescriptionButton.addEventListener('click', openNewPrescriptionModal);
             activePartyLabel.append(newPrescriptionButton);
         }
+        const allProducts = Array.from(basket.values());
+        if (allProducts.length > 0) {
+            let totalCents = 0;
+            let hasAllPrices = true;
+            for (const product of allProducts) {
+                const price = String(product.public_price ?? '').trim();
+                const quantity = Number.parseInt(product.quantity, 10);
+                const numericPrice = price === '' ? Number.NaN : Number(price);
+                if (!Number.isFinite(numericPrice) || !Number.isInteger(quantity) || quantity < 1) {
+                    hasAllPrices = false;
+                    break;
+                }
+                totalCents += Math.round(numericPrice * 100) * quantity;
+            }
+            const priceTotal = document.createElement('span');
+            priceTotal.className = 'dispense-price-total ms-auto';
+            const amount = hasAllPrices ? formatPublicPrice((totalCents / 100).toFixed(2)) : '—';
+            priceTotal.textContent = String(t.publicPriceTotal || 'Totaal PP: {amount}').replace('{amount}', amount);
+            activePartyLabel.append(priceTotal);
+        }
         activePartyLabel.className = 'dispense-active-party';
     }
 
@@ -1807,6 +1829,7 @@
         rows.replaceChildren();
         const allProducts = Array.from(basket.values());
         const products = allProducts.filter((product) => Number(product.party_id) === activePartyId);
+        renderActivePartyLabel();
         count.textContent = String(products.length);
         summary.textContent = t.productCount.replace('{count}', String(products.length));
         if (closeDispensingButton) {

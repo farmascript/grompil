@@ -1187,6 +1187,7 @@ $arrSubst = array (
   'dispensing_prescriber_continue' => 'Doorgaan met voorschrift',
   'dispensing_prescriber_add' => 'Voorschrijver toevoegen',
   'dispense_price_unavailable' => 'demo prijzen van 2020',
+  'dispense_public_price_total' => 'Totaal PP: {amount}',
   'dispense_working_user' => 'Apotheekmedewerker',
   'dispense_logged_in' => 'Beveiligde werksessie',
   'dispense_prescriptions' => 'Voorschriften',
