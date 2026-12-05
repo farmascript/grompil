@@ -224,7 +224,7 @@ function grompil_company_product_find(int $companyId, string $cnk): ?array
  *
  * @param int $companyId Tenant identifier.
  * @param array $cnks CNKs from the catalog results.
- * @return array<string, array{stock: string, locations: string, order_quantity: string, order_wholesaler: string, order_date: string, order_time: string}>
+ * @return array<string, array{stock: string, locations: string, public_price: string, order_quantity: string, order_wholesaler: string, order_date: string, order_time: string}>
  */
 function grompil_company_product_dispensing_info(int $companyId, array $cnks): array
 {
@@ -236,31 +236,35 @@ function grompil_company_product_dispensing_info(int $companyId, array $cnks): a
         return [];
     }
 
-    $params = [$companyId];
-    $placeholders = [];
+    $params = [$companyId, date('Y-m-d')];
+    $requestedCnks = [];
     foreach ($cnks as $cnk) {
         $params[] = $cnk;
-        $placeholders[] = '$' . count($params);
+        $requestedCnks[] = '($' . count($params) . '::VARCHAR(7))';
     }
     $result = db_query_params(
         'company_products.dispensing_info',
-        'SELECT cp.cnk,
-                COALESCE(stock.balance, 0)::TEXT AS stock,
+        'WITH requested(cnk) AS (VALUES ' . implode(', ', $requestedCnks) . ')
+         SELECT requested.cnk,
+                CASE WHEN cp.id IS NULL THEN \'\' ELSE COALESCE(stock.balance, 0)::TEXT END AS stock,
                 COALESCE(locations.location_codes, \'\') AS locations,
                 pending_order.quantity,
                 pending_order.wholesaler_name,
-                pending_order.placed_at
-         FROM ct_company_products cp
+                pending_order.placed_at,
+                COALESCE(company_public.amount, catalog_price.pp)::TEXT AS public_price
+         FROM requested
+         LEFT JOIN ct_company_products cp
+           ON cp.company_id=$1 AND cp.cnk=requested.cnk AND cp.is_active
          LEFT JOIN LATERAL (
             SELECT SUM(quantity_delta) AS balance
             FROM st_company_product_stock_movements
             WHERE company_id=cp.company_id AND company_product_id=cp.id
-         ) stock ON TRUE
+         ) stock ON cp.id IS NOT NULL
          LEFT JOIN LATERAL (
             SELECT string_agg(location_code, \', \' ORDER BY sort_order, id) AS location_codes
             FROM dt_company_product_locations
             WHERE company_id=cp.company_id AND company_product_id=cp.id AND is_active
-         ) locations ON TRUE
+         ) locations ON cp.id IS NOT NULL
          LEFT JOIN LATERAL (
             SELECT ordered_line.quantity_ordered::TEXT AS quantity,
                    wholesaler.name AS wholesaler_name,
@@ -276,8 +280,28 @@ function grompil_company_product_dispensing_info(int $companyId, array $cnks): a
             ORDER BY COALESCE(purchase_order.sent_at, purchase_order.ordered_at, purchase_order.created_at) DESC,
                      purchase_order.id DESC, ordered_line.id DESC
             LIMIT 1
-         ) pending_order ON TRUE
-         WHERE cp.company_id=$1 AND cp.is_active AND cp.cnk IN (' . implode(', ', $placeholders) . ')',
+         ) pending_order ON cp.id IS NOT NULL
+         LEFT JOIN LATERAL (
+            SELECT price.amount
+            FROM dt_company_product_prices price
+            WHERE cp.id IS NOT NULL AND price.company_id=$1
+              AND price.company_product_id=cp.id AND price.price_type=\'public\'
+              AND price.is_active AND price.valid_from <= $2::DATE
+              AND (price.valid_until IS NULL OR price.valid_until >= $2::DATE)
+            ORDER BY price.valid_from DESC, price.id DESC
+            LIMIT 1
+         ) company_public ON TRUE
+         LEFT JOIN LATERAL (
+            SELECT catalog.pp
+            FROM dt_company_product_prices catalog
+            WHERE catalog.cnk=requested.cnk AND catalog.price_type=\'catalog_info\'
+              AND catalog.is_active AND (catalog.company_id=$1 OR catalog.company_id IS NULL)
+              AND catalog.valid_from <= $2::DATE
+              AND (catalog.valid_until IS NULL OR catalog.valid_until >= $2::DATE)
+            ORDER BY CASE WHEN catalog.company_id=$1 THEN 0 ELSE 1 END,
+                     catalog.valid_from DESC, catalog.id DESC
+            LIMIT 1
+         ) catalog_price ON TRUE',
         $params
     );
 
@@ -287,6 +311,7 @@ function grompil_company_product_dispensing_info(int $companyId, array $cnks): a
         $info[(string) $row['cnk']] = [
             'stock' => (string) ($row['stock'] ?? '0'),
             'locations' => (string) ($row['locations'] ?? ''),
+            'public_price' => $row['public_price'] === null ? '' : (string) $row['public_price'],
             'order_quantity' => (string) ($row['quantity'] ?? ''),
             'order_wholesaler' => (string) ($row['wholesaler_name'] ?? ''),
             'order_date' => $placedAt !== false ? date('d-m-Y', $placedAt) : '',

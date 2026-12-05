@@ -1804,7 +1804,7 @@
         if (!products.length) {
             const tr = document.createElement('tr');
             const td = document.createElement('td');
-            td.colSpan = 7;
+            td.colSpan = 8;
             td.className = 'empty-basket';
             td.textContent = t.empty;
             tr.append(td);
@@ -1826,6 +1826,10 @@
                 cnk.className = 'dispense-line-cnk';
                 cnk.textContent = product.cnk;
                 cnkCell.append(cnk);
+
+                const publicPriceCell = document.createElement('td');
+                publicPriceCell.className = 'dispense-line-public-price';
+                publicPriceCell.textContent = formatPublicPrice(product.public_price);
 
                 const stockCell = document.createElement('td');
                 stockCell.className = 'dispense-line-stock';
@@ -1955,7 +1959,7 @@
                     }
                 });
                 removeCell.append(posology, edit, remove);
-                tr.append(statusCell, cnkCell, quantity, stockCell, locationCell, descriptionCell, removeCell);
+                tr.append(statusCell, cnkCell, quantity, publicPriceCell, stockCell, locationCell, descriptionCell, removeCell);
                 rows.append(tr);
         }
     }
@@ -2479,6 +2483,7 @@
             package_fr: String(product.pack_display_fr || ''),
             company_stock: String(product.company_stock ?? ''),
             company_locations: String(product.company_locations ?? ''),
+            public_price: String(product.public_price ?? ''),
             quantity: 1,
             caregiver_code: caregiverByParty.get(String(activePartyId))?.caregiver_code || '',
             caregiver_name: caregiverByParty.get(String(activePartyId))?.name || '',
@@ -2520,6 +2525,12 @@
         if (value === '' || value === undefined || value === null) return '—';
         const number = Number(value);
         return Number.isFinite(number) ? String(number) : '—';
+    }
+
+    function formatPublicPrice(value) {
+        if (value === '' || value === undefined || value === null) return '';
+        const number = Number(value);
+        return Number.isFinite(number) ? `${number.toFixed(2)}€` : '';
     }
 
     function hasNonzeroCompanyStock(product) {
