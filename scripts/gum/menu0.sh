@@ -2,16 +2,22 @@
 
 set -euo pipefail
 
-# defines
+# define files
 errorLogFile="$HOME/grompil_test/error_log"
-logKleur=226 # geel (ANSI-kleurcode 0-255)
+
+# define colors
+colorTxtChoice=226 # geel (ANSI-kleurcode 0-255)
+
+# define menu texts
+txtLog=$(printf '\033[38;5;%smtoon log\033[39m' "$colorTxtChoice")
+txtExit=$(printf '\033[38;5;%smexit\033[39m' "$colorTxtChoice")
 
 if ! command -v gum >/dev/null 2>&1; then
     printf 'Gum is niet gevonden. Installeer Gum en probeer opnieuw.\n' >&2
     exit 1
 fi
 
-logTekst=$(printf '\033[38;5;%smtoon log\033[39m' "$logKleur")
+
 
 while true; do
     clear
@@ -23,13 +29,13 @@ while true; do
         'Welkom bij gromPil!'
 
     if logGrootte=$(stat -c '%s' -- "$errorLogFile" 2>/dev/null); then
-        logOptie="$logTekst - $errorLogFile ($logGrootte bytes)"
+        logOptie="$txtLog - $errorLogFile ($logGrootte bytes)"
     else
-        logOptie="$logTekst - $errorLogFile (niet beschikbaar)"
+        logOptie="$txtLog - $errorLogFile (niet beschikbaar)"
     fi
 
     if ! keuze=$(gum choose --header 'Kies een actie' --label-delimiter '|' \
-        "$logOptie|toon log" 'exit|exit'); then
+        "$logOptie|toon log" 'exit|$txtExit'); then
         continue
     fi
 
