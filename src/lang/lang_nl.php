@@ -1359,6 +1359,7 @@ $arrSubst = array (
   'company_purchase_orders_title' => 'Bestellingen',
   'company_purchase_orders_intro' => 'Raadpleeg de bestellingen van dit bedrijf en de opgeslagen productregels.',
   'company_purchase_orders_number' => 'Bestelling',
+  'company_purchase_orders_total' => 'Totaal',
   'company_purchase_orders_details' => 'Details',
   'company_purchase_orders_search' => 'Zoek in bestelling',
   'company_purchase_orders_search_placeholder' => 'Zoek op CNK of omschrijving',

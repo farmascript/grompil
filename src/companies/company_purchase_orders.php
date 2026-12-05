@@ -33,6 +33,14 @@ $formatBrusselsDateTime = static function (string $value): string {
         return '';
     }
 };
+$formatOrderTotal = static function (array $order): string {
+    if (($order['total_available'] ?? 'f') !== 't' || !is_numeric($order['total_price'] ?? null)) {
+        return '—';
+    }
+    $amount = number_format((float) $order['total_price'], 2, ',', '.');
+    $currency = trim((string) ($order['currency'] ?? 'EUR'));
+    return $amount . ($currency === 'EUR' ? '€' : ' ' . $currency);
+};
 
 if ((string) ($_GET['order_details'] ?? '') === '1') {
     header('Content-Type: application/json; charset=utf-8');
@@ -94,9 +102,16 @@ $result = db_query_params(
     'company_purchase_orders.list',
     'SELECT orders.id, orders.order_number, orders.supplier_reference, orders.order_status,
             orders.order_method, orders.currency_code, orders.created_at, orders.sent_at,
-            orders.completed_at, wholesaler.name AS wholesaler_name, wholesaler.slug AS wholesaler_code
+            orders.completed_at, wholesaler.name AS wholesaler_name, wholesaler.slug AS wholesaler_code,
+            totals.total_price::TEXT AS total_price, totals.total_available::TEXT AS total_available
      FROM ct_purchase_orders orders
      JOIN bt_companies wholesaler ON wholesaler.id = orders.wholesaler_company_id
+     LEFT JOIN LATERAL (
+         SELECT SUM(quantity_ordered * unit_purchase_price) AS total_price,
+                (COUNT(*) > 0 AND COUNT(*) FILTER (WHERE unit_purchase_price IS NULL) = 0) AS total_available
+         FROM dt_purchase_order_lines
+         WHERE company_id=orders.company_id AND purchase_order_id=orders.id
+     ) totals ON TRUE
      WHERE orders.company_id = $1
      ORDER BY orders.sent_at DESC NULLS LAST,
               COALESCE(orders.ordered_at, orders.created_at) DESC, orders.id DESC',
@@ -112,6 +127,8 @@ while ($result && $row = pg_fetch_assoc($result)) {
             'status' => (string) $row['order_status'],
             'method' => (string) $row['order_method'],
             'currency' => (string) $row['currency_code'],
+            'total_price' => (string) ($row['total_price'] ?? ''),
+            'total_available' => (string) ($row['total_available'] ?? 'f'),
             'created_at' => (string) $row['created_at'],
             'sent_at' => (string) ($row['sent_at'] ?? ''),
             'completed_at' => (string) ($row['completed_at'] ?? ''),
@@ -125,17 +142,15 @@ $cards = '';
 foreach ($orders as $id => $order) {
     $orderedAtDisplay = $formatBrusselsDateTime($order['created_at']);
     $sentAtDisplay = $formatBrusselsDateTime($order['sent_at']);
-    $sentAtLabel = $sentAtDisplay !== ''
-        ? e(fn_t('company_purchase_orders_sent_at')) . ': ' . e($sentAtDisplay)
-        : e(fn_t('company_purchase_orders_not_sent'));
-    $cards .= '<section class="card shadow-sm mb-2"><div class="card-header d-flex flex-wrap gap-2 align-items-center">'
-        . '<span class="text-secondary small">' . e($orderedAtDisplay) . '</span>'
-        . '<span class="fw-semibold">' . e($order['wholesaler']) . '</span>'
-        . '<span class="text-secondary small">' . $sentAtLabel . '</span>'
-        . '<div class="ms-auto d-flex flex-wrap gap-2 align-items-center"><strong>'
-        . e(fn_t('company_purchase_orders_number')) . ' ' . e($order['order_number']) . '</strong>'
-        . '<span class="badge text-bg-light">' . e(fn_t('company_purchase_order_status_' . $order['status'])) . '</span>'
-        . '<button class="btn btn-sm btn-outline-primary p-1 d-inline-flex align-items-center" type="button" data-purchase-order-details data-order-id="' . (int) $id . '" title="' . e(fn_t('company_purchase_orders_details')) . '" aria-label="' . e(fn_t('company_purchase_orders_details')) . '"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8s2.35-4 6.5-4 6.5 4 6.5 4-2.35 4-6.5 4-6.5-4-6.5-4Z" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="1.8" stroke="currentColor" stroke-width="1.3"/></svg></button></div></div></section>';
+    $cards .= '<section class="card shadow-sm mb-2"><div class="card-header"><div class="row g-2 align-items-center">'
+        . '<div class="col-lg-4 d-flex flex-wrap align-items-center gap-2"><span class="text-secondary small">' . e($orderedAtDisplay) . '</span>'
+        . '<strong class="small text-nowrap">' . e(fn_t('company_purchase_orders_total')) . ': ' . e($formatOrderTotal($order)) . '</strong></div>'
+        . '<div class="col-lg-2 fw-semibold">' . e($order['wholesaler']) . '</div>'
+        . '<div class="col-lg-2 text-secondary small">' . e($sentAtDisplay !== '' ? $sentAtDisplay : fn_t('company_purchase_orders_not_sent')) . '</div>'
+        . '<div class="col-lg-2 text-lg-end"><strong>' . e(fn_t('company_purchase_orders_number')) . ' ' . e($order['order_number']) . '</strong></div>'
+        . '<div class="col-lg-1 text-lg-center"><span class="badge text-bg-light">' . e(fn_t('company_purchase_order_status_' . $order['status'])) . '</span></div>'
+        . '<div class="col-lg-1 text-lg-end"><button class="btn btn-sm btn-outline-primary p-1 d-inline-flex align-items-center" type="button" data-purchase-order-details data-order-id="' . (int) $id . '" title="' . e(fn_t('company_purchase_orders_details')) . '" aria-label="' . e(fn_t('company_purchase_orders_details')) . '"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8s2.35-4 6.5-4 6.5 4 6.5 4-2.35 4-6.5 4-6.5-4-6.5-4Z" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="1.8" stroke="currentColor" stroke-width="1.3"/></svg></button></div>'
+        . '</div></div></section>';
 }
 if ($cards === '') {
     $cards = '<section class="card shadow-sm"><div class="card-body text-center text-secondary py-5">'

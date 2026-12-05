@@ -1359,6 +1359,7 @@ $arrSubst = array (
   'company_purchase_orders_title' => 'Commandes',
   'company_purchase_orders_intro' => 'Consultez les commandes de cette société et les lignes de produits enregistrées.',
   'company_purchase_orders_number' => 'Commande',
+  'company_purchase_orders_total' => 'Total',
   'company_purchase_orders_details' => 'Détails',
   'company_purchase_orders_search' => 'Rechercher dans la commande',
   'company_purchase_orders_search_placeholder' => 'Rechercher par CNK ou description',

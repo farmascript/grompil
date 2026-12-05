@@ -1359,6 +1359,7 @@ $arrSubst = array (
   'company_purchase_orders_title' => 'Orders',
   'company_purchase_orders_intro' => 'View this company’s orders and their saved product lines.',
   'company_purchase_orders_number' => 'Order',
+  'company_purchase_orders_total' => 'Total',
   'company_purchase_orders_details' => 'Details',
   'company_purchase_orders_search' => 'Search this order',
   'company_purchase_orders_search_placeholder' => 'Search by CNK or description',
