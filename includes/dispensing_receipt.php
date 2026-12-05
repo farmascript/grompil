@@ -39,9 +39,6 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
         'receipt' => fn_tForLanguage('dispensing_receipt_pdf_title', $language),
         'prescription_number' => fn_tForLanguage('dispensing_receipt_prescription_number', $language),
         'subtotal' => fn_tForLanguage('dispensing_receipt_group_subtotal', $language),
-        'total' => fn_tForLanguage('dispensing_receipt_total_products', $language),
-        'price' => fn_tForLanguage('dispensing_receipt_amount_due', $language),
-        'price_na' => fn_tForLanguage('dispensing_receipt_price_unavailable', $language),
         'vat' => fn_tForLanguage('dispensing_receipt_vat_number', $language),
         'apb' => fn_tForLanguage('dispensing_receipt_apb_number', $language),
         'email' => fn_tForLanguage('dispensing_receipt_email', $language),
@@ -94,13 +91,11 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
         $add($text['prescription_number'] . ': #' . (string) $receipt['prescription_number'], 10, true);
     }
     $items[] = ['', 7, false];
-    $grandTotal = 0;
     foreach (($receipt['groups'] ?? []) as $group) {
         $groupName = ($group['type'] ?? '') === 'anonymous' ? 'NN' : (string) ($group['name'] ?? '');
         $add($groupName, 11, true);
         foreach (($group['lines'] ?? []) as $line) {
             $quantity = (int) ($line['quantity'] ?? 0);
-            $grandTotal += $quantity;
             $productName = strtoupper($language) === 'FR'
                 ? ((string) ($line['name_fr'] ?? '') ?: (string) ($line['name_nl'] ?? ''))
                 : ((string) ($line['name_nl'] ?? '') ?: (string) ($line['name_fr'] ?? ''));
@@ -126,12 +121,29 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
             ];
         }
         $groupCount = array_sum(array_map(static fn(array $line): int => (int) ($line['quantity'] ?? 0), $group['lines'] ?? []));
-        $add(str_replace('{count}', (string) $groupCount, $text['subtotal']), 9, true);
+        $groupPriceTotal = 0.0;
+        $groupPriceAvailable = true;
+        foreach (($group['lines'] ?? []) as $line) {
+            $price = trim((string) ($line['public_price'] ?? ''));
+            if ($price === '' || !is_numeric($price)) {
+                $groupPriceAvailable = false;
+                break;
+            }
+            $groupPriceTotal += (float) $price * (int) ($line['quantity'] ?? 0);
+        }
+        $groupPrice = $groupPriceAvailable
+            ? number_format($groupPriceTotal, 2, '.', '') . '€'
+            : '—';
+        $items[] = [
+            'segments' => [
+                ['text' => str_replace('{count}', (string) $groupCount, $text['subtotal']), 'bold' => true, 'x' => $margin],
+                ['text' => str_pad($groupPrice, 10, ' ', STR_PAD_LEFT), 'bold' => true, 'x' => $margin + 85],
+            ],
+            'size' => 9,
+        ];
         $items[] = ['', 5, false];
     }
     $items[] = ['----------------------------------------------------------------', 9, false];
-    $add(str_replace('{count}', (string) $grandTotal, $text['total']), 11, true);
-    $add($text['price'] . ': ' . $text['price_na'], 10, true);
     $items[] = ['', 12, false];
     $add((string) ($receipt['thank_you'] ?? ''), 10, false);
 
