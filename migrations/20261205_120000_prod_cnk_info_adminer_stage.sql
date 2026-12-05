@@ -16,7 +16,8 @@ CREATE TABLE public.grompil_prod_cnk_info_stage (
     bewaarcode TEXT,
     recept_nodig TEXT,
     stup_nr TEXT,
-    ap TEXT
+    ap TEXT,
+    PRIMARY KEY (cnk)
 );
 
 REVOKE ALL ON TABLE public.grompil_prod_cnk_info_stage FROM PUBLIC;
