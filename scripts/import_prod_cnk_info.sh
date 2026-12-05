@@ -19,57 +19,15 @@ if [[ "$csv_file" == *"'"* || "$csv_file" == *$'\n'* || ! "$csv_file" =~ ^[A-Za-
     exit 2
 fi
 
-script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-project_root=$(dirname "$script_dir")
-pgpass_file=$(mktemp)
-chmod 600 "$pgpass_file"
-trap 'rm -f -- "$pgpass_file"' EXIT
-
-if ! connection_info=$(
-    GROMPIL_IMPORT_ROOT="$project_root" \
-    GROMPIL_IMPORT_PGPASS="$pgpass_file" \
-    php -r '
-        require rtrim(getenv("GROMPIL_IMPORT_ROOT"), "/") . "/includes/database_config.php";
-        $config = grompil_database_config();
-        $host = $config["host"];
-        $port = $config["port"];
-        $database = $config["name"];
-        $user = $config["user"];
-        $escape = static fn($value) => str_replace([chr(92), ":"], [chr(92) . chr(92), chr(92) . ":"], (string) $value);
-        $passHost = str_starts_with($host, "/") ? "localhost" : $host;
-        $passLine = implode(":", array_map($escape, [$passHost, $port, $database, $user, $config["password"]]));
-        if (file_put_contents(getenv("GROMPIL_IMPORT_PGPASS"), $passLine . PHP_EOL, LOCK_EX) === false) {
-            fwrite(STDERR, "Could not prepare the temporary PostgreSQL password file.\n");
-            exit(1);
-        }
-        chmod(getenv("GROMPIL_IMPORT_PGPASS"), 0600);
-        echo implode(PHP_EOL, [$host, $port, $database, $user]);
-    '
-); then
-    echo "Could not read the application's private PostgreSQL configuration." >&2
-    exit 1
-fi
-
-if [[ -z "$connection_info" ]]; then
-    echo "The application's PostgreSQL configuration returned no connection details." >&2
-    exit 1
-fi
-
-mapfile -t db_connection_parts <<< "$connection_info"
-if [[ ${#db_connection_parts[@]} -ne 4 ]]; then
-    echo "The application's PostgreSQL configuration returned incomplete connection details." >&2
-    exit 1
-fi
-db_host=${db_connection_parts[0]}
-db_port=${db_connection_parts[1]}
-db_name=${db_connection_parts[2]}
-db_user=${db_connection_parts[3]}
+db_host=127.0.0.1
+db_port=5432
+db_name=grompilc_test
+db_user=grompil_test_app
 
 printf 'PostgreSQL: host=%s port=%s database=%s user=%s\n' "$db_host" "$db_port" "$db_name" "$db_user"
 
 env -u PGHOST -u PGPORT -u PGUSER -u PGDATABASE -u PGPASSWORD -u PGPASSFILE \
-    PGPASSFILE="$pgpass_file" \
-    psql -X -h "$db_host" -p "$db_port" -U "$db_user" -d "$db_name" -v ON_ERROR_STOP=1 "$@" <<SQL
+    psql -X -W -h "$db_host" -p "$db_port" -U "$db_user" -d "$db_name" -v ON_ERROR_STOP=1 "$@" <<SQL
 BEGIN;
 SET LOCAL grompil.platform_operator = 'true';
 
