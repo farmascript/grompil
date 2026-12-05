@@ -1156,7 +1156,22 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                     $respond(['error' => 'missing_caregiver', 'lines' => $missingCaregiverLines], 409);
                 }
                 if ($lockedSessionRow['source_history_id'] !== null) {
-                    $prescriptionNumber = $receipt['prescription_number'];
+                    $prescriptionNumber = $receipt['prescription_number'] === null
+                        ? null : (int) $receipt['prescription_number'];
+                    if ($prescriptionNumber === null && $hasPrescriptionLine) {
+                        $prescriptionNumber = $lockedSessionRow['prescription_number'] === null
+                            ? grompil_dispensing_next_prescription_number($companyId)
+                            : (int) $lockedSessionRow['prescription_number'];
+                        if ($lockedSessionRow['prescription_number'] === null) {
+                            db_query_params(
+                                'dispensing.correction_preview_reserve_prescription_number',
+                                'UPDATE dt_dispensing_sessions
+                                 SET prescription_number = $1, updated_at = now()
+                                 WHERE id = $2::UUID AND company_id = $3 AND created_by_user_code = $4 AND state = \'open\'',
+                                [$prescriptionNumber, $sessionId, $companyId, $actorCode]
+                            );
+                        }
+                    }
                 } else {
                     $prescriptionNumber = $lockedSessionRow['prescription_number'] === null
                         ? null
@@ -1251,6 +1266,20 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                 }
                 $prescriptionNumber = $sourceHistoryRow['prescription_number'] === null
                     ? null : (int) $sourceHistoryRow['prescription_number'];
+                if ($prescriptionNumber === null && $hasPrescriptionLine) {
+                    $prescriptionNumber = $lockedSessionRow['prescription_number'] === null
+                        ? grompil_dispensing_next_prescription_number($companyId)
+                        : (int) $lockedSessionRow['prescription_number'];
+                    if ($lockedSessionRow['prescription_number'] === null) {
+                        db_query_params(
+                            'dispensing.correction_complete_reserve_prescription_number',
+                            'UPDATE dt_dispensing_sessions
+                             SET prescription_number = $1, updated_at = now()
+                             WHERE id = $2::UUID AND company_id = $3 AND created_by_user_code = $4 AND state = \'open\'',
+                            [$prescriptionNumber, $sessionId, $companyId, $actorCode]
+                        );
+                    }
+                }
             } elseif ($hasPrescriptionLine) {
                 $prescriptionNumber = $lockedSessionRow['prescription_number'] === null
                     ? grompil_dispensing_next_prescription_number($companyId)
@@ -1311,10 +1340,10 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                     db_query_params(
                         'dispensing.correction_history_header_update',
                         'UPDATE st_dispensing_history
-                         SET status_key = $1, receipt_thank_you = $2, receipt_snapshot = $3::jsonb,
-                             corrected_at = now(), corrected_by_user_code = $4
-                         WHERE company_id = $5 AND id = $6',
-                        [(string) $lockedSessionRow['status_key'], (string) $receipt['thank_you'],
+                         SET status_key = $1, prescription_number = $2, receipt_thank_you = $3, receipt_snapshot = $4::jsonb,
+                             corrected_at = now(), corrected_by_user_code = $5
+                         WHERE company_id = $6 AND id = $7',
+                        [(string) $lockedSessionRow['status_key'], $prescriptionNumber, (string) $receipt['thank_you'],
                             (string) $snapshotJson, $actorCode, $companyId, $sourceHistoryId]
                     );
                     $oldHistoryLineMaxResult = db_query_params(
