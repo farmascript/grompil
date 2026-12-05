@@ -34,7 +34,9 @@ $formatBrusselsDateTime = static function (string $value): string {
     }
 };
 $formatOrderTotal = static function (array $order): string {
-    if (($order['total_available'] ?? 'f') !== 't' || !is_numeric($order['total_price'] ?? null)) {
+    $totalAvailable = strtolower(trim((string) ($order['total_available'] ?? '')));
+    if (!in_array($totalAvailable, ['t', 'true', '1'], true)
+        || !is_numeric($order['total_price'] ?? null)) {
         return '—';
     }
     $currency = trim((string) ($order['currency'] ?? 'EUR'));
@@ -189,7 +191,7 @@ foreach ($orders as $id => $order) {
         . '<strong class="small text-nowrap">' . e(fn_t('company_purchase_orders_total')) . ': ' . e($formatOrderTotal($order)) . '</strong></div>'
         . '<div class="col-lg-2 fw-semibold">' . e($order['wholesaler']) . '</div>'
         . '<div class="col-lg-2 text-secondary small">' . e($sentAtDisplay !== '' ? $sentAtDisplay : fn_t('company_purchase_orders_not_sent')) . '</div>'
-        . '<div class="col-lg-2 text-lg-end"><strong>' . e(fn_t('company_purchase_orders_number')) . ' ' . e($order['order_number']) . '</strong></div>'
+        . '<div class="col-lg-2 text-lg-end">' . e($order['order_number']) . '</div>'
         . '<div class="col-lg-1 text-lg-center"><span class="badge text-bg-light">' . e(fn_t('company_purchase_order_status_' . $order['status'])) . '</span></div>'
         . '<div class="col-lg-1 text-lg-end"><button class="btn btn-sm btn-outline-primary p-1 d-inline-flex align-items-center" type="button" data-purchase-order-details data-order-id="' . (int) $id . '" title="' . e(fn_t('company_purchase_orders_details')) . '" aria-label="' . e(fn_t('company_purchase_orders_details')) . '"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8s2.35-4 6.5-4 6.5 4 6.5 4-2.35 4-6.5 4-6.5-4-6.5-4Z" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="1.8" stroke="currentColor" stroke-width="1.3"/></svg></button></div>'
         . '</div></div></section>';
