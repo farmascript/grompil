@@ -21,8 +21,10 @@ fi
 
 db_user=${PGUSER:-grompil_test_app}
 db_name=${PGDATABASE:-grompilc_test}
+db_host=${PGHOST:-127.0.0.1}
+db_port=${PGPORT:-5432}
 
-psql -X -U "$db_user" -d "$db_name" -v ON_ERROR_STOP=1 "$@" <<SQL
+psql -X -h "$db_host" -p "$db_port" -U "$db_user" -d "$db_name" -v ON_ERROR_STOP=1 "$@" <<SQL
 BEGIN;
 SET LOCAL grompil.platform_operator = 'true';
 
