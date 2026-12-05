@@ -28,17 +28,13 @@ trap 'rm -f -- "$pgpass_file"' EXIT
 connection_info=$(
     GROMPIL_IMPORT_ROOT="$project_root" \
     GROMPIL_IMPORT_PGPASS="$pgpass_file" \
-    GROMPIL_IMPORT_HOST="${PGHOST:-}" \
-    GROMPIL_IMPORT_PORT="${PGPORT:-}" \
-    GROMPIL_IMPORT_DATABASE="${PGDATABASE:-}" \
-    GROMPIL_IMPORT_USER="${PGUSER:-}" \
     php -r '
         require rtrim(getenv("GROMPIL_IMPORT_ROOT"), "/") . "/includes/database_config.php";
         $config = grompil_database_config();
-        $host = getenv("GROMPIL_IMPORT_HOST") ?: $config["host"];
-        $port = getenv("GROMPIL_IMPORT_PORT") ?: $config["port"];
-        $database = getenv("GROMPIL_IMPORT_DATABASE") ?: $config["name"];
-        $user = getenv("GROMPIL_IMPORT_USER") ?: $config["user"];
+        $host = $config["host"];
+        $port = $config["port"];
+        $database = $config["name"];
+        $user = $config["user"];
         $escape = static fn($value) => str_replace([chr(92), ":"], [chr(92) . chr(92), chr(92) . ":"], (string) $value);
         $passHost = str_starts_with($host, "/") ? "localhost" : $host;
         $passLine = implode(":", array_map($escape, [$passHost, $port, $database, $user, $config["password"]]));
@@ -53,7 +49,11 @@ connection_info=$(
 
 IFS=$'\t' read -r db_host db_port db_name db_user <<< "$connection_info"
 
-PGPASSFILE="$pgpass_file" psql -X -h "$db_host" -p "$db_port" -U "$db_user" -d "$db_name" -v ON_ERROR_STOP=1 "$@" <<SQL
+printf 'PostgreSQL: host=%s port=%s database=%s user=%s\n' "$db_host" "$db_port" "$db_name" "$db_user"
+
+env -u PGHOST -u PGPORT -u PGUSER -u PGDATABASE -u PGPASSWORD -u PGPASSFILE \
+    PGPASSFILE="$pgpass_file" \
+    psql -X -h "$db_host" -p "$db_port" -U "$db_user" -d "$db_name" -v ON_ERROR_STOP=1 "$@" <<SQL
 BEGIN;
 SET LOCAL grompil.platform_operator = 'true';
 
