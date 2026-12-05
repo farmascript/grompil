@@ -349,6 +349,17 @@
             return [...code].length === 1 && code.toLowerCase() === value.toLowerCase();
         }) || null;
     }
+    function parseProductSearchQuantity(value) {
+        const text = String(value || '').trim();
+        const match = /^(\d+)\.\s*(.+)$/.exec(text);
+        if (!match) return { query: text, quantity: 1 };
+        const quantity = Number(match[1]);
+        const query = match[2].trim();
+        if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999 || !query) {
+            return { query: text, quantity: 1 };
+        }
+        return { query, quantity };
+    }
     function findPatientSearchShortcut(value) {
         for (const match of patientSearchShortcuts) {
             const shortcut = match(value);
@@ -2464,12 +2475,13 @@
         }
     });
 
-    async function addProduct(product) {
+    async function addProduct(product, quantity = 1) {
         await sessionReady;
         if (!activePartyId) {
             showSessionError();
             return;
         }
+        const lineQuantity = Math.min(999, Math.max(1, Number.parseInt(quantity, 10) || 1));
         const status = dispenseStatusSelect?.value || page.dataset.dispenseStatus || 'prescription';
         const pendingId = `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`;
         const pendingLine = {
@@ -2489,7 +2501,7 @@
             company_locations: String(product.company_locations ?? ''),
             public_price: String(product.public_price ?? ''),
             code_wett: String(product.code_wett ?? ''),
-            quantity: 1,
+            quantity: lineQuantity,
             caregiver_code: caregiverByParty.get(String(activePartyId))?.caregiver_code || '',
             caregiver_name: caregiverByParty.get(String(activePartyId))?.name || '',
             posology_text: '',
@@ -2509,6 +2521,7 @@
                 cnk: product.cnk,
                 amp_code: product.amp_code,
                 ampp_code: product.ampp_code,
+                quantity: lineQuantity,
             });
             basket.delete(pendingId);
             const savedLineId = String(data.line.id);
@@ -2713,7 +2726,7 @@
         }
     });
 
-    function showResults(data) {
+    function showResults(data, quantity = 1) {
         suggestions.replaceChildren();
         activeSuggestionIndex = -1;
         for (const [index, product] of (data.results || []).entries()) {
@@ -2747,7 +2760,7 @@
             add.className = 'btn btn-sm btn-outline-success product-suggestion-add';
             add.textContent = t.add;
             button.append(title, price, stock, locations, add);
-            button.addEventListener('click', () => { void addProduct(product); });
+            button.addEventListener('click', () => { void addProduct(product, quantity); });
             suggestions.append(button);
         }
         if (!(data.results || []).length) {
@@ -2763,7 +2776,8 @@
     input.addEventListener('input', () => {
         window.clearTimeout(timer);
         if (requestController) requestController.abort();
-        const query = input.value.trim();
+        const typedQuery = input.value.trim();
+        const { query, quantity } = parseProductSearchQuantity(typedQuery);
         if (query.length < Number(page.dataset.minChars || 3)) {
             hideSuggestions();
             return;
@@ -2784,13 +2798,13 @@
                 const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: requestController.signal });
                 if (!response.ok) throw new Error('search_failed');
                 const data = await response.json();
-                if (input.value.trim() !== query) return;
+                if (input.value.trim() !== typedQuery) return;
                 const exactProduct = exactIdentifierProduct(data, query);
                 if (exactProduct) {
-                    addProduct(exactProduct);
+                    addProduct(exactProduct, quantity);
                     return;
                 }
-                showResults(data);
+                showResults(data, quantity);
             } catch (error) {
                 if (error.name === 'AbortError') return;
                 suggestions.replaceChildren();
@@ -2839,6 +2853,15 @@
                     }));
                 }
                 return;
+            }
+            const { query } = parseProductSearchQuantity(input.value);
+            if (query !== input.value.trim()) {
+                const firstSuggestion = productSuggestionButtons()[0];
+                if (firstSuggestion && !suggestions.classList.contains('d-none')) {
+                    event.preventDefault();
+                    (buttons[activeSuggestionIndex] || firstSuggestion).click();
+                    return;
+                }
             }
         }
         if (suggestions.classList.contains('d-none') || buttons.length === 0) return;

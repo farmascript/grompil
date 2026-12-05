@@ -586,12 +586,14 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
         if ($action === 'line_add') {
             $partyId = filter_var($payload['party_id'] ?? null, FILTER_VALIDATE_INT);
             $lineStatus = strtolower(trim((string) ($payload['status_key'] ?? '')));
+            $quantity = filter_var($payload['quantity'] ?? 1, FILTER_VALIDATE_INT);
             $requestedCaregiverCode = strtoupper(trim((string) ($payload['caregiver_code'] ?? '')));
             $caregiverCode = $requestedCaregiverCode !== '' ? $requestedCaregiverCode : null;
             $cnk = preg_replace('/[ .-]/', '', trim((string) ($payload['cnk'] ?? ''))) ?? '';
             $ampCode = trim((string) ($payload['amp_code'] ?? ''));
             $amppCode = trim((string) ($payload['ampp_code'] ?? ''));
             if ($partyId === false || $partyId === null
+                || $quantity === false || $quantity < 1 || $quantity > 999
                 || !isset($statusByKey[$lineStatus])
                 || preg_match('/^[0-9]{1,7}$/D', $cnk) !== 1
                 || (($ampCode === '') !== ($amppCode === ''))
@@ -681,20 +683,20 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                 'INSERT INTO dt_dispensing_lines (
                     company_id, dispensing_session_id, party_id, status_key, caregiver_code, cnk, amp_code, ampp_code,
                     product_name_nl, product_name_fr, package_display_nl, package_display_fr, quantity
-                 ) SELECT $1, $2::UUID, party.id, $3, $4, $5, $6, $7, $8, $9, $10, $11, 1
+                 ) SELECT $1, $2::UUID, party.id, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
                    FROM dt_dispensing_parties party
-                   WHERE party.company_id = $1 AND party.dispensing_session_id = $2::UUID AND party.id = $12
+                   WHERE party.company_id = $1 AND party.dispensing_session_id = $2::UUID AND party.id = $13
                  ON CONFLICT (
                     company_id, dispensing_session_id, party_id, cnk, amp_code, ampp_code, status_key,
                     (md5(posology_text)), posology_language_code, (COALESCE(caregiver_code, \'\'::VARCHAR))
                  )
-                 DO UPDATE SET quantity = LEAST(999, dt_dispensing_lines.quantity + 1), updated_at = now()
+                 DO UPDATE SET quantity = LEAST(999, dt_dispensing_lines.quantity + EXCLUDED.quantity), updated_at = now()
                  RETURNING id, party_id, status_key, cnk, amp_code, ampp_code,
                            product_name_nl, product_name_fr, package_display_nl, package_display_fr, quantity,
                            caregiver_code, posology_text, posology_language_code',
                 [$companyId, $sessionId, $lineStatus, $caregiverCode, $cnk, $ampCode, $amppCode,
                     (string) $product['product_name_nl'], (string) $product['product_name_fr'],
-                    (string) $product['package_display_nl'], (string) $product['package_display_fr'], $partyId]
+                    (string) $product['package_display_nl'], (string) $product['package_display_fr'], $quantity, $partyId]
             );
             $line = pg_fetch_assoc($lineResult);
             if (!$line) {
