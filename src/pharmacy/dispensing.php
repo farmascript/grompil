@@ -282,6 +282,7 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
                 'company_stock' => $companyInfo['stock'] ?? '',
                 'company_locations' => $companyInfo['locations'] ?? '',
                 'public_price' => $companyInfo['public_price'] ?? '',
+                'code_wett' => $companyInfo['code_wett'] ?? '',
             ];
         }
         return [
@@ -296,6 +297,7 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
             'company_stock' => $companyInfo['stock'] ?? '',
             'company_locations' => $companyInfo['locations'] ?? '',
             'public_price' => $companyInfo['public_price'] ?? '',
+            'code_wett' => $companyInfo['code_wett'] ?? '',
         ];
     }, $matches);
     echo json_encode([

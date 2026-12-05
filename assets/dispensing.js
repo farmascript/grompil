@@ -1804,7 +1804,7 @@
         if (!products.length) {
             const tr = document.createElement('tr');
             const td = document.createElement('td');
-            td.colSpan = 8;
+            td.colSpan = 9;
             td.className = 'empty-basket';
             td.textContent = t.empty;
             tr.append(td);
@@ -1830,6 +1830,10 @@
                 const publicPriceCell = document.createElement('td');
                 publicPriceCell.className = 'dispense-line-public-price';
                 publicPriceCell.textContent = formatPublicPrice(product.public_price);
+
+                const legalCodeCell = document.createElement('td');
+                legalCodeCell.className = 'dispense-line-code-wett';
+                legalCodeCell.textContent = product.code_wett || '';
 
                 const stockCell = document.createElement('td');
                 stockCell.className = 'dispense-line-stock';
@@ -1959,7 +1963,7 @@
                     }
                 });
                 removeCell.append(posology, edit, remove);
-                tr.append(statusCell, cnkCell, quantity, publicPriceCell, stockCell, locationCell, descriptionCell, removeCell);
+                tr.append(statusCell, cnkCell, quantity, publicPriceCell, legalCodeCell, stockCell, locationCell, descriptionCell, removeCell);
                 rows.append(tr);
         }
     }
@@ -2484,6 +2488,7 @@
             company_stock: String(product.company_stock ?? ''),
             company_locations: String(product.company_locations ?? ''),
             public_price: String(product.public_price ?? ''),
+            code_wett: String(product.code_wett ?? ''),
             quantity: 1,
             caregiver_code: caregiverByParty.get(String(activePartyId))?.caregiver_code || '',
             caregiver_name: caregiverByParty.get(String(activePartyId))?.name || '',

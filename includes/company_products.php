@@ -251,7 +251,8 @@ function grompil_company_product_dispensing_info(int $companyId, array $cnks): a
                 pending_order.quantity,
                 pending_order.wholesaler_name,
                 pending_order.placed_at,
-                COALESCE(company_public.amount, catalog_price.pp)::TEXT AS public_price
+                COALESCE(company_public.amount, catalog_price.pp)::TEXT AS public_price,
+                catalog_price.code_wett
          FROM requested
          LEFT JOIN ct_company_products cp
            ON cp.company_id=$1 AND cp.cnk=requested.cnk AND cp.is_active
@@ -292,7 +293,7 @@ function grompil_company_product_dispensing_info(int $companyId, array $cnks): a
             LIMIT 1
          ) company_public ON TRUE
          LEFT JOIN LATERAL (
-            SELECT catalog.pp
+            SELECT catalog.pp, catalog.code_wett
             FROM dt_company_product_prices catalog
             WHERE catalog.cnk=requested.cnk AND catalog.price_type=\'catalog_info\'
               AND catalog.is_active AND (catalog.company_id=$1 OR catalog.company_id IS NULL)
@@ -312,6 +313,7 @@ function grompil_company_product_dispensing_info(int $companyId, array $cnks): a
             'stock' => (string) ($row['stock'] ?? '0'),
             'locations' => (string) ($row['locations'] ?? ''),
             'public_price' => $row['public_price'] === null ? '' : (string) $row['public_price'],
+            'code_wett' => (string) ($row['code_wett'] ?? ''),
             'order_quantity' => (string) ($row['quantity'] ?? ''),
             'order_wholesaler' => (string) ($row['wholesaler_name'] ?? ''),
             'order_date' => $placedAt !== false ? date('d-m-Y', $placedAt) : '',
