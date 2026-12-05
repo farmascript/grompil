@@ -19,12 +19,41 @@ if [[ "$csv_file" == *"'"* || "$csv_file" == *$'\n'* || ! "$csv_file" =~ ^[A-Za-
     exit 2
 fi
 
-db_user=${PGUSER:-grompil_test_app}
-db_name=${PGDATABASE:-grompilc_test}
-db_host=${PGHOST:-127.0.0.1}
-db_port=${PGPORT:-5432}
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+project_root=$(dirname "$script_dir")
+pgpass_file=$(mktemp)
+chmod 600 "$pgpass_file"
+trap 'rm -f -- "$pgpass_file"' EXIT
 
-psql -X -h "$db_host" -p "$db_port" -U "$db_user" -d "$db_name" -v ON_ERROR_STOP=1 "$@" <<SQL
+connection_info=$(
+    GROMPIL_IMPORT_ROOT="$project_root" \
+    GROMPIL_IMPORT_PGPASS="$pgpass_file" \
+    GROMPIL_IMPORT_HOST="${PGHOST:-}" \
+    GROMPIL_IMPORT_PORT="${PGPORT:-}" \
+    GROMPIL_IMPORT_DATABASE="${PGDATABASE:-}" \
+    GROMPIL_IMPORT_USER="${PGUSER:-}" \
+    php -r '
+        require rtrim(getenv("GROMPIL_IMPORT_ROOT"), "/") . "/includes/database_config.php";
+        $config = grompil_database_config();
+        $host = getenv("GROMPIL_IMPORT_HOST") ?: $config["host"];
+        $port = getenv("GROMPIL_IMPORT_PORT") ?: $config["port"];
+        $database = getenv("GROMPIL_IMPORT_DATABASE") ?: $config["name"];
+        $user = getenv("GROMPIL_IMPORT_USER") ?: $config["user"];
+        $escape = static fn($value) => str_replace([chr(92), ":"], [chr(92) . chr(92), chr(92) . ":"], (string) $value);
+        $passHost = str_starts_with($host, "/") ? "localhost" : $host;
+        $passLine = implode(":", array_map($escape, [$passHost, $port, $database, $user, $config["password"]]));
+        if (file_put_contents(getenv("GROMPIL_IMPORT_PGPASS"), $passLine . PHP_EOL, LOCK_EX) === false) {
+            fwrite(STDERR, "Could not prepare the temporary PostgreSQL password file.\n");
+            exit(1);
+        }
+        chmod(getenv("GROMPIL_IMPORT_PGPASS"), 0600);
+        echo implode("\t", [$host, $port, $database, $user]);
+    '
+)
+
+IFS=$'\t' read -r db_host db_port db_name db_user <<< "$connection_info"
+
+PGPASSFILE="$pgpass_file" psql -X -h "$db_host" -p "$db_port" -U "$db_user" -d "$db_name" -v ON_ERROR_STOP=1 "$@" <<SQL
 BEGIN;
 SET LOCAL grompil.platform_operator = 'true';
 
