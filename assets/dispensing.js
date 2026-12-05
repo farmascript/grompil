@@ -2725,6 +2725,9 @@
                 || product.prescription_name_nl || product.prescription_name_fr || product.official_name || '';
             title.textContent = `${product.cnk} — ${productName}`;
             title.title = title.textContent;
+            const price = document.createElement('span');
+            price.className = 'product-suggestion-price';
+            price.textContent = formatPublicPrice(product.public_price);
             const stock = document.createElement('span');
             stock.className = 'product-suggestion-stock';
             stock.textContent = `${t.stock} ${formatCompanyStock(product)}`;
@@ -2738,7 +2741,7 @@
             const add = document.createElement('span');
             add.className = 'btn btn-sm btn-outline-success product-suggestion-add';
             add.textContent = t.add;
-            button.append(title, stock, locations, add);
+            button.append(title, price, stock, locations, add);
             button.addEventListener('click', () => { void addProduct(product); });
             suggestions.append(button);
         }

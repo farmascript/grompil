@@ -30,7 +30,7 @@ The company administrator opens **Artikelbeheer** from the company dashboard or 
 5. Record an opening balance, receipt, return, or signed correction. Completed dispensing sessions automatically append negative movements; corrections append only the signed difference. The current stock is the sum of those movements; movements can optionally be assigned to a location.
 6. Record price versions for base purchase price, public price, maximum public price, or another price. Each version captures its VAT category, source, supplier where relevant, validity start, and legal notes. Adding a replacement closes the active version with the same price type and supplier; previous versions remain visible.
 
-On dispensing lines, the current effective public price (`PP`) is shown immediately before the stock column, formatted with two decimal places and a trailing euro sign, for example `12.25€`. The company public-price version takes precedence over company catalog data, which takes precedence over the shared catalog value. When no public price is available, the PP cell stays blank.
+In product search suggestions and on dispensing lines, the current effective public price (`PP`) is shown immediately before the stock column, formatted with two decimal places and a trailing euro sign, for example `12.25€`. The company public-price version takes precedence over company catalog data, which takes precedence over the shared catalog value. When no public price is available, the PP display stays blank.
 
 All company-owned rows carry `company_id`, use composite product references, and have row-level security. Dispensing users can open the read-only Bestelrol; product association, stock settings, location editing, and prices remain limited to company administrators.
 
