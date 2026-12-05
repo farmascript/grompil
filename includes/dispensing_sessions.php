@@ -1157,11 +1157,6 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                 }
                 if ($lockedSessionRow['source_history_id'] !== null) {
                     $prescriptionNumber = $receipt['prescription_number'];
-                    if ($prescriptionNumber === null) {
-                        db_query_params('dispensing.receipt_preview_rollback_missing_history', 'ROLLBACK');
-                        $transactionStarted = false;
-                        $respond(['error' => 'prescription_not_found'], 404);
-                    }
                 } else {
                     $prescriptionNumber = $lockedSessionRow['prescription_number'] === null
                         ? null
@@ -1178,7 +1173,7 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                     }
                 }
                 $receipt['prescription_number'] = $lockedSessionRow['source_history_id'] !== null
-                    ? (int) $prescriptionNumber
+                    ? ($prescriptionNumber === null ? null : (int) $prescriptionNumber)
                     : ($hasPrescriptionLine ? $prescriptionNumber : null);
                 $commit = db_query_params('dispensing.receipt_preview_commit', 'COMMIT');
                 if (!$commit) throw new RuntimeException('Could not commit receipt preview reservation.');
