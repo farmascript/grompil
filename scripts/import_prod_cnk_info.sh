@@ -19,8 +19,12 @@ if [[ "$csv_file" == *"'"* || "$csv_file" == *$'\n'* || ! "$csv_file" =~ ^[A-Za-
     exit 2
 fi
 
-psql -X -v ON_ERROR_STOP=1 "$@" <<SQL
+db_user=${PGUSER:-grompil_test_app}
+db_name=${PGDATABASE:-grompilc_test}
+
+psql -X -U "$db_user" -d "$db_name" -v ON_ERROR_STOP=1 "$@" <<SQL
 BEGIN;
+SET LOCAL grompil.platform_operator = 'true';
 
 CREATE TEMP TABLE prod_cnk_info_stage (
     cnk TEXT,
