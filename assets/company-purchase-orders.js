@@ -5,11 +5,20 @@
     const endpoint = modalElement.dataset.endpoint || 'company-purchase-orders.php';
     const title = modalElement.querySelector('[data-purchase-order-title]');
     const meta = modalElement.querySelector('[data-purchase-order-meta]');
+    const vatTotals = modalElement.querySelector('[data-purchase-order-vat-totals]');
+    const total = modalElement.querySelector('[data-purchase-order-total]');
     const search = modalElement.querySelector('[data-purchase-order-search]');
     const feedback = modalElement.querySelector('[data-purchase-order-feedback]');
     const tableBody = modalElement.querySelector('[data-purchase-order-lines]');
     let orderLines = [];
     let requestController = null;
+
+    function formatAmount(value, currency = '') {
+        if (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) return '—';
+        const locale = document.documentElement.lang || 'nl-BE';
+        const formatted = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value));
+        return `${formatted}${currency ? ` ${currency}` : ''}`;
+    }
 
     function renderLines() {
         if (!tableBody || !feedback) return;
@@ -46,7 +55,7 @@
             const priceCell = row.insertCell();
             priceCell.className = 'text-end';
             priceCell.textContent = line.unit_price
-                ? `${line.unit_price} ${modalElement.dataset.currency || ''}`.trim()
+                ? formatAmount(line.unit_price, modalElement.dataset.currency || '')
                 : '—';
 
             const vatCell = row.insertCell();
@@ -63,6 +72,8 @@
         orderLines = [];
         if (title) title.textContent = button.closest('.card')?.querySelector('strong')?.textContent || 'Details';
         if (meta) meta.textContent = '';
+        if (vatTotals) vatTotals.textContent = '';
+        if (total) total.textContent = '';
         if (search) {
             search.value = '';
             search.disabled = true;
@@ -85,7 +96,17 @@
             if (!response.ok) throw new Error(data.error || 'order_unavailable');
             orderLines = Array.isArray(data.lines) ? data.lines : [];
             if (title) title.textContent = `${data.order_number || ''}`;
-            if (meta) meta.textContent = [data.ordered_at, data.wholesaler, data.sent_at].filter(Boolean).join(' · ');
+            if (meta) {
+                const ordered = data.ordered_at ? `${data.ordered_label || ''}: ${data.ordered_at}` : '';
+                const wholesaler = data.wholesaler ? `${data.wholesaler_label || ''}: ${data.wholesaler}` : '';
+                const sent = data.sent_at ? `${data.sent_label || ''}: ${data.sent_at}` : '';
+                meta.textContent = [ordered, wholesaler, sent].filter(Boolean).join(' · ');
+            }
+            if (vatTotals) {
+                const groups = Array.isArray(data.vat_totals) ? data.vat_totals : [];
+                vatTotals.textContent = groups.map((group) => `${group.code}: ${formatAmount(group.amount, data.currency || '')}`).join(' - ');
+            }
+            if (total) total.textContent = `${data.total_label || 'Total'}: ${formatAmount(data.total_price, data.currency || '')}`;
             if (search) search.disabled = false;
             if (tableBody) modalElement.dataset.currency = data.currency || '';
             renderLines();
@@ -110,5 +131,7 @@
         if (tableBody) tableBody.replaceChildren();
         if (feedback) feedback.textContent = '';
         if (meta) meta.textContent = '';
+        if (vatTotals) vatTotals.textContent = '';
+        if (total) total.textContent = '';
     });
 })();

@@ -507,7 +507,9 @@ if ($orderRoll) {
         $orderTotalsByVat[$vatCode]['amount'] += $lineTotal;
         $orderTotal += $lineTotal;
     }
-    uksort($orderTotalsByVat, static function (string $left, string $right): int {
+    uksort($orderTotalsByVat, static function (string|int $left, string|int $right): int {
+        $left = (string) $left;
+        $right = (string) $right;
         if (is_numeric($left) && is_numeric($right)) {
             return (float) $left <=> (float) $right;
         }
