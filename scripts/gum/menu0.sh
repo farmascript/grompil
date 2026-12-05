@@ -39,19 +39,19 @@ do
 
 
     if ! keuze=$(gum choose --header "Kies een actie\r" --label-delimiter '|' \
-        "$logOptie|toonLog" \
-		"$txtExit|exit 0"); \
+        "$logOptie|choiceToonLog" \
+		"$txtExit|choiceExit"); \
 		then
         continue
     fi
 
     case "$keuze" in
-        'toonLog')
+        'choiceToonLog')
             if ! tail -n 40 -- "$errorLogFile"; then
                 printf 'Het logbestand kon niet worden gelezen.\n' >&2
             fi
             ;;
-        'exit')
+        'choiceExit')
             break
             ;;
     esac
