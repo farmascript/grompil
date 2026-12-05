@@ -432,6 +432,10 @@ $productResult = db_query_params(
             COALESCE(NULLIF(catalog.description, ''), NULLIF(cp.description, ''), '') AS description,
             COALESCE(catalog.package_display, '') AS package_display,
             COALESCE(stock.current_stock, 0) AS current_stock
+            " . ($orderRoll ? ", GREATEST(COALESCE(NULLIF(settings.order_quantity, 0),
+                    GREATEST(COALESCE(settings.reorder_threshold, 0) - COALESCE(stock.current_stock, 0), 1)), 1)::BIGINT AS order_quantity,
+                    COALESCE(company_ap.amount, catalog_price.ap)::TEXT AS purchase_ap,
+                    COALESCE(NULLIF(company_ap.vat_category, ''), catalog_price.btw_code, '') AS btw_code" : '') . "
      FROM ct_company_products cp
      LEFT JOIN ({$catalogSql}) catalog ON catalog.cnk=cp.cnk
      LEFT JOIN LATERAL (
@@ -441,6 +445,25 @@ $productResult = db_query_params(
      ) stock ON TRUE
      LEFT JOIN dt_company_product_stock_settings settings
        ON settings.company_id=cp.company_id AND settings.company_product_id=cp.id
+     " . ($orderRoll ? "LEFT JOIN LATERAL (
+         SELECT amount, vat_category
+         FROM dt_company_product_prices
+         WHERE company_id=cp.company_id AND company_product_id=cp.id
+           AND price_type='base_purchase' AND is_active AND valid_from <= CURRENT_DATE
+           AND (valid_until IS NULL OR valid_until >= CURRENT_DATE)
+         ORDER BY valid_from DESC, id DESC LIMIT 1
+     ) company_ap ON TRUE
+     LEFT JOIN LATERAL (
+         SELECT ap, btw_code
+         FROM dt_company_product_prices
+         WHERE cnk=cp.cnk AND price_type='catalog_info' AND is_active
+           AND (company_id=cp.company_id OR company_id IS NULL)
+           AND valid_from <= CURRENT_DATE
+           AND (valid_until IS NULL OR valid_until >= CURRENT_DATE)
+         ORDER BY CASE WHEN company_id=cp.company_id THEN 0 ELSE 1 END,
+                  valid_from DESC, id DESC
+         LIMIT 1
+     ) catalog_price ON TRUE" : '') . "
      WHERE cp.company_id=$1 AND cp.is_active
        AND (NOT $2::BOOLEAN OR (
             COALESCE(stock.current_stock, 0) <= COALESCE(settings.reorder_threshold, 0)
@@ -463,6 +486,46 @@ $productResult = db_query_params(
 $companyProducts = [];
 while ($productResult && $row = pg_fetch_assoc($productResult)) {
     $companyProducts[] = $row;
+}
+$orderTotalsByVat = [];
+$orderTotal = 0.0;
+$orderTotalAvailable = true;
+if ($orderRoll) {
+    foreach ($companyProducts as $product) {
+        $vatCode = trim((string) ($product['btw_code'] ?? ''));
+        $vatCode = $vatCode !== '' ? $vatCode : '—';
+        $price = trim((string) ($product['purchase_ap'] ?? ''));
+        if (!isset($orderTotalsByVat[$vatCode])) {
+            $orderTotalsByVat[$vatCode] = ['amount' => 0.0, 'available' => true];
+        }
+        if ($price === '' || !is_numeric($price)) {
+            $orderTotalsByVat[$vatCode]['available'] = false;
+            $orderTotalAvailable = false;
+            continue;
+        }
+        $lineTotal = (float) $price * (int) ($product['order_quantity'] ?? 0);
+        $orderTotalsByVat[$vatCode]['amount'] += $lineTotal;
+        $orderTotal += $lineTotal;
+    }
+    uksort($orderTotalsByVat, static function (string $left, string $right): int {
+        if (is_numeric($left) && is_numeric($right)) {
+            return (float) $left <=> (float) $right;
+        }
+        return strnatcasecmp($left, $right);
+    });
+}
+$formatOrderAmount = static fn(float $amount): string => number_format($amount, 2, ',', '.') . '€';
+$orderTotalsSummaryHtml = '';
+if ($orderRoll) {
+    $vatTotals = [];
+    foreach ($orderTotalsByVat as $vatCode => $vatTotal) {
+        $vatAmount = $vatTotal['available'] ? $formatOrderAmount((float) $vatTotal['amount']) : '—';
+        $vatTotals[] = e($vatCode) . ': ' . e($vatAmount);
+    }
+    $orderTotalsSummaryHtml = '<div class="small d-flex align-items-center gap-3 flex-wrap justify-content-end" data-order-totals>'
+        . ($vatTotals !== [] ? '<span>' . implode(' - ', $vatTotals) . '</span>' : '')
+        . '<strong>' . e(fn_t('company_products_order_total_label')) . ': '
+        . e($orderTotalAvailable ? $formatOrderAmount($orderTotal) : '—') . '</strong></div>';
 }
 $selectedProduct = null;
 if ($selectedId > 0) {
@@ -515,11 +578,12 @@ foreach ($companyProducts as $product) {
     $active = (int) $product['id'] === $selectedId;
     $productRowsHtml .= '<tr' . ($active ? ' class="table-primary"' : '') . '><td><code>' . e((string) $product['cnk']) . '</code></td>'
         . '<td>' . e((string) ($product['description'] ?: '—')) . '</td><td>' . e((string) ($product['package_display'] ?: '—')) . '</td><td class="text-end">' . e((string) $product['current_stock']) . '</td>'
+        . ($orderRoll ? '<td class="text-end text-nowrap">' . e(is_numeric($product['purchase_ap'] ?? null) ? $formatOrderAmount((float) $product['purchase_ap']) : '—') . '</td><td>' . e((string) (($product['btw_code'] ?? '') !== '' ? $product['btw_code'] : '—')) . '</td>' : '')
         . ($orderRoll ? '' : '<td class="text-end"><a class="btn btn-sm btn-outline-primary" href="company-products.php?product_id=' . (int) $product['id'] . '">' . e(fn_t('company_products_manage')) . '</a></td>') . '</tr>';
 }
 if ($productRowsHtml === '') {
     $emptyKey = $orderRoll ? 'company_products_order_roll_empty' : 'company_products_empty';
-    $productRowsHtml = '<tr><td colspan="' . ($orderRoll ? '4' : '5') . '" class="text-center text-secondary py-3">' . e(fn_t($emptyKey)) . '</td></tr>';
+    $productRowsHtml = '<tr><td colspan="' . ($orderRoll ? '6' : '5') . '" class="text-center text-secondary py-3">' . e(fn_t($emptyKey)) . '</td></tr>';
 }
 
 $catalogRowsHtml = '';
@@ -721,9 +785,11 @@ echo fn_templateRender('company_products.html', [
     '_company_products_heading_help_html' => $orderRoll ? fn_dokuwikiIcon('users', '146456') : '',
     '_company_products_order_roll_link_html' => $orderRollLinkHtml,
     '_company_products_order_roll_action_html' => $orderRollActionHtml,
+    '_company_products_price_headers_html' => $orderRoll ? '<th scope="col" class="text-end">AP</th><th scope="col">BTW</th>' : '',
     '_company_products_manage_header_html' => $orderRoll ? '' : '<th scope="col" class="text-end">' . e(fn_t('company_products_manage')) . '</th>',
     '_company_products_return_html' => $orderRoll
-        ? '<a class="btn btn-outline-secondary" href="' . e(fn_appBaseHref() . 'dispense.php') . '">' . e(fn_t('dispensing_history_back_to_dispensing')) . '</a>'
+        ? '<div class="d-flex align-items-center gap-3 flex-wrap justify-content-end">' . $orderTotalsSummaryHtml
+            . '<a class="btn btn-outline-secondary" href="' . e(fn_appBaseHref() . 'dispense.php') . '">' . e(fn_t('dispensing_history_back_to_dispensing')) . '</a></div>'
         : '',
     'company_products_current_stock' => fn_t('company_products_current_stock'),
     'company_products_description' => fn_t('company_products_description'),

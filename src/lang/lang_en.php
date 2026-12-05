@@ -1337,6 +1337,7 @@ $arrSubst = array (
   'company_products_order_roll' => 'Order list',
   'company_products_order_roll_help' => 'Products whose current stock is at or below their reorder threshold.',
   'company_products_order_roll_empty' => 'There are no products on the order list right now.',
+  'company_products_order_total_label' => 'Total',
   'company_products_all_stock' => 'All stock',
   'company_products_empty' => 'No products are linked to this company yet.',
   'company_products_manage' => 'Manage',

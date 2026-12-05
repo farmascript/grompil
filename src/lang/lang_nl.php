@@ -1337,6 +1337,7 @@ $arrSubst = array (
   'company_products_order_roll' => 'Bestelrol',
   'company_products_order_roll_help' => 'Producten waarvan de actuele voorraad op of onder de besteldrempel staat.',
   'company_products_order_roll_empty' => 'Er staan momenteel geen producten op de bestelrol.',
+  'company_products_order_total_label' => 'Totaal',
   'company_products_all_stock' => 'Alle voorraad',
   'company_products_empty' => 'Er zijn nog geen producten aan dit bedrijf gekoppeld.',
   'company_products_manage' => 'Beheren',

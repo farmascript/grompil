@@ -1337,6 +1337,7 @@ $arrSubst = array (
   'company_products_order_roll' => 'Bestellliste',
   'company_products_order_roll_help' => 'Produkte, deren aktueller Bestand den Bestellschwellenwert erreicht oder unterschreitet.',
   'company_products_order_roll_empty' => 'Derzeit stehen keine Produkte auf der Bestellliste.',
+  'company_products_order_total_label' => 'Gesamt',
   'company_products_all_stock' => 'Gesamter Lagerbestand',
   'company_products_empty' => 'Diesem Unternehmen sind noch keine Produkte zugeordnet.',
   'company_products_manage' => 'Verwalten',

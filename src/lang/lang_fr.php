@@ -1337,6 +1337,7 @@ $arrSubst = array (
   'company_products_order_roll' => 'Liste de commande',
   'company_products_order_roll_help' => 'Produits dont le stock actuel est inférieur ou égal au seuil de commande.',
   'company_products_order_roll_empty' => 'Aucun produit ne figure actuellement sur la liste de commande.',
+  'company_products_order_total_label' => 'Total',
   'company_products_all_stock' => 'Tout le stock',
   'company_products_empty' => 'Aucun produit n’est encore lié à cette entreprise.',
   'company_products_manage' => 'Gérer',
