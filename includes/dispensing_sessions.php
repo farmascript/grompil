@@ -399,17 +399,28 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             ]);
         }
 
-        if ($action === 'prescription_copy') {
-            $rawPrescriptionNumber = trim((string) ($payload['prescription_number'] ?? ''));
-            $normalizedPrescriptionNumber = ltrim($rawPrescriptionNumber, '0');
-            $normalizedPrescriptionNumber = $normalizedPrescriptionNumber === '' ? '0' : $normalizedPrescriptionNumber;
-            if (preg_match('/^[0-9]{1,19}$/D', $rawPrescriptionNumber) !== 1
-                || strlen($normalizedPrescriptionNumber) > 19
-                || (strlen($normalizedPrescriptionNumber) === 19
-                    && strcmp($normalizedPrescriptionNumber, '9223372036854775807') > 0)) {
-                $respond(['error' => 'invalid_prescription_number'], 400);
+        if (in_array($action, ['prescription_copy', 'history_copy'], true)) {
+            $historyIdRequested = null;
+            $prescriptionNumber = null;
+            if ($action === 'history_copy') {
+                $rawHistoryId = trim((string) ($payload['history_id'] ?? ''));
+                if (preg_match('/^[1-9][0-9]{0,18}$/D', $rawHistoryId) !== 1
+                    || (strlen($rawHistoryId) === 19 && strcmp($rawHistoryId, '9223372036854775807') > 0)) {
+                    $respond(['error' => 'invalid_history_id'], 400);
+                }
+                $historyIdRequested = $rawHistoryId;
+            } else {
+                $rawPrescriptionNumber = trim((string) ($payload['prescription_number'] ?? ''));
+                $normalizedPrescriptionNumber = ltrim($rawPrescriptionNumber, '0');
+                $normalizedPrescriptionNumber = $normalizedPrescriptionNumber === '' ? '0' : $normalizedPrescriptionNumber;
+                if (preg_match('/^[0-9]{1,19}$/D', $rawPrescriptionNumber) !== 1
+                    || strlen($normalizedPrescriptionNumber) > 19
+                    || (strlen($normalizedPrescriptionNumber) === 19
+                        && strcmp($normalizedPrescriptionNumber, '9223372036854775807') > 0)) {
+                    $respond(['error' => 'invalid_prescription_number'], 400);
+                }
+                $prescriptionNumber = (int) $normalizedPrescriptionNumber;
             }
-            $prescriptionNumber = (int) $normalizedPrescriptionNumber;
             db_query_params('dispensing.prescription_copy_begin', 'BEGIN');
             $transactionStarted = true;
             $sessionState = db_query_params(
@@ -447,9 +458,11 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                         line.package_display_nl, line.package_display_fr, line.quantity, line.sort_order
                  FROM st_dispensing_history history
                  JOIN st_dispensing_history_lines line ON line.history_id = history.id
-                 WHERE history.company_id = $1 AND history.prescription_number = $2::BIGINT
+                 WHERE history.company_id = $1
+                   AND (($2::BIGINT IS NOT NULL AND history.id = $2::BIGINT)
+                     OR ($2::BIGINT IS NULL AND history.prescription_number = $3::BIGINT))
                  ORDER BY history.completed_at, history.id, line.sort_order, line.id',
-                [$companyId, $prescriptionNumber]
+                [$companyId, $historyIdRequested, $prescriptionNumber]
             );
             $sourceLines = [];
             while ($sourceLine = pg_fetch_assoc($historyRows)) {
@@ -458,7 +471,7 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             if ($sourceLines === []) {
                 db_query_params('dispensing.prescription_copy_rollback_missing', 'ROLLBACK');
                 $transactionStarted = false;
-                $respond(['error' => 'prescription_not_found'], 404);
+                $respond(['error' => $action === 'history_copy' ? 'history_not_found' : 'prescription_not_found'], 404);
             }
             $historyId = (int) $sourceLines[0]['history_id'];
             $alreadyBeingCorrected = db_query_params(
@@ -574,7 +587,8 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                 'copied' => true,
                 'prescription_number' => $prescriptionNumber,
                 'source_history_id' => $historyId,
-                'source_prescription_number' => (int) $sourceLines[0]['prescription_number'],
+                'source_prescription_number' => $sourceLines[0]['prescription_number'] === null
+                    ? null : (int) $sourceLines[0]['prescription_number'],
                 'source_completed_at' => (string) $sourceLines[0]['completed_at'],
                 'default_status_key' => $defaultStatusKey,
                 'active_party_id' => $activePartyId,
@@ -1235,12 +1249,13 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                     [$companyId, $sourceHistoryId]
                 );
                 $sourceHistoryRow = pg_fetch_assoc($sourceHistory);
-                if (!$sourceHistoryRow || $sourceHistoryRow['prescription_number'] === null) {
+                if (!$sourceHistoryRow) {
                     db_query_params('dispensing.session_complete_rollback_missing_history', 'ROLLBACK');
                     $transactionStarted = false;
-                    $respond(['error' => 'prescription_not_found'], 404);
+                    $respond(['error' => 'history_not_found'], 404);
                 }
-                $prescriptionNumber = (int) $sourceHistoryRow['prescription_number'];
+                $prescriptionNumber = $sourceHistoryRow['prescription_number'] === null
+                    ? null : (int) $sourceHistoryRow['prescription_number'];
             } elseif ($hasPrescriptionLine) {
                 $prescriptionNumber = $lockedSessionRow['prescription_number'] === null
                     ? grompil_dispensing_next_prescription_number($companyId)

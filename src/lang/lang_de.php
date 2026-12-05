@@ -1012,6 +1012,7 @@ $arrSubst = array (
   'dispensing_history_date' => 'Datum',
   'dispensing_history_session' => 'Sitzung',
   'dispensing_history_prescription_number' => 'Rezeptnummer',
+  'dispensing_history_correct' => 'Abgabe korrigieren oder ergänzen',
   'dispensing_history_recipient' => 'Patient/Kunde',
   'dispensing_history_status' => 'Status',
   'dispensing_history_cnk' => 'CNK',

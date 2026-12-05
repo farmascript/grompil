@@ -1045,10 +1045,14 @@
         currentItemsTitle.classList.add('text-danger');
     }
 
-    async function copyPrescriptionToSession(prescriptionNumber) {
+    async function copyHistoryToSession({ historyId = null, prescriptionNumber = null }) {
         try {
             await sessionReady;
-            const data = await sessionRequest('prescription_copy', { prescription_number: prescriptionNumber });
+            const copyByHistoryId = historyId !== null;
+            const data = await sessionRequest(
+                copyByHistoryId ? 'history_copy' : 'prescription_copy',
+                copyByHistoryId ? { history_id: historyId } : { prescription_number: prescriptionNumber },
+            );
             setCorrectionTitle(data.source_prescription_number, data.source_completed_at);
             dispensingParties = data.parties || dispensingParties;
             basket.clear();
@@ -1065,6 +1069,12 @@
                 await persistDispenseStatus(data.default_status_key);
             }
             if (!input?.disabled) input?.focus();
+            if (copyByHistoryId) {
+                const parameters = new URLSearchParams(window.location.search);
+                parameters.delete('history_id');
+                const query = parameters.toString();
+                window.history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : '') + window.location.hash);
+            }
         } catch (error) {
             if (error?.data?.error === 'prescription_not_found') {
                 showPrescriptionNotFound(prescriptionNumber);
@@ -1076,6 +1086,10 @@
                 showSessionError();
             }
         }
+    }
+
+    async function copyPrescriptionToSession(prescriptionNumber) {
+        return copyHistoryToSession({ prescriptionNumber });
     }
 
     function attachCaregiverSearch(searchInput, resultsElement, onSelect) {
@@ -1766,6 +1780,10 @@
         showSessionError();
         if (input) input.disabled = true;
     });
+    const requestedHistoryId = new URLSearchParams(window.location.search).get('history_id') || '';
+    if (/^[1-9][0-9]{0,18}$/.test(requestedHistoryId)) {
+        void copyHistoryToSession({ historyId: requestedHistoryId });
+    }
     void restoreAddedCaregiver();
 
     document.addEventListener('click', async (event) => {

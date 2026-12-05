@@ -91,6 +91,13 @@
             addHeaderItem(header, 'prescription', first.prescription_number == null ? '—' : `#${first.prescription_number}`, String(first.session_id || ''));
             const prescriberName = sessionRows.find((item) => String(item.caregiver_name || '').trim() !== '')?.caregiver_name || '';
             if (prescriberName) addHeaderItem(header, 'prescriber', prescriberName);
+            const correct = document.createElement('a');
+            correct.className = 'btn btn-outline-secondary btn-sm ms-auto history-correct-trigger';
+            correct.href = `dispense.php?history_id=${encodeURIComponent(String(first.history_id || ''))}`;
+            correct.title = label('correct');
+            correct.setAttribute('aria-label', correct.title);
+            correct.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.854.146a.5.5 0 0 0-.707 0L10.5 1.793 14.207 5.5l1.647-1.646a.5.5 0 0 0 0-.708zM9.793 2.5 1 11.293V15h3.707L13.5 6.207z"/></svg>';
+            header.append(correct);
             card.append(header);
 
             const responsive = document.createElement('div');
