@@ -673,6 +673,7 @@
         lineEditSave: page.dataset.textLineEditSave,
         lineEditError: page.dataset.textLineEditError,
         editingPrescription: currentItemsTitle?.dataset.editingTemplate,
+        editingDispensing: currentItemsTitle?.dataset.editingDispensingTemplate,
         posology: page.dataset.textPosology,
         posologySavedAndRecent: page.dataset.textPosologySavedAndRecent,
         posologyLanguage: page.dataset.textPosologyLanguage,
@@ -1030,13 +1031,16 @@
 
     function setCorrectionTitle(prescriptionNumber, completedAt) {
         if (!currentItemsTitle) return;
-        if (prescriptionNumber === null || prescriptionNumber === undefined || !completedAt) {
+        if (!completedAt) {
             currentItemsTitle.textContent = defaultCurrentItemsTitle;
             currentItemsTitle.classList.remove('text-danger');
             return;
         }
-        const template = String(t.editingPrescription || 'Bewerking van receptnummer #{number} van {date}')
-            .replace('{number}', String(prescriptionNumber));
+        const hasPrescriptionNumber = prescriptionNumber !== null && prescriptionNumber !== undefined;
+        const template = String(hasPrescriptionNumber
+            ? (t.editingPrescription || 'Bewerking van receptnummer #{number} van {date}')
+            : (t.editingDispensing || 'Bewerking van aflevering van {date}'))
+            .replace('{number}', hasPrescriptionNumber ? String(prescriptionNumber) : '');
         const [beforeDate, afterDate = ''] = template.split('{date}');
         const dateLabel = document.createElement('strong');
         dateLabel.textContent = formatPrescriptionDate(completedAt);
@@ -1422,11 +1426,14 @@
         partySelector.replaceChildren();
         const visibleParties = dispensingParties.filter((party) => party.type !== 'anonymous');
         for (const party of visibleParties) {
+            const productCount = Array.from(basket.values()).filter(
+                (product) => Number(product.party_id) === Number(party.id),
+            ).length;
             const button = document.createElement('button');
             button.type = 'button';
             button.className = `btn btn-sm ${Number(party.id) === activePartyId ? 'btn-primary' : 'btn-outline-secondary'}`;
-            button.textContent = party.name;
-            button.title = party.customer_code || party.name;
+            button.textContent = productCount > 0 ? `${party.name} (${productCount})` : party.name;
+            button.title = [party.customer_code, `${productCount} · ${party.name}`].filter(Boolean).join(' · ');
             button.setAttribute('aria-pressed', Number(party.id) === activePartyId ? 'true' : 'false');
             button.addEventListener('click', () => activateParty(party.id, true));
             partySelector.append(button);

@@ -1128,6 +1128,7 @@ $arrSubst = array (
   'dispense_session_error' => 'Die Abgabe konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
   'dispense_correction_session_not_empty' => 'Schließen oder löschen Sie zuerst die aktuelle Abgabe, bevor Sie ein Rezept zur Korrektur öffnen.',
   'dispense_editing_prescription' => 'Bearbeitung von Rezept #{number} vom {date}',
+  'dispense_editing_dispensing' => 'Bearbeitung der Abgabe vom {date}',
   'dispense_prescription_already_open' => 'Dieses Rezept ist bereits in einer anderen Abgabesitzung zur Korrektur geöffnet.',
   'dispense_prescription_not_found_title' => 'Rezept nicht gefunden',
   'dispense_prescription_not_found' => 'Rezept {number} existiert nicht.',

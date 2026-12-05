@@ -1128,6 +1128,7 @@ $arrSubst = array (
   'dispense_session_error' => 'De aflevering kon niet worden opgeslagen. Probeer opnieuw.',
   'dispense_correction_session_not_empty' => 'Wis of rond de huidige aflevering eerst af voordat je een recept ter correctie opent.',
   'dispense_editing_prescription' => 'Bewerking van receptnummer #{number} van {date}',
+  'dispense_editing_dispensing' => 'Bewerking van aflevering van {date}',
   'dispense_prescription_already_open' => 'Dit recept staat al open voor correctie in een andere afleversessie.',
   'dispense_prescription_not_found_title' => 'Recept niet gevonden',
   'dispense_prescription_not_found' => 'Recept {number} bestaat niet.',

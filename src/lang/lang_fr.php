@@ -1128,6 +1128,7 @@ $arrSubst = array (
   'dispense_session_error' => 'La délivrance n’a pas pu être enregistrée. Veuillez réessayer.',
   'dispense_correction_session_not_empty' => 'Terminez ou effacez d’abord la délivrance en cours avant d’ouvrir une prescription à corriger.',
   'dispense_editing_prescription' => 'Modification de la prescription #{number} du {date}',
+  'dispense_editing_dispensing' => 'Modification de la délivrance du {date}',
   'dispense_prescription_already_open' => 'Cette prescription est déjà ouverte pour correction dans une autre session de délivrance.',
   'dispense_prescription_not_found_title' => 'Prescription introuvable',
   'dispense_prescription_not_found' => 'La prescription {number} n’existe pas.',
