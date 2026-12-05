@@ -35,12 +35,11 @@ $formatBrusselsDateTime = static function (string $value): string {
 };
 $formatOrderTotal = static function (array $order): string {
     $totalAvailable = strtolower(trim((string) ($order['total_available'] ?? '')));
-    if (!in_array($totalAvailable, ['t', 'true', '1'], true)
-        || !is_numeric($order['total_price'] ?? null)) {
-        return '—';
-    }
+    $isComplete = in_array($totalAvailable, ['t', 'true', '1'], true);
+    if (!is_numeric($order['total_price'] ?? null)) return $isComplete ? '—' : '* —';
     $currency = trim((string) ($order['currency'] ?? 'EUR'));
-    return grompil_format_price($order['total_price'], $currency);
+    $total = grompil_format_price($order['total_price'], $currency);
+    return $isComplete ? $total : '* ' . $total;
 };
 
 if ((string) ($_GET['order_details'] ?? '') === '1') {
@@ -186,9 +185,11 @@ $cards = '';
 foreach ($orders as $id => $order) {
     $orderedAtDisplay = $formatBrusselsDateTime($order['created_at']);
     $sentAtDisplay = $formatBrusselsDateTime($order['sent_at']);
+    $totalAvailable = in_array(strtolower(trim($order['total_available'])), ['t', 'true', '1'], true);
+    $totalHelp = $totalAvailable ? '' : ' title="' . e(fn_t('company_purchase_orders_partial_total_help')) . '"';
     $cards .= '<section class="card shadow-sm mb-2"><div class="card-header"><div class="row g-2 align-items-center">'
         . '<div class="col-lg-4 d-flex flex-wrap align-items-center gap-2"><span class="text-secondary small">' . e($orderedAtDisplay) . '</span>'
-        . '<strong class="small text-nowrap">' . e(fn_t('company_purchase_orders_total')) . ': ' . e($formatOrderTotal($order)) . '</strong></div>'
+        . '<strong class="small text-nowrap"' . $totalHelp . '>' . e(fn_t('company_purchase_orders_total')) . ': ' . e($formatOrderTotal($order)) . '</strong></div>'
         . '<div class="col-lg-2 fw-semibold">' . e($order['wholesaler']) . '</div>'
         . '<div class="col-lg-2 text-secondary small">' . e($sentAtDisplay !== '' ? $sentAtDisplay : fn_t('company_purchase_orders_not_sent')) . '</div>'
         . '<div class="col-lg-2 text-lg-end">' . e($order['order_number']) . '</div>'
