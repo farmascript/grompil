@@ -4,11 +4,14 @@ set -euo pipefail
 
 # defines
 errorLogFile="$HOME/grompil_test/error_log"
+logKleur=226 # geel (ANSI-kleurcode 0-255)
 
 if ! command -v gum >/dev/null 2>&1; then
     printf 'Gum is niet gevonden. Installeer Gum en probeer opnieuw.\n' >&2
     exit 1
 fi
+
+logTekst=$(printf '\033[38;5;%smtoon log\033[39m' "$logKleur")
 
 while true; do
     clear
@@ -20,17 +23,18 @@ while true; do
         'Welkom bij gromPil!'
 
     if logGrootte=$(stat -c '%s' -- "$errorLogFile" 2>/dev/null); then
-        logOptie="toon log - $errorLogFile ($logGrootte bytes)"
+        logOptie="$logTekst - $errorLogFile ($logGrootte bytes)"
     else
-        logOptie="toon log - $errorLogFile (niet beschikbaar)"
+        logOptie="$logTekst - $errorLogFile (niet beschikbaar)"
     fi
 
-    if ! keuze=$(gum choose --header 'Kies een actie' "$logOptie" 'exit'); then
+    if ! keuze=$(gum choose --header 'Kies een actie' --label-delimiter '|' \
+        "$logOptie|toon log" 'exit|exit'); then
         continue
     fi
 
     case "$keuze" in
-        "$logOptie")
+        'toon log')
             if ! tail -n 40 -- "$errorLogFile"; then
                 printf 'Het logbestand kon niet worden gelezen.\n' >&2
             fi
