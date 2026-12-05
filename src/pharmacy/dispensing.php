@@ -157,6 +157,12 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
     header('Cache-Control: no-store, private');
     $rawQuery = $_GET['q'] ?? '';
     $productQuery = is_scalar($rawQuery) ? trim((string) $rawQuery) : '';
+    if (preg_match('/^([0-9]{1,3})\.\s*(.+)$/u', $productQuery, $quantityShortcut) === 1) {
+        $shortcutQuantity = (int) $quantityShortcut[1];
+        if ($shortcutQuantity >= 1 && $shortcutQuantity <= 999) {
+            $productQuery = trim($quantityShortcut[2]);
+        }
+    }
     if ($productQuery === '') {
         http_response_code(400);
         echo json_encode(['error' => 'query_required']);
