@@ -10,7 +10,7 @@ set -euo pipefail
 	errorLogFile="$HOME/grompil_test/error_log"
 
 # define dirs
-	dirGum="$HOME/grompil_test/gum"
+	dirGum="$HOME/grompil_test/scripts/gum"
 	dirLang="$dirGum/lang"
 
 # get lang
