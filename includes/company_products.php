@@ -198,7 +198,7 @@ function grompil_xt_prod_dispensing_search(
 
     $result = db_query_params(
         'dispensing.xt_prod_search',
-        "WITH {$stockCteSql}matched_cnks AS (
+        "WITH {$stockCteSql}matched_cnks AS MATERIALIZED (
             SELECT DISTINCT product.cnk
             FROM public.xt_prod product
             {$stockJoinSql}
@@ -206,12 +206,15 @@ function grompil_xt_prod_dispensing_search(
               AND (($1 <> '' AND product.cnk = $1)
                 OR (length($1) = 0 AND length($2) >= 3 AND {$textMatch}))
          ), products AS (
-            SELECT product.cnk,
-                COALESCE(MAX(NULLIF(product.description_nl, '')) FILTER (WHERE product.volgcode = 0), MIN(NULLIF(product.description_nl, '')), '') AS description_nl,
-                COALESCE(MAX(NULLIF(product.description_fr, '')) FILTER (WHERE product.volgcode = 0), MIN(NULLIF(product.description_fr, '')), '') AS description_fr
-            FROM public.xt_prod product
-            JOIN matched_cnks matched USING (cnk)
-            GROUP BY product.cnk
+            SELECT matched.cnk, details.description_nl, details.description_fr
+            FROM matched_cnks matched
+            CROSS JOIN LATERAL (
+                SELECT
+                    COALESCE(MAX(NULLIF(product.description_nl, '')) FILTER (WHERE product.volgcode = 0), MIN(NULLIF(product.description_nl, '')), '') AS description_nl,
+                    COALESCE(MAX(NULLIF(product.description_fr, '')) FILTER (WHERE product.volgcode = 0), MIN(NULLIF(product.description_fr, '')), '') AS description_fr
+                FROM public.xt_prod product
+                WHERE product.cnk = matched.cnk
+            ) details
          )
          SELECT cnk, description_nl, description_fr, count(*) OVER() AS total_count
          FROM products
