@@ -16,7 +16,23 @@ set -euo pipefail
 	dirLang="$dirGum/lang"
 
 # get lang
-	source "$dirLang/nl.sh"
+	taal=nl
+	while getopts ':l:' optie; do
+		case "$optie" in
+			l) taal=$OPTARG ;;
+			*) printf 'Gebruik: %s [-l taalcode]\n' "${0##*/}" >&2; exit 2 ;;
+		esac
+	done
+	shift "$((OPTIND - 1))"
+	if (( $# > 0 )); then
+		printf 'Gebruik: %s [-l taalcode]\n' "${0##*/}" >&2
+		exit 2
+	fi
+	if [[ ! $taal =~ ^[a-z]{2}$ || ! -r $dirLang/$taal.sh ]]; then
+		printf 'Onbekende of onbeschikbare taal: %s\n' "$taal" >&2
+		exit 2
+	fi
+	source "$dirLang/$taal.sh"
 
 # define colors
 	colorTxtChoice=226 # geel

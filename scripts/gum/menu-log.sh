@@ -8,7 +8,7 @@ menu_log() {
 		clear || return
 		toon_banner || return
 		if logGrootte=$(stat -c '%s' -- "$errorLogFile" 2>/dev/null); then
-			logOptie="$txtLog [$errorLogFile ($logGrootte bytes)]"
+			logOptie="$txtLog [$errorLogFile ($logGrootte ${l[log_size_unit]})]"
 		else
 			logOptie="$txtLog [$errorLogFile (${l[not_available]})]"
 		fi

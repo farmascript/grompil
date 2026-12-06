@@ -15,4 +15,5 @@ l=(
 	[gum_not_found]='Gum is niet gevonden. Installeer Gum en probeer opnieuw.'
 	[version]='versie'
 	[not_available]='niet beschikbaar'
+	[log_size_unit]='bytes'
 )
