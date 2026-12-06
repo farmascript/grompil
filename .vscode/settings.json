@@ -1,0 +1,12 @@
+{
+    "emeraldwalk.runonsave": {
+        "commands": [
+            {
+                "match": "[\\\\/]scripts[\\\\/]gum[\\\\/]menu0\\.sh$",
+                "cmd": "\"%ProgramFiles%\\PowerShell\\7\\pwsh.exe\" -NoProfile -File \"${fileDirname}\\bump-version.ps1\" \"${file}\"",
+                "message": "Versienummer van menu0.sh verhogen",
+                "autoShowOutputPanel": "error"
+            }
+        ]
+    }
+}

@@ -11,4 +11,5 @@ l=(
 	[log_cleared]='Het logbestand is geleegd.'
 	[gum_not_found]='Gum is niet gevonden. Installeer Gum en probeer opnieuw.'
 	[version]='versie'
+	[not_available]='niet beschikbaar'
 )

@@ -2,6 +2,9 @@
 
 set -euo pipefail
 
+# version
+	version='0.0.2'
+
 # define arrays
 	declare -A l
 
@@ -16,7 +19,7 @@ set -euo pipefail
 	source "$dirLang/nl.sh"
 
 # define colors
-	colorTxtChoice=226 # geel (ANSI-kleurcode 0-255)
+	colorTxtChoice=226 # geel
 	setForegroundColor=$'\033[38;5;226m'
 	setBackgroundColor=$'\033[48;5;17m'
 	resetColor=$'\033[39;49m'
@@ -32,10 +35,6 @@ set -euo pipefail
 		exit 1
 	fi
 
-#version
-	version='0.0.1'
-
-
 while true; 
 do
 	clear
@@ -44,7 +43,7 @@ do
 	if logGrootte=$(stat -c '%s' -- "$errorLogFile" 2>/dev/null); then
 		logOptie="$txtLog [$errorLogFile ($logGrootte bytes)]"
 	else
-		logOptie="$txtLog [$errorLogFile (niet beschikbaar)]"
+		logOptie="$txtLog [$errorLogFile (${l[not_available]})]"
 	fi
 
 	# splash banner
@@ -61,8 +60,8 @@ do
 		"$txtEmptyLog|emptyLog" \
 		"$textExit|choiceExit" \
 		); \
-	then
-		break
+		then
+			break
 	fi
 
 	case "$keuze" in
@@ -87,6 +86,3 @@ do
 	read -r -p "${l[continue_prompt]}" dummy
 
 done
-
-printf '\n'
-read -r -p "${l[continue_prompt]}" dummy
