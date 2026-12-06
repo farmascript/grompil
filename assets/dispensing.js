@@ -253,6 +253,7 @@
     const productLocationModal = document.querySelector('[data-company-product-location-modal]');
     const productStockModal = document.querySelector('[data-company-product-stock-modal]');
     const productStockCurrent = productStockModal?.querySelector('[data-stock-sheet-current]');
+    const productStockAdjustmentCurrent = productStockModal?.querySelector('[data-stock-adjustment-current]');
     const productStockLocation = productStockModal?.querySelector('[data-stock-location]');
     const productStockAdjustment = productStockModal?.querySelector('[data-stock-adjustment]');
     const productStockNote = productStockModal?.querySelector('[data-stock-note]');
@@ -2260,6 +2261,9 @@
     function renderProductStockSheet(data) {
         if (!productStockModal || !productStockCurrent || !productStockLocation || !productStockMovements) return;
         productStockCurrent.textContent = String(data.stock ?? '0');
+        if (productStockAdjustmentCurrent) {
+            productStockAdjustmentCurrent.textContent = `${productStockModal.dataset.currentLabel || ''}: ${String(data.stock ?? '0')}`;
+        }
         const settings = data.settings || {};
         if (productStockMinimum) productStockMinimum.value = String(settings.minimum_stock ?? '0');
         if (productStockReorder) productStockReorder.value = String(settings.reorder_threshold ?? '0');
