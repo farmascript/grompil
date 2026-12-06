@@ -157,7 +157,7 @@ function grompil_dispensing_history_fetch(
                 history.completed_at, line.party_type, line.customer_code, line.party_name,
                 line.status_key, line.caregiver_name,
                 line.posology_text, line.posology_language_code,
-                COALESCE(status.short_codes ->> $7, status."key", line.status_key) AS status_code,
+                COALESCE(status.short_codes ->> $9::text, status."key", line.status_key) AS status_code,
                 line.cnk, line.product_name_nl, line.product_name_fr,
                 line.package_display_nl, line.package_display_fr, line.quantity,
                 (NULLIF($3::text, \'\') IS NOT NULL AND line.cnk ILIKE \'%\' || $3::text || \'%\') AS cnk_matches_query
