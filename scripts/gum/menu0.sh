@@ -15,6 +15,10 @@ set -euo pipefail
 	dirGum="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 	dirLang="$dirGum/lang"
 
+taal_beschikbaar() {
+	[[ $1 =~ ^[a-z]{2}$ && -f $dirLang/$1.sh && -r $dirLang/$1.sh ]]
+}
+
 # get lang
 	taal=nl
 	while getopts ':l:' optie; do
@@ -28,7 +32,7 @@ set -euo pipefail
 		printf 'Gebruik: %s [-l taalcode]\n' "${0##*/}" >&2
 		exit 2
 	fi
-	if [[ ! $taal =~ ^[a-z]{2}$ || ! -r $dirLang/$taal.sh ]]; then
+	if ! taal_beschikbaar "$taal"; then
 		printf 'Onbekende of onbeschikbare taal: %s\n' "$taal" >&2
 		exit 2
 	fi
@@ -40,10 +44,6 @@ set -euo pipefail
 	setBackgroundColor=$'\033[48;5;17m'		# 17 blue
 	resetColor=$'\033[39;49m'				# reset to default theme foreground and background color
 
-# define menu texts
-	printf -v txtLogMenu '%s%s%s%s' "$setForegroundColor" "$setBackgroundColor" "${l[log_menu]}" "$resetColor"
-	printf -v textExit 		'%s%s%s%s' "$setForegroundColor" "$setBackgroundColor" "${l[exit]}" "$resetColor"
-
 # safety test
 	if ! command -v gum >/dev/null 2>&1; then
 		printf '%s\n' "${l[gum_not_found]}" >&2
@@ -53,13 +53,35 @@ set -euo pipefail
 source "$dirGum/menu-banner.sh"
 source "$dirGum/menu-log.sh"
 
+kies_taal() {
+	local bestand code keuze
+	local -a talen=()
+	for bestand in "$dirLang"/*.sh; do
+		code=${bestand##*/}
+		code=${code%.sh}
+		if taal_beschikbaar "$code"; then
+			talen+=("$code")
+		fi
+	done
+	(( ${#talen[@]} > 0 )) || return 0
+	keuze=$(gum choose --header "${l[choose_language]}" --selected "$taal" -- "${talen[@]}") || return 0
+	taal_beschikbaar "$keuze" || return 0
+	source "$dirLang/$keuze.sh"
+	taal=$keuze
+}
+
 while true; do
 	clear
 
 	toon_banner
 
+	printf -v txtLogMenu '%s%s%s%s' "$setForegroundColor" "$setBackgroundColor" "${l[log_menu]}" "$resetColor"
+	printf -v txtLanguage '%s%s%s%s' "$setForegroundColor" "$setBackgroundColor" "${l[language]}" "$resetColor"
+	printf -v textExit '%s%s%s%s' "$setForegroundColor" "$setBackgroundColor" "${l[exit]}" "$resetColor"
+
 	if ! keuze=$(gum choose --header "${l[choose_action]}"$'\n' --label-delimiter '|' \
-		"$txtLogMenu"$'\n'"|choiceLogMenu" \
+		"$txtLogMenu|choiceLogMenu" \
+		"$txtLanguage"$'\n'"|choiceLanguage" \
 		"$textExit|choiceExit"
 	); then
 		break
@@ -67,6 +89,7 @@ while true; do
 
 	case "$keuze" in
 		choiceLogMenu) menu_log || break ;;
+		choiceLanguage) kies_taal ;;
 		choiceExit) break ;;
 	esac
 done

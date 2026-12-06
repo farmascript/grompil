@@ -3,6 +3,8 @@
 l=(
     [menu_title]='Logiciel gromPil'
     [choose_action]='Choisissez une action'
+    [language]='Langue'
+    [choose_language]='Choisissez une langue'
     [log_menu]='Gestion du journal'
     [back]='Retour'
     [show_log]='afficher le journal'

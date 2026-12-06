@@ -3,6 +3,8 @@
 l=(
     [menu_title]='gromPil software'
     [choose_action]='Kies een actie'
+    [language]='Taal'
+    [choose_language]='Kies een taal'
     [log_menu]='Logbeheer'
     [back]='Terug'
     [show_log]='toon log'
