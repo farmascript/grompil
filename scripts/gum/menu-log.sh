@@ -6,6 +6,7 @@ menu_log() {
 
 	while true; do
 		clear || return
+		toon_banner || return
 		if logGrootte=$(stat -c '%s' -- "$errorLogFile" 2>/dev/null); then
 			logOptie="$txtLog [$errorLogFile ($logGrootte bytes)]"
 		else
@@ -14,7 +15,7 @@ menu_log() {
 
 		keuze=$(gum choose --header "${l[log_menu]}"$'\n' --label-delimiter '|' \
 			"$logOptie|choiceToonLog" \
-			"$txtEmptyLog|emptyLog" \
+			"$txtEmptyLog"$'\n'"|emptyLog" \
 			"$txtBack|choiceBack"
 		) || return
 

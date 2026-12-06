@@ -34,19 +34,16 @@ set -euo pipefail
 		exit 1
 	fi
 
+source "$dirGum/menu-banner.sh"
 source "$dirGum/menu-log.sh"
 
 while true; do
 	clear
 
-	gum style \
-		--foreground 212 --border-foreground 212 --border double \
-		--align center --width 50 --margin "1 2" --padding "1 2" \
-		"${l[menu_title]}" \
-		"${l[version]} $version"
+	toon_banner
 
 	if ! keuze=$(gum choose --header "${l[choose_action]}"$'\n' --label-delimiter '|' \
-		"$txtLogMenu|choiceLogMenu" \
+		"$txtLogMenu"$'\n'"|choiceLogMenu" \
 		"$textExit|choiceExit"
 	); then
 		break
