@@ -1455,7 +1455,11 @@
     function renderPartySelector() {
         if (!partySelector) return;
         partySelector.replaceChildren();
-        const visibleParties = dispensingParties.filter((party) => party.type !== 'anonymous');
+        const visibleParties = [...dispensingParties].sort((left, right) => {
+            if (left.type === 'anonymous') return -1;
+            if (right.type === 'anonymous') return 1;
+            return 0;
+        });
         for (const party of visibleParties) {
             const productCount = Array.from(basket.values()).filter(
                 (product) => Number(product.party_id) === Number(party.id),
@@ -1463,8 +1467,10 @@
             const button = document.createElement('button');
             button.type = 'button';
             button.className = `btn btn-sm ${Number(party.id) === activePartyId ? 'btn-primary' : 'btn-outline-secondary'}`;
-            button.textContent = productCount > 0 ? `${party.name} (${productCount})` : party.name;
-            button.title = [party.customer_code, `${productCount} · ${party.name}`].filter(Boolean).join(' · ');
+            const partyLabel = party.type === 'anonymous' ? 'NN' : party.name;
+            button.textContent = productCount > 0 ? `${partyLabel} (${productCount})` : partyLabel;
+            button.title = [party.customer_code, party.type === 'anonymous' ? `NN · ${party.name}` : party.name, String(productCount)].filter(Boolean).join(' · ');
+            button.setAttribute('aria-label', button.title);
             button.setAttribute('aria-pressed', Number(party.id) === activePartyId ? 'true' : 'false');
             button.addEventListener('click', () => activateParty(party.id, true));
             partySelector.append(button);
