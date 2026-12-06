@@ -50,7 +50,7 @@ do
 	gum style \
 		--foreground 212 --border-foreground 212 --border double \
 		--align center --width 50 --margin "1 2" --padding "1 2" \
-		'Welkom bij gromPil!'
+		"${l[menu_title]}"
 
 
 
@@ -66,14 +66,14 @@ do
 	case "$keuze" in
 		'choiceToonLog')
 			if ! tail -n 40 -- "$errorLogFile"; then
-				printf 'Het logbestand kon niet worden gelezen.\n' >&2
+				printf "${l[log_not_readable]}\n" >&2
 			fi
 			;;
 		'emptyLog')
 			if ! > "$errorLogFile"; then
-				printf 'Het logbestand kon niet worden geleegd.\n' >&2
+				printf "${l[log_not_cleared]}\n" >&2
 			else
-				printf 'Het logbestand is geleegd.\n'
+				printf "${l[log_cleared]}\n"
 			fi
 			;;
 		'choiceExit')
@@ -82,9 +82,9 @@ do
 	esac
 
 	printf '\n'
-	read -r -p 'tik <CR> om verder te gaan' antwoord
+	read -r -p "${l[continue_prompt]}" dummy
 
 done
 
 printf '\n'
-read -r -p 'tik <CR> om verder te gaan' antwoord
+read -r -p "${l[continue_prompt]}" dummy
