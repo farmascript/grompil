@@ -2175,6 +2175,7 @@ CREATE TABLE IF NOT EXISTS dt_purchase_order_lines (
     package_display VARCHAR(160) NOT NULL DEFAULT '',
     supplier_item_reference VARCHAR(120) NOT NULL DEFAULT '',
     quantity_ordered BIGINT NOT NULL CHECK (quantity_ordered > 0),
+    quantity_received BIGINT NOT NULL DEFAULT 0 CHECK (quantity_received >= 0),
     unit_purchase_price NUMERIC(12,4) CHECK (unit_purchase_price IS NULL OR unit_purchase_price >= 0),
     vat_category VARCHAR(40) NOT NULL DEFAULT '',
     vat_rate NUMERIC(5,2) CHECK (vat_rate IS NULL OR (vat_rate >= 0 AND vat_rate <= 100)),

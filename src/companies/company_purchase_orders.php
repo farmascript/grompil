@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-12-04 11:00:33
- * @date_mut: Fri 2026-12-04 11:00:33
+ * @date_mut: Sun 2026-12-06 10:00:00
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -9,7 +9,7 @@
  * @copyright: gromPil SaaS - copyright 1981-present - Lieven Maus
  * @info_email: info@grompil.com
  *
- * @description: Reads company purchase order headers and their line snapshots.
+ * @description: Reads purchase orders, records receipts, and summarizes payable amounts.
  */
 
 declare(strict_types=1);
@@ -42,6 +42,113 @@ $formatOrderTotal = static function (array $order): string {
     return $isComplete ? $total : '* ' . $total;
 };
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'receive_order') {
+    verify_csrf();
+    $orderId = filter_var($_POST['order_id'] ?? null, FILTER_VALIDATE_INT);
+    $postedQuantities = $_POST['received_quantities'] ?? null;
+    if (!is_int($orderId) || $orderId < 1 || !is_array($postedQuantities)) {
+        redirect('company-purchase-orders.php?receive=failed');
+    }
+    $transactionStarted = false;
+    try {
+        if (!db_query_params('company_purchase_orders.receive_begin', 'BEGIN')) {
+            throw new RuntimeException('Could not start receipt transaction.');
+        }
+        $transactionStarted = true;
+        $orderResult = db_query_params(
+            'company_purchase_orders.receive_lock_order',
+            'SELECT id, order_number, order_status FROM ct_purchase_orders
+             WHERE company_id=$1 AND id=$2 FOR UPDATE',
+            [$companyId, $orderId]
+        );
+        $order = $orderResult ? pg_fetch_assoc($orderResult) : false;
+        if (!$order || !in_array((string) $order['order_status'], ['sent', 'partially_received'], true)) {
+            throw new InvalidArgumentException('Order is not open for receiving.');
+        }
+        $lineResult = db_query_params(
+            'company_purchase_orders.receive_lock_lines',
+            'SELECT id, company_product_id, quantity_ordered, quantity_received
+             FROM dt_purchase_order_lines
+             WHERE company_id=$1 AND purchase_order_id=$2
+             ORDER BY id FOR UPDATE',
+            [$companyId, $orderId]
+        );
+        $hasLines = false;
+        $allReceived = true;
+        $receivedAny = false;
+        while ($lineResult && $line = pg_fetch_assoc($lineResult)) {
+            $hasLines = true;
+            $lineId = (int) $line['id'];
+            $ordered = (int) $line['quantity_ordered'];
+            $previousReceived = (int) $line['quantity_received'];
+            $rawReceived = $postedQuantities[(string) $lineId] ?? (string) $previousReceived;
+            $rawReceived = is_scalar($rawReceived) ? (string) $rawReceived : '';
+            $normalizedReceived = preg_match('/^\d+$/D', $rawReceived) === 1
+                ? (ltrim($rawReceived, '0') ?: '0')
+                : '';
+            $received = $normalizedReceived !== '' ? filter_var($normalizedReceived, FILTER_VALIDATE_INT) : false;
+            if (!is_int($received) || $received < $previousReceived) {
+                throw new InvalidArgumentException('Received quantity is invalid or lower than a previously recorded receipt.');
+            }
+            $delta = $received - $previousReceived;
+            if ($delta > 0) {
+                $movement = db_query_params(
+                    'company_purchase_orders.receive_stock_movement',
+                    'INSERT INTO st_company_product_stock_movements
+                        (company_id, company_product_id, purchase_order_line_id, movement_type,
+                         quantity_delta, note, created_by_user_code)
+                     VALUES ($1, $2, $3, \'receipt\', $4, $5, $6)',
+                    [$companyId, (int) $line['company_product_id'], $lineId, $delta,
+                        'Ontvangst ' . (string) $order['order_number'], (string) $user['user_code']]
+                );
+                if (!$movement) {
+                    throw new RuntimeException('Could not record receipt stock movement.');
+                }
+                $receivedAny = true;
+                $lineUpdate = db_query_params(
+                    'company_purchase_orders.receive_line',
+                    'UPDATE dt_purchase_order_lines
+                     SET quantity_received=$3, updated_at=now()
+                     WHERE company_id=$1 AND id=$2',
+                    [$companyId, $lineId, $received]
+                );
+                if (!$lineUpdate || pg_affected_rows($lineUpdate) !== 1) {
+                    throw new RuntimeException('Could not update received order quantity.');
+                }
+            }
+            $receivedAny = $receivedAny || $previousReceived > 0;
+            if ($received < $ordered) {
+                $allReceived = false;
+            }
+        }
+        if (!$hasLines) {
+            throw new InvalidArgumentException('Order has no lines.');
+        }
+        $newStatus = $allReceived ? 'completed' : ($receivedAny ? 'partially_received' : 'sent');
+        $statusUpdate = db_query_params(
+            'company_purchase_orders.receive_update_order',
+            'UPDATE ct_purchase_orders
+             SET order_status=$3,
+                 completed_at=CASE WHEN $3=\'completed\' THEN COALESCE(completed_at, now()) ELSE NULL END,
+                 updated_by_user_code=$4, updated_at=now()
+             WHERE company_id=$1 AND id=$2',
+            [$companyId, $orderId, $newStatus, (string) $user['user_code']]
+        );
+        if (!$statusUpdate || pg_affected_rows($statusUpdate) !== 1
+            || !db_query_params('company_purchase_orders.receive_commit', 'COMMIT')) {
+            throw new RuntimeException('Could not finalize received order.');
+        }
+        $transactionStarted = false;
+        redirect('company-purchase-orders.php?receive=saved');
+    } catch (Throwable $error) {
+        if ($transactionStarted) {
+            db_query_params('company_purchase_orders.receive_rollback', 'ROLLBACK');
+        }
+        error_log('Company purchase order receipt failed: ' . $error->getMessage());
+        redirect('company-purchase-orders.php?receive=failed');
+    }
+}
+
 if ((string) ($_GET['order_details'] ?? '') === '1') {
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store, private');
@@ -54,6 +161,7 @@ if ((string) ($_GET['order_details'] ?? '') === '1') {
     $orderResult = db_query_params(
         'company_purchase_orders.details_header',
         'SELECT orders.id, orders.order_number, orders.created_at, orders.sent_at,
+                orders.order_status,
                 orders.currency_code, wholesaler.name AS wholesaler_name
          FROM ct_purchase_orders orders
          JOIN bt_companies wholesaler ON wholesaler.id=orders.wholesaler_company_id
@@ -68,7 +176,8 @@ if ((string) ($_GET['order_details'] ?? '') === '1') {
     }
     $lineResult = db_query_params(
         'company_purchase_orders.details_lines',
-        'SELECT product_cnk, product_description, package_display, quantity_ordered,
+        'SELECT id, product_cnk, product_description, package_display, quantity_ordered,
+                quantity_received,
                 unit_purchase_price, vat_category, vat_rate
          FROM dt_purchase_order_lines
          WHERE company_id=$1 AND purchase_order_id=$2
@@ -83,10 +192,12 @@ if ((string) ($_GET['order_details'] ?? '') === '1') {
     $hasLines = false;
     while ($lineResult && $line = pg_fetch_assoc($lineResult)) {
         $lineData = [
+            'id' => (string) $line['id'],
             'cnk' => (string) $line['product_cnk'],
             'description' => (string) $line['product_description'],
             'package' => (string) $line['package_display'],
             'quantity' => (string) $line['quantity_ordered'],
+            'quantity_received' => (string) $line['quantity_received'],
             'unit_price' => $line['unit_purchase_price'] === null ? '' : (string) $line['unit_purchase_price'],
             'vat_category' => (string) $line['vat_category'],
             'vat_rate' => $line['vat_rate'] === null ? '' : (string) $line['vat_rate'],
@@ -124,6 +235,8 @@ if ((string) ($_GET['order_details'] ?? '') === '1') {
     }
     echo json_encode([
         'order_number' => (string) $order['order_number'],
+        'status' => (string) $order['order_status'],
+        'can_receive' => in_array((string) $order['order_status'], ['sent', 'partially_received'], true),
         'wholesaler' => (string) $order['wholesaler_name'],
         'ordered_at' => $formatBrusselsDateTime((string) $order['created_at']),
         'sent_at' => $formatBrusselsDateTime((string) ($order['sent_at'] ?? '')),
@@ -160,6 +273,70 @@ $result = db_query_params(
               COALESCE(orders.ordered_at, orders.created_at) DESC, orders.id DESC',
     [$companyId]
 );
+$payableResult = db_query_params(
+    'company_purchase_orders.payables_by_wholesaler',
+    'SELECT wholesaler.id AS wholesaler_id, wholesaler.name AS wholesaler_name,
+            COALESCE(NULLIF(btrim(lines.vat_category), \'\'), \'—\') AS vat_group,
+            COALESCE(SUM(lines.quantity_received * lines.unit_purchase_price)
+                FILTER (WHERE lines.unit_purchase_price IS NOT NULL), 0)::TEXT AS payable_total,
+            COUNT(lines.id) FILTER (WHERE lines.quantity_received > 0 AND lines.unit_purchase_price IS NOT NULL) AS priced_line_count,
+            BOOL_OR(lines.quantity_received > 0 AND lines.unit_purchase_price IS NULL) AS has_missing_price
+     FROM dt_purchase_order_lines lines
+     JOIN ct_purchase_orders orders
+       ON orders.company_id=lines.company_id AND orders.id=lines.purchase_order_id
+     JOIN bt_companies wholesaler ON wholesaler.id=orders.wholesaler_company_id
+     WHERE lines.company_id=$1 AND lines.quantity_received > 0
+     GROUP BY wholesaler.id, wholesaler.name, COALESCE(NULLIF(btrim(lines.vat_category), \'\'), \'—\')
+     ORDER BY lower(wholesaler.name), vat_group',
+    [$companyId]
+);
+$payables = [];
+while ($payableResult && $payable = pg_fetch_assoc($payableResult)) {
+    $supplierId = (string) $payable['wholesaler_id'];
+    if (!isset($payables[$supplierId])) {
+        $payables[$supplierId] = [
+            'name' => (string) $payable['wholesaler_name'],
+            'vat_groups' => [],
+            'total' => 0.0,
+            'priced_line_count' => 0,
+            'total_incomplete' => false,
+        ];
+    }
+    $vatGroup = (string) $payable['vat_group'];
+    $amount = (float) $payable['payable_total'];
+    $incomplete = in_array(strtolower((string) $payable['has_missing_price']), ['t', 'true', '1'], true);
+    $payables[$supplierId]['vat_groups'][] = [
+        'code' => $vatGroup,
+        'amount' => $amount,
+        'priced_line_count' => (int) $payable['priced_line_count'],
+        'incomplete' => $incomplete,
+    ];
+    $payables[$supplierId]['total'] += $amount;
+    $payables[$supplierId]['priced_line_count'] += (int) $payable['priced_line_count'];
+    $payables[$supplierId]['total_incomplete'] = $payables[$supplierId]['total_incomplete'] || $incomplete;
+}
+$payableRows = '';
+foreach ($payables as $payable) {
+    $vatGroupParts = [];
+    foreach ($payable['vat_groups'] as $vatGroup) {
+        $vatAmount = $vatGroup['incomplete'] && $vatGroup['priced_line_count'] === 0
+            ? '—'
+            : grompil_format_price($vatGroup['amount']);
+        $vatGroupParts[] = e(fn_t('company_purchase_orders_vat')) . ' ' . e($vatGroup['code']) . ': '
+            . ($vatGroup['incomplete'] ? '* ' : '')
+            . e($vatAmount);
+    }
+    $payableTotal = $payable['total_incomplete'] && $payable['priced_line_count'] === 0
+        ? '—'
+        : grompil_format_price($payable['total']);
+    $payableRows .= '<div class="border-bottom py-2"><div class="d-flex justify-content-between gap-3"><strong>' . e($payable['name'])
+        . '</strong><strong>' . e(fn_t('company_purchase_orders_total')) . ': ' . ($payable['total_incomplete'] ? '* ' : '') . e($payableTotal) . '</strong></div>'
+        . '<div class="small text-secondary">' . implode(' · ', $vatGroupParts) . '</div></div>';
+}
+$payablesHtml = $payableRows !== ''
+    ? '<section class="card shadow-sm mb-3"><div class="card-header fw-semibold">' . e(fn_t('company_purchase_orders_payables_title')) . '</div><div class="card-body py-1">'
+        . $payableRows . '</div></section>'
+    : '';
 $orders = [];
 while ($result && $row = pg_fetch_assoc($result)) {
     $id = (int) $row['id'];
@@ -205,16 +382,22 @@ $createdId = filter_var($_GET['created'] ?? 0, FILTER_VALIDATE_INT);
 $createdAlert = is_int($createdId) && $createdId > 0
     ? '<div class="alert alert-success" role="status">' . e(fn_t('company_purchase_orders_draft_saved')) . '</div>'
     : '';
+$receiveResult = (string) ($_GET['receive'] ?? '');
+$receiveAlert = in_array($receiveResult, ['saved', 'failed'], true)
+    ? '<div class="alert ' . ($receiveResult === 'saved' ? 'alert-success' : 'alert-danger') . '" role="status">'
+        . e(fn_t($receiveResult === 'saved' ? 'company_purchase_orders_receive_saved' : 'company_purchase_orders_receive_failed')) . '</div>'
+    : '';
 
 page_start(fn_t('company_purchase_orders_title'), $user);
 echo '<main class="container-fluid py-4"><div class="d-flex justify-content-between align-items-start gap-3 flex-wrap mb-4">'
     . '<div><h1 class="h2">' . e(fn_t('company_purchase_orders_title')) . '</h1><p class="text-secondary mb-0">'
     . e(fn_t('company_purchase_orders_intro')) . '</p></div><a class="btn btn-outline-secondary" href="dispense.php">'
-    . e(fn_t('dispensing_history_back_to_dispensing')) . '</a></div>' . $createdAlert . $cards . '</main>'
-    . '<div class="modal fade" id="purchaseOrderDetailsModal" tabindex="-1" aria-labelledby="purchaseOrderDetailsTitle" aria-hidden="true" data-purchase-order-modal data-endpoint="' . e(fn_appBaseHref() . 'company-purchase-orders.php') . '" data-loading="' . e(fn_t('company_purchase_orders_loading')) . '" data-error="' . e(fn_t('company_purchase_orders_load_error')) . '" data-empty="' . e(fn_t('company_purchase_orders_no_lines')) . '" data-no-match="' . e(fn_t('company_purchase_orders_no_match')) . '">'
+    . e(fn_t('dispensing_history_back_to_dispensing')) . '</a></div>' . $createdAlert . $receiveAlert . $payablesHtml . $cards . '</main>'
+    . '<div class="modal fade" id="purchaseOrderDetailsModal" tabindex="-1" aria-labelledby="purchaseOrderDetailsTitle" aria-hidden="true" data-purchase-order-modal data-endpoint="' . e(fn_appBaseHref() . 'company-purchase-orders.php') . '" data-loading="' . e(fn_t('company_purchase_orders_loading')) . '" data-error="' . e(fn_t('company_purchase_orders_load_error')) . '" data-empty="' . e(fn_t('company_purchase_orders_no_lines')) . '" data-no-match="' . e(fn_t('company_purchase_orders_no_match')) . '" data-receive-mode="' . e(fn_t('company_purchase_orders_receive_mode')) . '" data-received-label="' . e(fn_t('company_purchase_orders_received_quantity')) . '" data-invalid-quantity="' . e(fn_t('company_purchase_orders_receive_invalid_quantity')) . '">'
     . '<div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">'
     . '<div class="modal-header align-items-start"><div class="flex-grow-1 pe-3"><h2 class="modal-title fs-5" id="purchaseOrderDetailsTitle" data-purchase-order-title>' . e(fn_t('company_purchase_orders_details')) . '</h2><div class="d-flex justify-content-between align-items-start flex-wrap gap-3"><div class="small text-secondary" data-purchase-order-meta></div><div class="small text-end ms-auto d-flex flex-wrap justify-content-end gap-3"><span data-purchase-order-vat-totals></span><strong data-purchase-order-total></strong></div></div></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="' . e(fn_t('close')) . '"></button></div>'
-    . '<div class="modal-body"><label class="form-label" for="purchase-order-line-search">' . e(fn_t('company_purchase_orders_search')) . '</label><input class="form-control mb-3" id="purchase-order-line-search" type="search" autocomplete="off" data-purchase-order-search placeholder="' . e(fn_t('company_purchase_orders_search_placeholder')) . '"><div class="small text-secondary mb-2" role="status" aria-live="polite" data-purchase-order-feedback></div><div class="table-responsive"><table class="table table-sm table-striped align-middle mb-0"><thead><tr><th>CNK</th><th>' . e(fn_t('company_products_description')) . '</th><th class="text-end">' . e(fn_t('company_products_quantity')) . '</th><th class="text-end">' . e(fn_t('company_purchase_orders_unit_price')) . '</th><th>' . e(fn_t('company_purchase_orders_vat')) . '</th></tr></thead><tbody data-purchase-order-lines></tbody></table></div></div>'
+    . '<div class="modal-body"><div class="row g-2 align-items-end mb-3"><div class="col-12 col-md-6"><label class="form-label" for="purchase-order-line-search">' . e(fn_t('company_purchase_orders_search')) . '</label><input class="form-control" id="purchase-order-line-search" type="search" autocomplete="off" data-purchase-order-search placeholder="' . e(fn_t('company_purchase_orders_search_placeholder')) . '"></div><div class="col-auto"><button type="button" class="btn btn-outline-primary" data-purchase-order-receive hidden>' . e(fn_t('company_purchase_orders_receive_button')) . '</button></div><div class="col-auto"><button type="button" class="btn btn-primary" data-purchase-order-finalize hidden>' . e(fn_t('company_purchase_orders_receive_finalize')) . '</button></div></div><div class="small text-secondary mb-2" role="status" aria-live="polite" data-purchase-order-feedback></div><div class="table-responsive"><table class="table table-sm table-striped align-middle mb-0"><thead><tr><th>CNK</th><th>' . e(fn_t('company_products_description')) . '</th><th class="text-end">' . e(fn_t('company_products_quantity')) . '</th><th class="text-end">' . e(fn_t('company_purchase_orders_received_quantity')) . '</th><th class="text-end">' . e(fn_t('company_purchase_orders_unit_price')) . '</th><th>' . e(fn_t('company_purchase_orders_vat')) . '</th></tr></thead><tbody data-purchase-order-lines></tbody></table></div></div>'
     . '<div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">' . e(fn_t('close')) . '</button></div></div></div></div>'
+    . '<div class="modal fade" tabindex="-1" aria-labelledby="purchaseOrderReceiveConfirmTitle" aria-hidden="true" data-purchase-order-confirm-modal><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="purchaseOrderReceiveConfirmTitle">' . e(fn_t('company_purchase_orders_receive_confirm_title')) . '</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="' . e(fn_t('close')) . '"></button></div><form method="post" action="' . e(fn_appBaseHref() . 'company-purchase-orders.php') . '" data-purchase-order-receive-form><div class="modal-body">' . csrf_field() . '<input type="hidden" name="action" value="receive_order"><input type="hidden" name="order_id" value=""><div data-purchase-order-receive-quantities></div><p class="mb-0">' . e(fn_t('company_purchase_orders_receive_confirm_prompt')) . '</p></div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">' . e(fn_t('cancel')) . '</button><button type="submit" class="btn btn-primary">' . e(fn_t('company_purchase_orders_receive_confirm_ok')) . '</button></div></form></div></div></div>'
     . '<script src="' . e(fn_appBaseHref() . 'assets/company-purchase-orders.js?v=' . rawurlencode(fn_appVersion())) . '" defer></script>';
 page_end();
