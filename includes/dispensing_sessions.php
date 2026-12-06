@@ -1780,12 +1780,24 @@ function grompil_dispensing_enrich_company_product_info(int $companyId, array $l
         error_log('Dispensing session company product information failed: ' . $error->getMessage());
         $companyInfo = [];
     }
+    $samInfo = [];
+    if ($lines !== []) {
+        require_once __DIR__ . '/sam_products.php';
+        try {
+            $samInfo = grompil_sam_product_details_by_cnks(array_column($lines, 'cnk'), true);
+        } catch (Throwable $error) {
+            error_log('Dispensing session ATC information failed: ' . $error->getMessage());
+        }
+    }
     foreach ($lines as &$line) {
         $info = $companyInfo[(string) ($line['cnk'] ?? '')] ?? [];
+        $sam = $samInfo[(string) ($line['cnk'] ?? '')] ?? [];
         $line['company_stock'] = (string) ($info['stock'] ?? '');
         $line['company_locations'] = (string) ($info['locations'] ?? '');
         $line['public_price'] = (string) ($info['public_price'] ?? '');
         $line['code_wett'] = (string) ($info['code_wett'] ?? '');
+        $line['atc_code'] = (string) ($sam['atc_code'] ?? '');
+        $line['atc_class_path'] = (string) ($sam['atc_class_path'] ?? '');
         $line['pending_order_tooltip'] = '';
         if (($info['order_quantity'] ?? '') !== '' && ($info['order_wholesaler'] ?? '') !== '') {
             $line['pending_order_tooltip'] = strtr(fn_t('dispense_pending_order_tooltip'), [

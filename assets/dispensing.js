@@ -330,6 +330,36 @@
     const historyPagination = document.querySelector('[data-patient-history-pagination]');
     const historyCount = document.querySelector('[data-patient-history-count]');
     let receiptObjectUrl = '';
+    let activeAtcTooltipElement = null;
+
+    function showAtcTooltip(element) {
+        if (!element?.dataset.atcTooltip || !window.bootstrap?.Tooltip) return;
+        if (activeAtcTooltipElement && activeAtcTooltipElement !== element) {
+            window.bootstrap.Tooltip.getInstance(activeAtcTooltipElement)?.hide();
+        }
+        const tooltip = window.bootstrap.Tooltip.getOrCreateInstance(element, {
+            trigger: 'manual',
+            container: 'body',
+            placement: 'top',
+            customClass: 'dispense-atc-tooltip',
+            title: element.dataset.atcTooltip,
+        });
+        activeAtcTooltipElement = element;
+        tooltip.show();
+    }
+
+    function hideAtcTooltip() {
+        if (!activeAtcTooltipElement) return;
+        window.bootstrap?.Tooltip?.getInstance(activeAtcTooltipElement)?.hide();
+        activeAtcTooltipElement = null;
+    }
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || !activeAtcTooltipElement) return;
+        event.preventDefault();
+        event.stopPropagation();
+        hideAtcTooltip();
+    }, true);
 
     const patientInput = document.querySelector('[data-patient-search-input]');
     const patientForm = document.querySelector('[data-patient-search-form]');
@@ -1854,6 +1884,10 @@
     }
 
     function renderBasket() {
+        hideAtcTooltip();
+        rows.querySelectorAll('.dispense-line-cnk[data-atc-tooltip]').forEach((element) => {
+            window.bootstrap?.Tooltip?.getInstance(element)?.dispose();
+        });
         rows.replaceChildren();
         const allProducts = Array.from(basket.values());
         const products = allProducts.filter((product) => Number(product.party_id) === activePartyId);
@@ -1887,6 +1921,16 @@
                 const cnk = document.createElement('small');
                 cnk.className = 'dispense-line-cnk';
                 cnk.textContent = product.cnk;
+                const atcCode = String(product.atc_code || '').trim();
+                const atcClassPath = String(product.atc_class_path || '').trim();
+                if (atcClassPath) {
+                    cnk.classList.add('dispense-line-cnk--has-atc');
+                    cnk.tabIndex = 0;
+                    cnk.dataset.atcTooltip = [atcCode, atcClassPath].filter(Boolean).join(' · ');
+                    cnk.setAttribute('aria-label', `${product.cnk} · ${cnk.dataset.atcTooltip}`);
+                    cnk.addEventListener('mouseenter', () => showAtcTooltip(cnk));
+                    cnk.addEventListener('focus', () => showAtcTooltip(cnk));
+                }
                 cnkCell.append(cnk);
 
                 const publicPriceCell = document.createElement('td');

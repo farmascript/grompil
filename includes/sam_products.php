@@ -331,7 +331,9 @@ function grompil_sam_product_details_by_cnks(array $cnks, bool $includeRevoked =
         "SELECT DISTINCT ON (cnk)
             cnk, amp_code, ampp_code, amp_status, ampp_status,
             official_name, name_nl, name_fr, prescription_name_nl, prescription_name_fr,
-            pack_display_nl, pack_display_fr
+            pack_display_nl, pack_display_fr,
+            COALESCE(ampp_data_json -> 'Atc' ->> '@code', amp_data_json -> 'Atc' ->> '@code') AS atc_code,
+            " . samAtcClassPathSql() . " AS atc_class_path
          FROM public.xt_sam_public_products
          WHERE cnk = ANY(string_to_array($1, ','))
            AND amp_status IN ({$statusSql}) AND ampp_status IN ({$statusSql})

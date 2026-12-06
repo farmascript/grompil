@@ -16,6 +16,7 @@
 .customer-edit-form{min-width:0;overflow-x:hidden}.customer-edit-form>.row{--bs-gutter-x:1rem}.customer-address-editor{margin-top:1rem!important;padding-top:.25rem}.customer-address-editor>[data-address-fields]{min-width:0}.customer-address-editor [data-address-fields]>.row{--bs-gutter-x:1rem;--bs-gutter-y:.75rem;margin-top:0}.customer-address-editor .form-control,.customer-address-editor .form-select{min-width:0}#patientModal .modal-body{overflow-x:hidden}
 
 .patient-audit-tooltip .tooltip-inner{max-width:34rem;text-align:left;white-space:pre-line}
+.dispense-line-cnk--has-atc{color:#6f42c1!important;text-decoration:underline dotted;cursor:help}.dispense-atc-tooltip{--bs-tooltip-bg:#ffdf4d;--bs-tooltip-color:#111}.dispense-atc-tooltip .tooltip-inner{max-width:28rem;background:#ffdf4d;color:#111;border:1px solid #d6b43b;box-shadow:0 .25rem .75rem #0003}.dispense-atc-tooltip.bs-tooltip-top .tooltip-arrow::before{border-top-color:#ffdf4d}.dispense-atc-tooltip.bs-tooltip-bottom .tooltip-arrow::before{border-bottom-color:#ffdf4d}.dispense-atc-tooltip.bs-tooltip-start .tooltip-arrow::before{border-left-color:#ffdf4d}.dispense-atc-tooltip.bs-tooltip-end .tooltip-arrow::before{border-right-color:#ffdf4d}
 .dispense-status-select{width:min(19rem,70vw);font-size:.88rem}.dispense-basket td:first-child .badge{font-family:monospace;font-size:.74rem}
 .dispense-price-total{margin-left:auto;font-weight:700;color:#173b52;white-space:nowrap}
 
