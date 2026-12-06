@@ -1438,6 +1438,7 @@ $arrSubst = array (
   'company_products_movement_dispense' => 'Aflevering',
   'company_products_movement_return' => 'Retour',
   'company_products_movement_correction' => 'Correctie (+ of −)',
+  'company_products_stock_target' => 'Voorraad na correctie',
   'company_products_no_movements' => 'Er zijn nog geen voorraadbewegingen.',
   'company_products_prices' => 'Prijzen',
   'company_products_prices_help' => 'Prijzen zijn versiegebonden. Een nieuwe prijs sluit de actieve prijs met hetzelfde type en dezelfde leverancier af.',

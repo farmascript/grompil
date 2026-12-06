@@ -114,29 +114,52 @@ if ($stockApiRequested) {
                     $respond(500, ['error' => 'failed']);
                 }
             } else {
-                $deltaRaw = is_scalar($body['quantity_delta'] ?? null)
-                    ? trim((string) $body['quantity_delta']) : '';
-                if (str_starts_with($deltaRaw, '+')) {
-                    $deltaRaw = substr($deltaRaw, 1);
-                }
+                $stockTargetRaw = is_scalar($body['stock_target'] ?? null)
+                    ? trim((string) $body['stock_target']) : '';
                 $locationIdRaw = filter_var($body['location_id'] ?? 0, FILTER_VALIDATE_INT);
                 $note = is_scalar($body['note'] ?? null) ? trim((string) $body['note']) : '';
-                if ($action !== 'correct' || preg_match('/^-?\\d{1,9}$/D', $deltaRaw) !== 1
-                    || (int) $deltaRaw === 0 || $locationIdRaw === false || $locationIdRaw < 0
+                if ($action !== 'correct' || preg_match('/^-?\\d{1,9}$/D', $stockTargetRaw) !== 1
+                    || $locationIdRaw === false || $locationIdRaw < 0
                     || strlen($note) > 500) {
                     $respond(422, ['error' => 'invalid']);
                 }
-                $saved = grompil_company_product_record_stock_movement(
-                    $companyId,
-                    $productId,
-                    'correction',
-                    (string) (int) $deltaRaw,
-                    $note,
-                    $userCode,
-                    $locationIdRaw > 0 ? $locationIdRaw : null
-                );
-                if (!$saved) {
+                $currentForTarget = (int) grompil_company_product_stock_balance($companyId, $productId);
+                if ($locationIdRaw > 0) {
+                    $locationBalanceResult = db_query_params(
+                        'company_products.dispensing_stock_sheet_target_location_balance',
+                        'SELECT COALESCE(SUM(movement.quantity_delta), 0)::TEXT AS current_stock
+                         FROM dt_company_product_locations location
+                         LEFT JOIN st_company_product_stock_movements movement
+                           ON movement.company_id=location.company_id
+                          AND movement.company_product_id=location.company_product_id
+                          AND movement.location_id=location.id
+                         WHERE location.company_id=$1 AND location.company_product_id=$2
+                           AND location.id=$3 AND location.is_active
+                         GROUP BY location.id',
+                        [$companyId, $productId, $locationIdRaw]
+                    );
+                    if (!$locationBalanceResult || pg_num_rows($locationBalanceResult) === 0) {
+                        $respond(422, ['error' => 'invalid']);
+                    }
+                    $currentForTarget = (int) pg_fetch_result($locationBalanceResult, 0, 'current_stock');
+                }
+                $delta = (int) $stockTargetRaw - $currentForTarget;
+                if (abs($delta) > 999999999) {
                     $respond(422, ['error' => 'invalid']);
+                }
+                if ($delta !== 0) {
+                    $saved = grompil_company_product_record_stock_movement(
+                        $companyId,
+                        $productId,
+                        'correction',
+                        (string) $delta,
+                        $note,
+                        $userCode,
+                        $locationIdRaw > 0 ? $locationIdRaw : null
+                    );
+                    if (!$saved) {
+                        $respond(422, ['error' => 'invalid']);
+                    }
                 }
             }
         }

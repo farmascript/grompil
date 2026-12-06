@@ -253,7 +253,6 @@
     const productLocationModal = document.querySelector('[data-company-product-location-modal]');
     const productStockModal = document.querySelector('[data-company-product-stock-modal]');
     const productStockCurrent = productStockModal?.querySelector('[data-stock-sheet-current]');
-    const productStockAdjustmentCurrent = productStockModal?.querySelector('[data-stock-adjustment-current]');
     const productStockLocation = productStockModal?.querySelector('[data-stock-location]');
     const productStockAdjustment = productStockModal?.querySelector('[data-stock-adjustment]');
     const productStockNote = productStockModal?.querySelector('[data-stock-note]');
@@ -269,6 +268,7 @@
     const productStockMovements = productStockModal?.querySelector('[data-stock-sheet-movements]');
     const productStockError = productStockModal?.querySelector('[data-stock-sheet-error]');
     const productStockFeedback = productStockModal?.querySelector('[data-stock-sheet-feedback]');
+    let productStockSheetData = null;
     const productLocationRows = productLocationModal?.querySelector('[data-company-product-location-rows]');
     const productLocationAddForm = productLocationModal?.querySelector('[data-company-product-location-add-form]');
     const newLocationCode = productLocationModal?.querySelector('[data-new-location-code]');
@@ -2260,10 +2260,8 @@
 
     function renderProductStockSheet(data) {
         if (!productStockModal || !productStockCurrent || !productStockLocation || !productStockMovements) return;
+        productStockSheetData = data;
         productStockCurrent.textContent = String(data.stock ?? '0');
-        if (productStockAdjustmentCurrent) {
-            productStockAdjustmentCurrent.textContent = `${productStockModal.dataset.currentLabel || ''}: ${String(data.stock ?? '0')}`;
-        }
         const settings = data.settings || {};
         if (productStockMinimum) productStockMinimum.value = String(settings.minimum_stock ?? '0');
         if (productStockReorder) productStockReorder.value = String(settings.reorder_threshold ?? '0');
@@ -2295,6 +2293,7 @@
             option.textContent = [location.location_code, location.description].filter(Boolean).join(' · ');
             productStockLocation.append(option);
         }
+        if (productStockAdjustment) productStockAdjustment.value = String(data.stock ?? '0');
         productStockMovements.replaceChildren();
         const movements = data.movements || [];
         if (movements.length === 0) {
@@ -2381,9 +2380,9 @@
 
     async function saveProductStockCorrection(product) {
         if (!productStockModal || !productStockAdjustment || !productStockSave) return;
-        const deltaText = productStockAdjustment.value.trim();
-        const delta = Number(deltaText);
-        if (!/^[+-]?\d{1,9}$/.test(deltaText) || !Number.isInteger(delta) || delta === 0) {
+        const stockTarget = productStockAdjustment.value.trim();
+        const targetNumber = Number(stockTarget);
+        if (!/^-?\d{1,9}$/.test(stockTarget) || !Number.isInteger(targetNumber)) {
             productStockAdjustment.setCustomValidity(' ');
             productStockAdjustment.reportValidity();
             productStockAdjustment.setCustomValidity('');
@@ -2393,15 +2392,19 @@
         setProductStockMessage(productStockFeedback, '', false);
         productStockSave.disabled = true;
         try {
+            const selectedLocationId = productStockLocation?.value || '0';
             const data = await requestProductStockSheet(product, {
                 action: 'correct',
-                quantity_delta: deltaText,
-                location_id: productStockLocation?.value || '0',
+                stock_target: stockTarget,
+                location_id: selectedLocationId,
                 note: productStockNote?.value || '',
             });
             renderProductStockSheet(data);
+            if (productStockLocation) {
+                productStockLocation.value = selectedLocationId;
+                updateProductStockTargetForLocation();
+            }
             syncProductStockInfo(product, data);
-            productStockAdjustment.value = '';
             setProductStockMessage(productStockFeedback, productStockModal.dataset.savedMessage, true);
         } catch {
             setProductStockMessage(productStockError, productStockModal.dataset.failedMessage, true);
@@ -2439,6 +2442,13 @@
         const product = Array.from(basket.values()).find((line) => String(line.cnk) === productStockModal?.dataset.activeCnk);
         if (product) void saveProductStockCorrection(product);
     });
+    function updateProductStockTargetForLocation() {
+        if (!productStockAdjustment || !productStockSheetData) return;
+        const locationId = productStockLocation?.value || '0';
+        const location = (productStockSheetData.locations || []).find((item) => String(item.id) === locationId);
+        productStockAdjustment.value = String(location ? location.current_stock : (productStockSheetData.stock ?? '0'));
+    }
+    productStockLocation?.addEventListener('change', updateProductStockTargetForLocation);
     productStockSettingsForm?.addEventListener('submit', (event) => {
         event.preventDefault();
         const product = Array.from(basket.values()).find((line) => String(line.cnk) === productStockModal?.dataset.activeCnk);

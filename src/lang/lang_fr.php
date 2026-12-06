@@ -1438,6 +1438,7 @@ $arrSubst = array (
   'company_products_movement_dispense' => 'Délivrance',
   'company_products_movement_return' => 'Retour',
   'company_products_movement_correction' => 'Correction (+ ou −)',
+  'company_products_stock_target' => 'Stock après correction',
   'company_products_no_movements' => 'Aucun mouvement de stock n’a encore été enregistré.',
   'company_products_prices' => 'Prix',
   'company_products_prices_help' => 'Les prix sont versionnés. Un nouveau prix clôture le prix actif du même type et fournisseur.',

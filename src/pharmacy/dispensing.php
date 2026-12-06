@@ -1238,7 +1238,7 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     'dispense_company_stock_sheet_no_movements' => fn_t('company_products_no_movements'),
     'dispense_company_stock_sheet_no_location' => fn_t('company_products_no_location'),
     'dispense_company_stock_sheet_current' => fn_t('company_products_current_stock'),
-    'dispense_company_stock_sheet_adjustment' => fn_t('company_products_movement_correction'),
+    'dispense_company_stock_sheet_adjustment' => fn_t('company_products_stock_target'),
     'dispense_company_stock_sheet_location' => fn_t('company_products_location_code'),
     'dispense_company_stock_sheet_note' => fn_t('company_products_note'),
     'dispense_company_stock_sheet_movements' => fn_t('company_products_stock_movements'),
