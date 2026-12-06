@@ -1,4 +1,19 @@
 (() => {
+    const manageModal = document.querySelector('#companyProductManageModal');
+    if (manageModal && window.bootstrap) {
+        const modal = window.bootstrap.Modal.getOrCreateInstance(manageModal);
+        modal.show();
+        manageModal.addEventListener('hidden.bs.modal', () => {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('product_id');
+            window.history.replaceState({}, '', url);
+        });
+    }
+
+    document.querySelectorAll('[data-company-products-per-page]').forEach((perPageSelect) => {
+        perPageSelect.addEventListener('change', () => perPageSelect.form?.requestSubmit());
+    });
+
     const form = document.querySelector('[data-company-product-search-form]');
     const input = document.querySelector('[data-company-product-search-input]');
     const list = document.querySelector('[data-company-product-suggestions]');

@@ -566,6 +566,11 @@ $selectedId = filter_var($_GET['product_id'] ?? 0, FILTER_VALIDATE_INT);
 $selectedId = is_int($selectedId) && $selectedId > 0 ? $selectedId : 0;
 $querySource = $_GET['q'] ?? $_POST['q'] ?? '';
 $query = trim(is_scalar($querySource) ? (string) $querySource : '');
+$perPageOptions = [10, 25, 50, 100];
+$perPageRaw = filter_var($_GET['per_page'] ?? 25, FILTER_VALIDATE_INT);
+$perPage = is_int($perPageRaw) && in_array($perPageRaw, $perPageOptions, true) ? $perPageRaw : 25;
+$pageRaw = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT);
+$currentPage = is_int($pageRaw) && $pageRaw > 0 ? $pageRaw : 1;
 $feedbackKey = match ((string) ($_GET['result'] ?? '')) {
     'saved' => 'company_products_saved',
     'invalid' => 'company_products_invalid',
@@ -757,6 +762,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if ($redirectProductId > 0) {
         $redirectQuery['product_id'] = $redirectProductId;
+        $redirectQuery['page'] = $currentPage;
+        $redirectQuery['per_page'] = $perPage;
     }
     if ($query !== '') {
         $redirectQuery['q'] = $query;
@@ -781,6 +788,18 @@ if ($orderRoll) {
         $orderRollSuppliers[] = $supplier;
     }
 }
+$productCount = 0;
+if (!$orderRoll) {
+    $countResult = db_query_params(
+        'company_products.count',
+        'SELECT COUNT(*) AS product_count FROM ct_company_products WHERE company_id=$1 AND is_active',
+        [$companyId]
+    );
+    $productCount = (int) (($countResult ? pg_fetch_result($countResult, 0, 'product_count') : null) ?: 0);
+    $totalPages = max(1, (int) ceil($productCount / $perPage));
+    $currentPage = min($currentPage, $totalPages);
+}
+$startIndex = ($currentPage - 1) * $perPage;
 $productResult = db_query_params(
     'company_products.list',
     "SELECT cp.id, cp.cnk,
@@ -834,8 +853,9 @@ $productResult = db_query_params(
                   AND open_order.order_status IN ('sent', 'partially_received')
             )
        ))
-     ORDER BY lower(COALESCE(NULLIF(catalog.description, ''), NULLIF(cp.description, ''), cp.cnk)), cp.cnk",
-    [$companyId, $orderRoll ? 'true' : 'false']
+     ORDER BY lower(COALESCE(NULLIF(catalog.description, ''), NULLIF(cp.description, ''), cp.cnk)), cp.cnk"
+        . ($orderRoll ? '' : ' LIMIT $3 OFFSET $4'),
+    $orderRoll ? [$companyId, 'true'] : [$companyId, 'false', $perPage, $startIndex]
 );
 $companyProducts = [];
 while ($productResult && $row = pg_fetch_assoc($productResult)) {
@@ -976,13 +996,50 @@ if ($catalogError) {
     $feedbackHtml .= '<div class="alert alert-warning" role="status">' . e(fn_t('company_products_catalog_unavailable')) . '</div>';
 }
 $csrf = csrf_field();
+$totalPages = max(1, (int) ceil($productCount / $perPage));
+$currentPage = min($currentPage, $totalPages);
+$startIndex = ($currentPage - 1) * $perPage;
+$productPaginationHtml = '';
+$productPaginationBottomHtml = '';
+if (!$orderRoll) {
+    $startProduct = $productCount === 0 ? 0 : $startIndex + 1;
+    $endProduct = min($productCount, $startIndex + $perPage);
+    $countLabel = str_replace(
+        ['{start}', '{end}', '{total}'],
+        [(string) $startProduct, (string) $endProduct, (string) $productCount],
+        fn_t('dispensing_history_count')
+    );
+    $pageLink = static function (int $page) use ($query, $perPage): string {
+        return 'company-products.php?' . http_build_query(['q' => $query, 'page' => $page, 'per_page' => $perPage]);
+    };
+    $paginationLinks = '';
+    foreach ([
+        [1, fn_t('dispensing_history_first'), $currentPage === 1],
+        [max(1, $currentPage - 1), fn_t('dispensing_history_previous'), $currentPage === 1],
+        [min($totalPages, $currentPage + 1), fn_t('dispensing_history_next'), $currentPage >= $totalPages],
+        [$totalPages, fn_t('dispensing_history_last'), $currentPage >= $totalPages],
+    ] as [$targetPage, $label, $disabled]) {
+        $paginationLinks .= '<li class="page-item' . ($disabled ? ' disabled' : '') . '"><a class="page-link" href="' . e($pageLink($targetPage)) . '"' . ($disabled ? ' aria-disabled="true" tabindex="-1"' : '') . '>' . e($label) . '</a></li>';
+    }
+    $paginationNav = '<nav aria-label="' . e(fn_t('dispensing_history_pagination')) . '"><ul class="pagination pagination-sm mb-0">' . $paginationLinks . '</ul></nav>';
+    $perPageForm = '<form method="get" action="company-products.php" class="d-flex align-items-center gap-2" data-company-products-per-page-form><input type="hidden" name="q" value="' . e($query) . '"><input type="hidden" name="page" value="1"><label class="small text-secondary text-nowrap" for="company-products-per-page-top">' . e(fn_t('dispensing_history_per_page')) . '</label><select class="form-select form-select-sm" id="company-products-per-page-top" name="per_page" data-company-products-per-page>';
+    foreach ($perPageOptions as $option) {
+        $perPageForm .= '<option value="' . $option . '"' . ($option === $perPage ? ' selected' : '') . '>' . $option . '</option>';
+    }
+    $perPageForm .= '</select></form>';
+    $productPaginationHtml = '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 px-3 py-2"><span class="small text-secondary">' . e($countLabel) . '</span><div class="d-flex align-items-center flex-wrap gap-3">' . $perPageForm . $paginationNav . '</div></div>';
+    $productPaginationBottomHtml = str_replace('company-products-per-page-top', 'company-products-per-page-bottom', $productPaginationHtml);
+}
 $productRowsHtml = '';
 foreach ($companyProducts as $product) {
     $active = (int) $product['id'] === $selectedId;
+    $manageUrl = 'company-products.php?' . http_build_query([
+        'product_id' => (int) $product['id'], 'q' => $query, 'page' => $currentPage, 'per_page' => $perPage,
+    ]);
     $productRowsHtml .= '<tr' . ($active ? ' class="table-primary"' : '') . '><td><code>' . e((string) $product['cnk']) . '</code></td>'
         . '<td>' . e((string) ($product['description'] ?: '—')) . '</td><td>' . e((string) ($product['package_display'] ?: '—')) . '</td><td class="text-end">' . e((string) $product['current_stock']) . '</td>'
         . ($orderRoll ? '<td class="text-end text-nowrap"><span class="price-amount">' . e(is_numeric($product['purchase_ap'] ?? null) ? $formatOrderAmount((float) $product['purchase_ap']) : '—') . '</span></td><td>' . e((string) (($product['btw_code'] ?? '') !== '' ? $product['btw_code'] : '—')) . '</td>' : '')
-        . ($orderRoll ? '' : '<td class="text-end"><a class="btn btn-sm btn-outline-primary" href="company-products.php?product_id=' . (int) $product['id'] . '">' . e(fn_t('company_products_manage')) . '</a></td>') . '</tr>';
+        . ($orderRoll ? '' : '<td class="text-end"><a class="btn btn-sm btn-outline-primary" href="' . e($manageUrl) . '">' . e(fn_t('company_products_manage')) . '</a></td>') . '</tr>';
 }
 if ($productRowsHtml === '') {
     $emptyKey = $orderRoll ? 'company_products_order_roll_empty' : 'company_products_empty';
@@ -990,7 +1047,17 @@ if ($productRowsHtml === '') {
 }
 
 $catalogRowsHtml = '';
-$listedCnks = array_column($companyProducts, 'cnk');
+$listedCnks = [];
+if ($catalogMatches !== []) {
+    $listedCnkResult = db_query_params(
+        'company_products.listed_cnks',
+        'SELECT cnk FROM ct_company_products WHERE company_id=$1 AND is_active',
+        [$companyId]
+    );
+    while ($listedCnkResult && $listedCnk = pg_fetch_assoc($listedCnkResult)) {
+        $listedCnks[] = (string) $listedCnk['cnk'];
+    }
+}
 foreach ($catalogMatches as $match) {
     $alreadyAdded = in_array($match['cnk'], $listedCnks, true);
     $catalogRowsHtml .= '<tr><td><code>' . e($match['cnk']) . '</code></td><td>' . e($match['description'] ?: '—') . '</td><td>' . e($match['package_display'] ?: '—') . '</td><td class="text-end">';
@@ -1056,8 +1123,11 @@ if ($orderRoll) {
 }
 if ($selectedProduct && !$orderRoll) {
     $productId = (int) $selectedProduct['id'];
+    $productActionUrl = 'company-products.php?' . http_build_query([
+        'product_id' => $productId, 'q' => $query, 'page' => $currentPage, 'per_page' => $perPage,
+    ]);
     $settingsForm = '<section class="card shadow-sm mb-4"><div class="card-header fw-semibold">' . e(fn_t('company_products_stock_settings')) . '</div><div class="card-body bg-body-tertiary">'
-        . '<p class="text-secondary">' . e(fn_t('company_products_stock_settings_help')) . '</p><form method="post" action="company-products.php?product_id=' . $productId . '">' . $csrf
+        . '<p class="text-secondary">' . e(fn_t('company_products_stock_settings_help')) . '</p><form method="post" action="' . e($productActionUrl) . '">' . $csrf
         . '<input type="hidden" name="action" value="save_stock_settings"><input type="hidden" name="product_id" value="' . $productId . '"><div class="row g-3">';
     foreach ([
         'minimum_stock' => 'company_products_minimum_stock',
@@ -1072,14 +1142,14 @@ if ($selectedProduct && !$orderRoll) {
     $locationResult = db_query_params('company_products.locations', 'SELECT location.id, location.location_code, location.description, COALESCE(SUM(movement.quantity_delta), 0) AS current_stock FROM dt_company_product_locations location LEFT JOIN st_company_product_stock_movements movement ON movement.company_id=location.company_id AND movement.company_product_id=location.company_product_id AND movement.location_id=location.id WHERE location.company_id=$1 AND location.company_product_id=$2 AND location.is_active GROUP BY location.id ORDER BY location.sort_order, lower(location.location_code), location.id', [$companyId, $productId]);
     $locationRows = '';
     while ($locationResult && $location = pg_fetch_assoc($locationResult)) {
-        $locationRows .= '<tr><td><code>' . e((string) $location['location_code']) . '</code></td><td>' . e((string) $location['description']) . '</td><td class="text-end">' . e((string) $location['current_stock']) . '</td><td class="text-end"><form method="post" action="company-products.php?product_id=' . $productId . '">' . $csrf
+        $locationRows .= '<tr><td><code>' . e((string) $location['location_code']) . '</code></td><td>' . e((string) $location['description']) . '</td><td class="text-end">' . e((string) $location['current_stock']) . '</td><td class="text-end"><form method="post" action="' . e($productActionUrl) . '">' . $csrf
             . '<input type="hidden" name="action" value="remove_location"><input type="hidden" name="product_id" value="' . $productId . '"><input type="hidden" name="location_id" value="' . (int) $location['id'] . '"><button class="btn btn-sm btn-outline-danger" type="submit">' . e(fn_t('company_products_remove')) . '</button></form></td></tr>';
     }
     if ($locationRows === '') {
         $locationRows = '<tr><td colspan="4" class="text-secondary">' . e(fn_t('company_products_no_locations')) . '</td></tr>';
     }
     $locationsHtml = '<section class="card shadow-sm mb-4"><div class="card-header fw-semibold">' . e(fn_t('company_products_locations')) . '</div><div class="card-body bg-body-tertiary"><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>' . e(fn_t('company_products_location_code')) . '</th><th>' . e(fn_t('company_products_location_description')) . '</th><th class="text-end">' . e(fn_t('company_products_location_stock')) . '</th><th></th></tr></thead><tbody>' . $locationRows . '</tbody></table></div>'
-        . '<form method="post" action="company-products.php?product_id=' . $productId . '" class="row g-2 align-items-end">' . $csrf . '<input type="hidden" name="action" value="add_location"><input type="hidden" name="product_id" value="' . $productId . '">'
+        . '<form method="post" action="' . e($productActionUrl) . '" class="row g-2 align-items-end">' . $csrf . '<input type="hidden" name="action" value="add_location"><input type="hidden" name="product_id" value="' . $productId . '">'
         . '<div class="col-md-4"><label class="form-label" for="product-location-code">' . e(fn_t('company_products_location_code')) . '</label><input class="form-control" id="product-location-code" name="location_code" maxlength="80" required></div>'
         . '<div class="col-md-6"><label class="form-label" for="product-location-description">' . e(fn_t('company_products_location_description')) . '</label><input class="form-control" id="product-location-description" name="location_description" maxlength="160"></div><div class="col-md-2"><button class="btn btn-outline-primary w-100" type="submit">' . e(fn_t('company_products_location_add')) . '</button></div></form></div></section>';
 
@@ -1101,7 +1171,7 @@ if ($selectedProduct && !$orderRoll) {
         $movementRows = '<tr><td colspan="5" class="text-secondary">' . e(fn_t('company_products_no_movements')) . '</td></tr>';
     }
     $movementHtml = '<section class="card shadow-sm mb-4"><div class="card-header fw-semibold d-flex justify-content-between"><span>' . e(fn_t('company_products_stock_movements')) . '</span><span>' . e(fn_t('company_products_current_stock')) . ': <strong>' . e((string) $selectedProduct['current_stock']) . '</strong></span></div><div class="card-body bg-body-tertiary">'
-        . '<form method="post" action="company-products.php?product_id=' . $productId . '" class="row g-2 align-items-end">' . $csrf . '<input type="hidden" name="action" value="add_stock_movement"><input type="hidden" name="product_id" value="' . $productId . '">'
+        . '<form method="post" action="' . e($productActionUrl) . '" class="row g-2 align-items-end">' . $csrf . '<input type="hidden" name="action" value="add_stock_movement"><input type="hidden" name="product_id" value="' . $productId . '">'
         . '<div class="col-md-3"><label class="form-label" for="movement-type">' . e(fn_t('company_products_movement_type')) . '</label><select class="form-select" id="movement-type" name="movement_type">';
     foreach (['opening', 'receipt', 'dispense', 'return', 'correction'] as $movementType) {
         $movementHtml .= '<option value="' . $movementType . '">' . e(fn_t('company_products_movement_' . $movementType)) . '</option>';
@@ -1116,7 +1186,7 @@ if ($selectedProduct && !$orderRoll) {
     while ($price = $priceResult ? pg_fetch_assoc($priceResult) : false) {
         $priceRows .= '<tr><td>' . e(fn_t('company_products_price_' . $price['price_type'])) . '</td><td class="text-end"><span class="price-amount">' . e(grompil_format_price($price['amount'], (string) $price['currency_code'])) . '</span></td><td>' . e((string) $price['vat_category']) . '</td><td>' . e(fn_t('company_products_origin_' . $price['price_origin'])) . '</td><td>' . e((string) $price['supplier_name']) . '</td><td>' . e((string) $price['valid_from']) . ($price['valid_until'] ? ' – ' . e((string) $price['valid_until']) : '') . '</td><td>' . e($price['legal_restrictions']) . '</td><td>';
         if ($price['is_active'] === 't') {
-            $priceRows .= '<form method="post" action="company-products.php?product_id=' . $productId . '">' . $csrf . '<input type="hidden" name="action" value="end_price"><input type="hidden" name="product_id" value="' . $productId . '"><input type="hidden" name="price_id" value="' . (int) $price['id'] . '"><button class="btn btn-sm btn-outline-secondary" type="submit">' . e(fn_t('company_products_price_end')) . '</button></form>';
+            $priceRows .= '<form method="post" action="' . e($productActionUrl) . '">' . $csrf . '<input type="hidden" name="action" value="end_price"><input type="hidden" name="product_id" value="' . $productId . '"><input type="hidden" name="price_id" value="' . (int) $price['id'] . '"><button class="btn btn-sm btn-outline-secondary" type="submit">' . e(fn_t('company_products_price_end')) . '</button></form>';
         } else {
             $priceRows .= e(fn_t('inactive'));
         }
@@ -1127,7 +1197,7 @@ if ($selectedProduct && !$orderRoll) {
     }
     $pricesHtml = '<section class="card shadow-sm mb-4"><div class="card-header fw-semibold">' . e(fn_t('company_products_prices')) . '</div><div class="card-body bg-body-tertiary"><p class="text-secondary">' . e(fn_t('company_products_prices_help')) . '</p>'
         . '<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>' . e(fn_t('company_products_price_type')) . '</th><th class="text-end">' . e(fn_t('company_products_amount')) . '</th><th>' . e(fn_t('company_products_vat_category')) . '</th><th>' . e(fn_t('company_products_price_origin')) . '</th><th>' . e(fn_t('company_products_supplier')) . '</th><th>' . e(fn_t('company_products_validity')) . '</th><th>' . e(fn_t('company_products_legal_restrictions')) . '</th><th></th></tr></thead><tbody>' . $priceRows . '</tbody></table></div>'
-        . '<details class="mt-3"><summary>' . e(fn_t('company_products_price_add')) . '</summary><form method="post" action="company-products.php?product_id=' . $productId . '" class="row g-3 mt-1">' . $csrf . '<input type="hidden" name="action" value="add_price"><input type="hidden" name="product_id" value="' . $productId . '">'
+        . '<details class="mt-3"><summary>' . e(fn_t('company_products_price_add')) . '</summary><form method="post" action="' . e($productActionUrl) . '" class="row g-3 mt-1">' . $csrf . '<input type="hidden" name="action" value="add_price"><input type="hidden" name="product_id" value="' . $productId . '">'
         . '<div class="col-md-3"><label class="form-label" for="price-type">' . e(fn_t('company_products_price_type')) . '</label><select class="form-select" id="price-type" name="price_type">';
     foreach (['base_purchase', 'public', 'public_maximum', 'other'] as $priceType) {
         $pricesHtml .= '<option value="' . $priceType . '">' . e(fn_t('company_products_price_' . $priceType)) . '</option>';
@@ -1142,18 +1212,23 @@ if ($selectedProduct && !$orderRoll) {
         . '<div class="col-md-9"><label class="form-label" for="price-restrictions">' . e(fn_t('company_products_legal_restrictions')) . '</label><input class="form-control" id="price-restrictions" name="legal_restrictions" maxlength="4000"></div>'
         . '<div class="col-12"><button class="btn btn-outline-primary" type="submit">' . e(fn_t('company_products_price_add')) . '</button></div></form></details></div></section>';
 
-    $detailsHtml = '<section class="mb-4"><h2 class="h4">' . e((string) $selectedProduct['description']) . ' <code class="fs-6">' . e((string) $selectedProduct['cnk']) . '</code></h2>'
+    $detailsContentHtml = '<section class="mb-4"><h2 class="h4">' . e((string) $selectedProduct['description']) . ' <code class="fs-6">' . e((string) $selectedProduct['cnk']) . '</code></h2>'
         . ($selectedProduct['package_display'] !== '' ? '<p class="text-secondary mb-0">' . e(fn_t('company_products_packaging')) . ': ' . e((string) $selectedProduct['package_display']) . '</p>' : '') . '</section>'
         . $settingsForm . $locationsHtml . $movementHtml . $pricesHtml;
+    $detailsHtml = '<div class="modal fade" id="companyProductManageModal" tabindex="-1" aria-labelledby="companyProductManageTitle" aria-hidden="true"><div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">'
+        . '<div class="modal-header"><h2 class="modal-title fs-5" id="companyProductManageTitle">' . e(fn_t('company_products_manage')) . '</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="' . e(fn_t('close')) . '"></button></div>'
+        . '<div class="modal-body">' . $detailsContentHtml . '</div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">' . e(fn_t('close')) . '</button></div>'
+        . '</div></div></div>';
 }
 $listingHtml = '<section class="card shadow-sm mb-4"><div class="card-header d-flex align-items-center justify-content-between gap-2 flex-wrap"><div class="fw-semibold">' . e(fn_t($orderRoll ? 'company_products_order_roll' : 'company_products_list_title')) . '</div><div class="d-flex align-items-center flex-wrap gap-2">' . $orderRollActionHtml . $orderRollLinkHtml . '</div></div>';
 if ($orderRoll) {
     $listingHtml .= '<div class="card-body bg-body-tertiary">' . $orderRollCardsHtml . '</div>';
 } else {
-    $listingHtml .= '<div class="table-responsive"><table class="table table-striped align-middle mb-0"><thead><tr>'
+    $listingHtml .= $productPaginationHtml . '<div class="table-responsive"><table class="table table-striped align-middle mb-0"><thead><tr>'
         . '<th scope="col">CNK</th><th scope="col">' . e(fn_t('company_products_description')) . '</th><th scope="col">' . e(fn_t('company_products_packaging')) . '</th>'
         . '<th scope="col" class="text-end">' . e(fn_t('company_products_current_stock')) . '</th><th scope="col" class="text-end">' . e(fn_t('company_products_manage')) . '</th>'
         . '</tr></thead><tbody>' . $productRowsHtml . '</tbody></table></div>';
+    $listingHtml .= $productPaginationBottomHtml;
 }
 $listingHtml .= '</section>';
 
