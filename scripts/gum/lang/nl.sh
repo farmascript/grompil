@@ -9,4 +9,6 @@ l=(
 	[log_not_readable]='Het logbestand kon niet worden gelezen.'
 	[log_not_cleared]='Het logbestand kon niet worden geleegd.'
 	[log_cleared]='Het logbestand is geleegd.'
+	[gum_not_found]='Gum is niet gevonden. Installeer Gum en probeer opnieuw.'
+	[version]='versie'
 )

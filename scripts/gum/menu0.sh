@@ -5,7 +5,6 @@ set -euo pipefail
 # define arrays
 	declare -A l
 
-
 # define files
 	errorLogFile="$HOME/grompil_test/error_log"
 
@@ -29,10 +28,12 @@ set -euo pipefail
 
 # safety test
 	if ! command -v gum >/dev/null 2>&1; then
-		printf 'Gum is niet gevonden. Installeer Gum en probeer opnieuw.\n' >&2
+		printf "${l[gum_not_found]}\n" >&2
 		exit 1
 	fi
 
+#version
+	version='0.0.1'
 
 
 while true; 
@@ -50,7 +51,8 @@ do
 	gum style \
 		--foreground 212 --border-foreground 212 --border double \
 		--align center --width 50 --margin "1 2" --padding "1 2" \
-		"${l[menu_title]}"
+		"${l[menu_title]}" \
+		"${l[version]} $version"
 
 
 
