@@ -12,6 +12,8 @@
     const feedback = modal.querySelector('[data-order-roll-feedback]');
     const tableBody = modal.querySelector('[data-order-roll-lines]');
     const forwardButton = modal.querySelector('[data-order-roll-forward]');
+    const targetWholesalerWrap = modal.querySelector('[data-order-roll-target-wholesaler-wrap]');
+    const targetWholesalerSelect = modal.querySelector('[data-order-roll-target-wholesaler]');
     const forwardModal = document.querySelector('[data-order-forward-modal]');
     const forwardForm = forwardModal?.querySelector('[data-order-forward-form]');
     let orderLines = [];
@@ -68,8 +70,15 @@
         requestController?.abort();
         requestController = new AbortController();
         orderLines = [];
-        modal.dataset.activeWholesalerId = button.dataset.wholesalerId || '';
+        const isUnassigned = button.dataset.wholesalerId === 'null';
+        modal.dataset.activeOrderScope = isUnassigned ? 'unassigned' : 'preferred';
+        modal.dataset.activeWholesalerId = isUnassigned ? '' : (button.dataset.wholesalerId || '');
         modal.dataset.activeWholesalerName = button.dataset.wholesalerName || '';
+        targetWholesalerWrap?.classList.toggle('d-none', !isUnassigned);
+        if (targetWholesalerSelect) {
+            targetWholesalerSelect.disabled = !isUnassigned;
+            targetWholesalerSelect.value = '';
+        }
         if (title) title.textContent = button.dataset.wholesalerName || '';
         if (meta) meta.textContent = '';
         if (counts) counts.textContent = '';
@@ -110,7 +119,10 @@
                 total.title = data.total_incomplete ? (data.partial_total_help || modal.dataset.partialTotalHelp || '') : '';
             }
             if (search) search.disabled = false;
-            if (forwardButton) forwardButton.disabled = orderLines.length === 0;
+            if (forwardButton) {
+                forwardButton.disabled = orderLines.length === 0
+                    || (modal.dataset.activeOrderScope === 'unassigned' && !targetWholesalerSelect?.value);
+            }
             renderLines();
         } catch (error) {
             if (error.name === 'AbortError') return;
@@ -119,11 +131,19 @@
     });
 
     search?.addEventListener('input', renderLines);
+    targetWholesalerSelect?.addEventListener('change', () => {
+        const selected = targetWholesalerSelect.selectedOptions[0];
+        modal.dataset.activeWholesalerId = targetWholesalerSelect.value || '';
+        modal.dataset.activeWholesalerName = targetWholesalerSelect.value ? (selected?.textContent || '') : '';
+        if (forwardButton) forwardButton.disabled = orderLines.length === 0 || !targetWholesalerSelect.value;
+    });
     forwardButton?.addEventListener('click', () => {
         if (!forwardModal || !forwardForm || !modal.dataset.activeWholesalerId) return;
         const wholesalerIdInput = forwardForm.querySelector('[name="wholesaler_company_id"]');
+        const orderScopeInput = forwardForm.querySelector('[name="order_roll_scope"]');
         const wholesalerLabel = forwardModal.querySelector('[data-order-confirm-wholesaler]');
         if (wholesalerIdInput) wholesalerIdInput.value = modal.dataset.activeWholesalerId;
+        if (orderScopeInput) orderScopeInput.value = modal.dataset.activeOrderScope || 'preferred';
         if (wholesalerLabel) wholesalerLabel.textContent = modal.dataset.activeWholesalerName || '';
         pendingForward = true;
         bootstrap.Modal.getOrCreateInstance(modal).hide();

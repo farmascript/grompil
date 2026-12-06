@@ -26,7 +26,10 @@ verify_csrf();
 $companyId = (int) $company['id'];
 $userCode = (string) $user['user_code'];
 $wholesalerId = filter_var($_POST['wholesaler_company_id'] ?? 0, FILTER_VALIDATE_INT);
-if (!is_int($wholesalerId) || $wholesalerId < 1 || ($_POST['order_method'] ?? '') !== 'manual') {
+$orderRollScope = is_scalar($_POST['order_roll_scope'] ?? null) ? (string) $_POST['order_roll_scope'] : '';
+if (!is_int($wholesalerId) || $wholesalerId < 1
+    || !in_array($orderRollScope, ['preferred', 'unassigned'], true)
+    || ($_POST['order_method'] ?? '') !== 'manual') {
     redirect('company-products.php?order_roll=1&result=order_failed');
 }
 $transactionStarted = false;
@@ -116,7 +119,8 @@ try {
          ) catalog_price ON TRUE
          WHERE cp.company_id=$1 AND cp.is_active
            AND COALESCE(stock.balance, 0) <= COALESCE(settings.reorder_threshold, 0)
-           AND (settings.preferred_wholesaler_company_id IS NULL OR settings.preferred_wholesaler_company_id=$3)
+           AND (($4::TEXT='unassigned' AND settings.preferred_wholesaler_company_id IS NULL)
+                OR ($4::TEXT='preferred' AND settings.preferred_wholesaler_company_id=$3))
            AND NOT EXISTS (
                SELECT 1
                FROM dt_purchase_order_lines ordered_line
@@ -128,7 +132,7 @@ try {
                  AND open_order.order_status IN ('sent', 'partially_received')
            )
          ORDER BY lower(COALESCE(NULLIF(catalog.description, ''), NULLIF(cp.description, ''), cp.cnk)), cp.cnk",
-        [$companyId, $orderId, $wholesalerId]
+        [$companyId, $orderId, $wholesalerId, $orderRollScope]
     );
     $lineCount = $linesResult ? pg_affected_rows($linesResult) : 0;
     if ($lineCount < 1) {
