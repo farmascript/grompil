@@ -1106,6 +1106,7 @@ $arrSubst = array (
   'dispense_product_search' => 'Arzneimittel suchen',
   'dispense_withdrawn_filter' => 'Außer Handel',
   'dispense_chem_filter' => 'Nur Produkte mit einer CNK anzeigen, die mit 05 beginnt',
+  'dispense_nonzero_stock_filter' => 'Nur Produkte mit einem Lagerbestand ungleich null anzeigen',
   'dispense_product_help' => 'Im aktuellen SAM-Katalog suchen. Ein Ergebnis anklicken, um es vorläufig zum Warenkorb hinzuzufügen.',
   'dispense_patient_required' => 'Wählen Sie zuerst einen Patienten aus, um Arzneimittel zu dieser Abgabe hinzuzufügen.',
   'dispense_deceased_age_summary' => 'verstorben am {date} im Alter von {age}',

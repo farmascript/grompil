@@ -145,9 +145,17 @@ function grompil_company_product_catalog_search(string $query, int $limit = 25):
  * @param string $query Search term or CNK.
  * @param int $limit Maximum rows.
  * @param bool $chemOnly Whether only CNKs beginning with 05 should be returned.
+ * @param ?int $companyId Company to use for the stock filter.
+ * @param bool $nonZeroStockOnly Whether only CNKs with a non-zero company stock should be returned.
  * @return list<array{cnk:string,description_nl:string,description_fr:string,total_count:int}>
  */
-function grompil_xt_prod_dispensing_search(string $query, int $limit = 20, bool $chemOnly = false): array
+function grompil_xt_prod_dispensing_search(
+    string $query,
+    int $limit = 20,
+    bool $chemOnly = false,
+    ?int $companyId = null,
+    bool $nonZeroStockOnly = false
+): array
 {
     $query = trim($query);
     if ($query === '' || strlen($query) > 200 || !in_array('xt_prod', grompil_company_product_catalog_sources(), true)) {
@@ -163,20 +171,39 @@ function grompil_xt_prod_dispensing_search(string $query, int $limit = 20, bool 
     foreach ($tokens as $token) {
         $params[] = $token;
         $placeholder = '$' . count($params);
-        $tokenConditions[] = "strpos(lower(concat_ws(' ', description_nl, description_fr, source_code)), lower({$placeholder})) > 0";
+        $tokenConditions[] = "strpos(lower(concat_ws(' ', product.description_nl, product.description_fr, product.source_code)), lower({$placeholder})) > 0";
     }
     $textMatch = $tokenConditions === [] ? 'FALSE' : '(' . implode(' AND ', $tokenConditions) . ')';
+    $stockCteSql = '';
+    $stockJoinSql = '';
+    if ($nonZeroStockOnly && $companyId !== null && $companyId > 0) {
+        $params[] = $companyId;
+        $companyPlaceholder = '$' . count($params);
+        $stockCteSql = "nonzero_stock_cnks AS (
+            SELECT company_product.cnk
+            FROM public.ct_company_products company_product
+            LEFT JOIN public.st_company_product_stock_movements movement
+              ON movement.company_id = company_product.company_id
+             AND movement.company_product_id = company_product.id
+            WHERE company_product.company_id = {$companyPlaceholder}
+              AND company_product.is_active
+            GROUP BY company_product.id, company_product.cnk
+            HAVING COALESCE(SUM(movement.quantity_delta), 0) <> 0
+        ), ";
+        $stockJoinSql = 'JOIN nonzero_stock_cnks stock_filter ON stock_filter.cnk = product.cnk';
+    }
     $params[] = max(1, min($limit, 100));
     $limitPlaceholder = '$' . count($params);
-    $cnkFilter = $chemOnly ? "cnk LIKE '05%'" : "cnk NOT LIKE '05%'";
+    $cnkFilter = $chemOnly ? "product.cnk LIKE '05%'" : "product.cnk NOT LIKE '05%'";
 
     $result = db_query_params(
         'dispensing.xt_prod_search',
-        "WITH matched_cnks AS (
-            SELECT DISTINCT cnk
-            FROM public.xt_prod
+        "WITH {$stockCteSql}matched_cnks AS (
+            SELECT DISTINCT product.cnk
+            FROM public.xt_prod product
+            {$stockJoinSql}
             WHERE {$cnkFilter}
-              AND (($1 <> '' AND cnk = $1)
+              AND (($1 <> '' AND product.cnk = $1)
                 OR (length($1) = 0 AND length($2) >= 3 AND {$textMatch}))
          ), products AS (
             SELECT product.cnk,

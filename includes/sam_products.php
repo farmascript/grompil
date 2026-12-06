@@ -34,7 +34,14 @@ require_once __DIR__ . '/bootstrap.php';
  *
  * @return array The resulting data.
  */
-function grompil_sam_product_search(string $query, int $limit = 20, ?array $statuses = null, ?int &$totalCount = null): array
+function grompil_sam_product_search(
+    string $query,
+    int $limit = 20,
+    ?array $statuses = null,
+    ?int &$totalCount = null,
+    ?int $companyId = null,
+    bool $nonZeroStockOnly = false
+): array
 {
     $query = trim($query);
     $totalCount = 0;
@@ -64,6 +71,24 @@ function grompil_sam_product_search(string $query, int $limit = 20, ?array $stat
         $selected = implode(', ', $placeholders);
         return "(amp_status IN ({$selected}) AND ampp_status IN ({$selected}))";
     };
+    $makeStockFilter = static function (array &$params) use ($companyId, $nonZeroStockOnly): string {
+        if (!$nonZeroStockOnly || $companyId === null || $companyId < 1) {
+            return '';
+        }
+        $placeholder = '$' . (count($params) + 1);
+        $params[] = $companyId;
+        return "AND cnk IN (
+            SELECT company_product.cnk
+            FROM public.ct_company_products company_product
+            LEFT JOIN public.st_company_product_stock_movements movement
+              ON movement.company_id = company_product.company_id
+             AND movement.company_product_id = company_product.id
+            WHERE company_product.company_id = {$placeholder}
+              AND company_product.is_active
+            GROUP BY company_product.id, company_product.cnk
+            HAVING COALESCE(SUM(movement.quantity_delta), 0) <> 0
+        )";
+    };
 
     // CNKs may be visually grouped with spaces, dots, or hyphens. Preserve
     // leading zeroes and query only the exact normalized code.
@@ -75,6 +100,7 @@ function grompil_sam_product_search(string $query, int $limit = 20, ?array $stat
 
         $params = [$cnk, $limit];
         $statusFilter = $makeStatusFilter($params);
+        $stockFilter = $makeStockFilter($params);
         $result = db_query_params(
             'sam_products.search_cnk',
             "SELECT
@@ -96,6 +122,7 @@ function grompil_sam_product_search(string $query, int $limit = 20, ?array $stat
              FROM public.xt_sam_public_products
              WHERE cnk = $1
                AND {$statusFilter}
+               {$stockFilter}
              ORDER BY
                 CASE WHEN ampp_status = 'AUTHORIZED' THEN 0 ELSE 1 END,
                 amp_code, ampp_code
@@ -213,6 +240,7 @@ function grompil_sam_product_search(string $query, int $limit = 20, ?array $stat
         $limitPlaceholder = '$' . (count($params) + 1);
         $params[] = $limit;
         $statusFilter = $makeStatusFilter($params);
+        $stockFilter = $makeStockFilter($params);
 
         try {
             $extensionResult = db_query_params(
@@ -268,6 +296,7 @@ function grompil_sam_product_search(string $query, int $limit = 20, ?array $stat
                     {$fuzzyConditions}
                 )
                AND {$statusFilter}
+               {$stockFilter}
              ORDER BY
                 ({$allTermsMatch}) DESC,
                 match_score DESC,

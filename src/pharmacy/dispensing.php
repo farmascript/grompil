@@ -220,6 +220,7 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
         : (is_array($rawStatuses) ? array_values(array_filter($rawStatuses, 'is_string')) : null);
     $includeRevoked = (string) ($_GET['include_revoked'] ?? '') === '1';
     $chemOnly = (string) ($_GET['chem_only'] ?? '') === '1';
+    $nonZeroStockOnly = (string) ($_GET['nonzero_stock_only'] ?? '') === '1';
     if (!$includeRevoked) {
         $statuses = $statuses === null
             ? ['AUTHORIZED', 'SUSPENDED']
@@ -229,7 +230,7 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
         $hasXtProd = in_array('xt_prod', grompil_company_product_catalog_sources(), true);
         $totalCount = 0;
         if ($hasXtProd) {
-            $matches = grompil_xt_prod_dispensing_search($productQuery, $limit, $chemOnly);
+            $matches = grompil_xt_prod_dispensing_search($productQuery, $limit, $chemOnly, $companyId, $nonZeroStockOnly);
             $totalCount = (int) ($matches[0]['total_count'] ?? 0);
             try {
                 $samDetails = grompil_sam_product_details_by_cnks(
@@ -241,7 +242,7 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
                 $samDetails = [];
             }
         } else {
-            $matches = grompil_sam_product_search($productQuery, $limit, $statuses, $totalCount);
+            $matches = grompil_sam_product_search($productQuery, $limit, $statuses, $totalCount, $companyId, $nonZeroStockOnly);
             $matches = array_values(array_filter($matches, static fn (array $row): bool =>
                 str_starts_with((string) ($row['cnk'] ?? ''), '05') === $chemOnly
             ));

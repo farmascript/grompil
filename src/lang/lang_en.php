@@ -1106,6 +1106,7 @@ $arrSubst = array (
   'dispense_product_search' => 'Find a medicine',
   'dispense_withdrawn_filter' => 'Withdrawn from the market',
   'dispense_chem_filter' => 'Show only products with a CNK starting with 05',
+  'dispense_nonzero_stock_filter' => 'Show only products with a non-zero stock',
   'dispense_product_help' => 'Search the current SAM catalogue. Select a result to add it temporarily to the basket.',
   'dispense_patient_required' => 'Select a patient first to add medicines to this dispensing.',
   'dispense_deceased_age_summary' => 'died on {date} at the age of {age}',
