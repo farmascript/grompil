@@ -260,7 +260,7 @@ function grompil_company_product_find(int $companyId, string $cnk): ?array
  *
  * @param int $companyId Tenant identifier.
  * @param array $cnks CNKs from the catalog results.
- * @return array<string, array{stock: string, locations: string, public_price: string, order_quantity: string, order_wholesaler: string, order_date: string, order_time: string}>
+ * @return array<string, array{stock: string, locations: string, public_price: string, order_quantity: string, order_number: string, order_wholesaler: string, order_date: string, order_time: string}>
  */
 function grompil_company_product_dispensing_info(int $companyId, array $cnks): array
 {
@@ -303,7 +303,8 @@ function grompil_company_product_dispensing_info(int $companyId, array $cnks): a
             WHERE company_id=cp.company_id AND company_product_id=cp.id AND is_active
          ) locations ON cp.id IS NOT NULL
          LEFT JOIN LATERAL (
-            SELECT ordered_line.quantity_ordered::TEXT AS quantity,
+         SELECT ordered_line.quantity_ordered::TEXT AS quantity,
+                   purchase_order.order_number,
                    wholesaler.name AS wholesaler_name,
                    COALESCE(purchase_order.sent_at, purchase_order.ordered_at, purchase_order.created_at)::TEXT AS placed_at
             FROM dt_purchase_order_lines ordered_line
@@ -351,6 +352,7 @@ function grompil_company_product_dispensing_info(int $companyId, array $cnks): a
             'public_price' => $row['public_price'] === null ? '' : (string) $row['public_price'],
             'code_wett' => (string) ($row['code_wett'] ?? ''),
             'order_quantity' => (string) ($row['quantity'] ?? ''),
+            'order_number' => (string) ($row['order_number'] ?? ''),
             'order_wholesaler' => (string) ($row['wholesaler_name'] ?? ''),
             'order_date' => $placedAt !== false ? date('d-m-Y', $placedAt) : '',
             'order_time' => $placedAt !== false ? date('H:i', $placedAt) : '',

@@ -810,6 +810,8 @@ $productResult = db_query_params(
             COALESCE(NULLIF(catalog.description, ''), NULLIF(cp.description, ''), '') AS description,
             COALESCE(catalog.package_display, '') AS package_display,
             COALESCE(stock.current_stock, 0) AS current_stock
+            " . ($orderRoll ? '' : ", pending_order.order_number, pending_order.quantity_ordered,
+                    pending_order.wholesaler_name, pending_order.placed_at") . "
             " . ($orderRoll ? ", GREATEST(COALESCE(NULLIF(settings.order_quantity, 0),
                     GREATEST(COALESCE(settings.reorder_threshold, 0) - COALESCE(stock.current_stock, 0), 1)), 1)::BIGINT AS order_quantity,
                     COALESCE(company_ap.amount, catalog_price.ap)::TEXT AS purchase_ap,
@@ -824,6 +826,23 @@ $productResult = db_query_params(
      ) stock ON TRUE
      LEFT JOIN dt_company_product_stock_settings settings
        ON settings.company_id=cp.company_id AND settings.company_product_id=cp.id
+     " . ($orderRoll ? '' : "LEFT JOIN LATERAL (
+         SELECT ordered_line.quantity_ordered::TEXT AS quantity_ordered,
+                open_order.order_number,
+                wholesaler.name AS wholesaler_name,
+                COALESCE(open_order.sent_at, open_order.ordered_at, open_order.created_at)::TEXT AS placed_at
+         FROM dt_purchase_order_lines ordered_line
+         JOIN ct_purchase_orders open_order
+           ON open_order.company_id=ordered_line.company_id
+          AND open_order.id=ordered_line.purchase_order_id
+         JOIN bt_companies wholesaler ON wholesaler.id=open_order.wholesaler_company_id
+         WHERE ordered_line.company_id=cp.company_id
+           AND ordered_line.company_product_id=cp.id
+           AND open_order.order_status IN ('sent', 'partially_received')
+         ORDER BY COALESCE(open_order.sent_at, open_order.ordered_at, open_order.created_at) DESC,
+                  open_order.id DESC, ordered_line.id DESC
+         LIMIT 1
+     ) pending_order ON TRUE") . "
      " . ($orderRoll ? "LEFT JOIN LATERAL (
          SELECT amount, vat_category
          FROM dt_company_product_prices
@@ -1037,11 +1056,25 @@ if (!$orderRoll) {
 $productRowsHtml = '';
 foreach ($companyProducts as $product) {
     $active = (int) $product['id'] === $selectedId;
+    $pendingOrderTooltip = '';
+    if (trim((string) ($product['order_number'] ?? '')) !== ''
+        && trim((string) ($product['wholesaler_name'] ?? '')) !== '') {
+        $placedAt = strtotime((string) ($product['placed_at'] ?? ''));
+        $pendingOrderTooltip = strtr(fn_t('dispense_pending_order_tooltip'), [
+            '{quantity}' => (string) ($product['quantity_ordered'] ?? ''),
+            '{order_number}' => (string) $product['order_number'],
+            '{wholesaler}' => (string) $product['wholesaler_name'],
+            '{date}' => $placedAt !== false ? date('d-m-Y', $placedAt) : '',
+            '{time}' => $placedAt !== false ? date('H:i', $placedAt) : '',
+        ]);
+    }
+    $pendingOrderIndicator = $pendingOrderTooltip === '' ? ''
+        : '<span class="company-product-order-indicator" role="img" title="' . e($pendingOrderTooltip) . '" aria-label="' . e($pendingOrderTooltip) . '"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 16 16" aria-hidden="true"><path d="m8 1.5 6 3.1v6.8l-6 3.1-6-3.1V4.6L8 1.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M2.2 4.7 8 7.8l5.8-3.1M8 7.8v6.3M5.2 3l5.9 3.1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
     $manageUrl = 'company-products.php?' . http_build_query([
         'product_id' => (int) $product['id'], 'q' => $query, 'page' => $currentPage, 'per_page' => $perPage,
     ]);
     $productRowsHtml .= '<tr' . ($active ? ' class="table-primary"' : '') . '><td><code>' . e((string) $product['cnk']) . '</code></td>'
-        . '<td>' . e((string) ($product['description'] ?: '—')) . '</td><td>' . e((string) ($product['package_display'] ?: '—')) . '</td><td class="text-end">' . e((string) $product['current_stock']) . '</td>'
+        . '<td>' . e((string) ($product['description'] ?: '—')) . '</td><td>' . e((string) ($product['package_display'] ?: '—')) . '</td><td class="text-end"><span class="d-inline-flex align-items-center justify-content-end">' . e((string) $product['current_stock']) . $pendingOrderIndicator . '</span></td>'
         . ($orderRoll ? '<td class="text-end text-nowrap"><span class="price-amount">' . e(is_numeric($product['purchase_ap'] ?? null) ? $formatOrderAmount((float) $product['purchase_ap']) : '—') . '</span></td><td>' . e((string) (($product['btw_code'] ?? '') !== '' ? $product['btw_code'] : '—')) . '</td>' : '')
         . ($orderRoll ? '' : '<td class="text-end"><a class="btn btn-sm btn-outline-primary" href="' . e($manageUrl) . '">' . e(fn_t('company_products_manage')) . '</a></td>') . '</tr>';
 }
