@@ -251,6 +251,16 @@
     const suggestions = document.querySelector('[data-product-suggestions]');
     const rows = document.querySelector('[data-basket-rows]');
     const productLocationModal = document.querySelector('[data-company-product-location-modal]');
+    const productStockModal = document.querySelector('[data-company-product-stock-modal]');
+    const productStockCurrent = productStockModal?.querySelector('[data-stock-sheet-current]');
+    const productStockLocation = productStockModal?.querySelector('[data-stock-location]');
+    const productStockAdjustment = productStockModal?.querySelector('[data-stock-adjustment]');
+    const productStockNote = productStockModal?.querySelector('[data-stock-note]');
+    const productStockForm = productStockModal?.querySelector('[data-stock-adjustment-form]');
+    const productStockSave = productStockModal?.querySelector('[data-stock-save]');
+    const productStockMovements = productStockModal?.querySelector('[data-stock-sheet-movements]');
+    const productStockError = productStockModal?.querySelector('[data-stock-sheet-error]');
+    const productStockFeedback = productStockModal?.querySelector('[data-stock-sheet-feedback]');
     const productLocationRows = productLocationModal?.querySelector('[data-company-product-location-rows]');
     const productLocationAddForm = productLocationModal?.querySelector('[data-company-product-location-add-form]');
     const newLocationCode = productLocationModal?.querySelector('[data-new-location-code]');
@@ -1950,7 +1960,19 @@
 
                 const stockCell = document.createElement('td');
                 stockCell.className = 'dispense-line-stock';
-                stockCell.textContent = formatCompanyStock(product);
+                const stockText = formatCompanyStock(product);
+                if (productStockModal?.dataset.manage === 'true' && stockText !== '—') {
+                    const stockButton = document.createElement('button');
+                    stockButton.type = 'button';
+                    stockButton.className = 'dispense-stock-trigger';
+                    stockButton.textContent = stockText;
+                    stockButton.title = productStockModal.dataset.titleLabel || '';
+                    stockButton.setAttribute('aria-label', `${stockButton.title}: ${stockText}`);
+                    stockButton.addEventListener('click', () => openProductStockSheet(product));
+                    stockCell.append(stockButton);
+                } else {
+                    stockCell.textContent = stockText;
+                }
                 const locationCell = document.createElement('td');
                 locationCell.className = 'dispense-line-location';
                 if (productLocationModal?.dataset.manage === 'true') {
@@ -2227,6 +2249,142 @@
         });
     });
     productLocationModal?.addEventListener('shown.bs.modal', () => newLocationCode?.focus());
+
+    function renderProductStockSheet(data) {
+        if (!productStockModal || !productStockCurrent || !productStockLocation || !productStockMovements) return;
+        productStockCurrent.textContent = String(data.stock ?? '0');
+        productStockLocation.replaceChildren();
+        const noLocation = document.createElement('option');
+        noLocation.value = '0';
+        noLocation.textContent = productStockModal.dataset.noLocationLabel || '—';
+        productStockLocation.append(noLocation);
+        for (const location of data.locations || []) {
+            const option = document.createElement('option');
+            option.value = String(location.id);
+            option.textContent = [location.location_code, location.description].filter(Boolean).join(' · ');
+            productStockLocation.append(option);
+        }
+        productStockMovements.replaceChildren();
+        const movements = data.movements || [];
+        if (movements.length === 0) {
+            const row = document.createElement('tr');
+            const cell = document.createElement('td');
+            cell.colSpan = 5;
+            cell.className = 'text-secondary';
+            cell.textContent = productStockModal.dataset.emptyLabel || '—';
+            row.append(cell);
+            productStockMovements.append(row);
+        } else {
+            for (const movement of movements) {
+                const row = document.createElement('tr');
+                for (const value of [movement.created_at, movement.type, movement.location, movement.quantity_delta, movement.note]) {
+                    const cell = document.createElement('td');
+                    cell.textContent = String(value || '—');
+                    row.append(cell);
+                }
+                row.children[3].classList.add('text-end', 'text-nowrap');
+                row.children[0].classList.add('text-nowrap');
+                productStockMovements.append(row);
+            }
+        }
+    }
+
+    function setProductStockMessage(element, message, visible) {
+        if (!element) return;
+        element.textContent = message || '';
+        element.classList.toggle('d-none', !visible);
+    }
+
+    async function requestProductStockSheet(product, payload = null) {
+        const endpoint = new URL(productStockModal.dataset.endpoint, window.location.href);
+        endpoint.searchParams.set('cnk', String(product.cnk || ''));
+        const response = await fetch(endpoint, {
+            method: payload ? 'POST' : 'GET',
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: payload
+                ? { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': page.dataset.csrfToken || '' }
+                : { Accept: 'application/json' },
+            body: payload ? JSON.stringify({ ...payload, cnk: String(product.cnk || '') }) : undefined,
+        });
+        const data = await response.json();
+        if (!response.ok) {
+            const error = new Error(data.error || 'failed');
+            error.code = data.error || 'failed';
+            throw error;
+        }
+        return data;
+    }
+
+    function syncProductStockInfo(product, data) {
+        for (const line of basket.values()) {
+            if (String(line.cnk) !== String(product.cnk)) continue;
+            line.company_stock = String(data.stock ?? '0');
+            line.company_locations = (data.locations || []).map((location) => String(location.location_code || '')).filter(Boolean).join(', ');
+        }
+        renderBasket();
+    }
+
+    async function openProductStockSheet(product) {
+        if (!productStockModal || !productStockAdjustment || !productStockNote || !productStockSave
+            || !window.bootstrap || productStockModal.dataset.manage !== 'true') return;
+        productStockModal.dataset.activeCnk = String(product.cnk || '');
+        const productName = (language === 'fr' ? product.name_fr : product.name_nl) || product.name_nl || product.name_fr || '';
+        productStockModal.querySelector('#dispensingProductStockModalLabel').textContent =
+            `${productStockModal.dataset.titleLabel || ''} · ${product.cnk}${productName ? ` · ${productName}` : ''}`;
+        productStockAdjustment.value = '';
+        productStockNote.value = '';
+        productStockSave.disabled = false;
+        setProductStockMessage(productStockError, '', false);
+        setProductStockMessage(productStockFeedback, '', false);
+        productStockMovements?.replaceChildren();
+        bootstrap.Modal.getOrCreateInstance(productStockModal).show();
+        try {
+            const data = await requestProductStockSheet(product);
+            renderProductStockSheet(data);
+            syncProductStockInfo(product, data);
+        } catch {
+            setProductStockMessage(productStockError, productStockModal.dataset.failedMessage, true);
+        }
+    }
+
+    async function saveProductStockCorrection(product) {
+        if (!productStockModal || !productStockAdjustment || !productStockSave) return;
+        const deltaText = productStockAdjustment.value.trim();
+        const delta = Number(deltaText);
+        if (!/^[+-]?\d{1,9}$/.test(deltaText) || !Number.isInteger(delta) || delta === 0) {
+            productStockAdjustment.setCustomValidity(' ');
+            productStockAdjustment.reportValidity();
+            productStockAdjustment.setCustomValidity('');
+            return;
+        }
+        setProductStockMessage(productStockError, '', false);
+        setProductStockMessage(productStockFeedback, '', false);
+        productStockSave.disabled = true;
+        try {
+            const data = await requestProductStockSheet(product, {
+                action: 'correct',
+                quantity_delta: deltaText,
+                location_id: productStockLocation?.value || '0',
+                note: productStockNote?.value || '',
+            });
+            renderProductStockSheet(data);
+            syncProductStockInfo(product, data);
+            productStockAdjustment.value = '';
+            setProductStockMessage(productStockFeedback, productStockModal.dataset.savedMessage, true);
+        } catch {
+            setProductStockMessage(productStockError, productStockModal.dataset.failedMessage, true);
+        } finally {
+            productStockSave.disabled = false;
+        }
+    }
+
+    productStockForm?.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const product = Array.from(basket.values()).find((line) => String(line.cnk) === productStockModal?.dataset.activeCnk);
+        if (product) void saveProductStockCorrection(product);
+    });
+    productStockModal?.addEventListener('shown.bs.modal', () => productStockAdjustment?.focus());
 
     function openLineEdit(product) {
         if (!lineEditModalElement || !lineEditParty || !lineEditStatus || !lineEditQuantity || !window.bootstrap) return;

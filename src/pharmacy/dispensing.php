@@ -33,6 +33,7 @@ if ($company === null || !grompil_can_access_module('dispense.php', $currentUser
 $companyId = (int) $company['id'];
 $actorCode = (string) $currentUser['user_code'];
 $canManageCompanyProducts = grompil_can_access_module('company-products.php', $currentUser, $company);
+$canManageCompanyStock = has_company_permission('company.settings.manage', $company, $currentUser);
 $contactManagerModalOpen = (string) ($_GET['contacts'] ?? '') === '1';
 $contactManagerStatus = (string) ($_GET['contact_status'] ?? '');
 $contactAction = (string) ($_POST['contact_action'] ?? '');
@@ -1230,6 +1231,24 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     'dispense_add' => fn_t('dispense_add'),
     'dispense_product_stock' => fn_t('dispense_product_stock'),
     'dispense_product_locations' => fn_t('dispense_product_locations'),
+    'dispense_company_stock_sheet_endpoint' => fn_appBaseHref() . 'company-products.php?stock_api=1',
+    'dispense_company_stock_sheet_manage' => $canManageCompanyStock ? 'true' : 'false',
+    'dispense_company_stock_sheet_title' => fn_t('dispense_stock_sheet_title'),
+    'dispense_company_stock_sheet_help' => fn_t('dispense_stock_sheet_help'),
+    'dispense_company_stock_sheet_no_movements' => fn_t('company_products_no_movements'),
+    'dispense_company_stock_sheet_no_location' => fn_t('company_products_no_location'),
+    'dispense_company_stock_sheet_current' => fn_t('company_products_current_stock'),
+    'dispense_company_stock_sheet_adjustment' => fn_t('company_products_movement_correction'),
+    'dispense_company_stock_sheet_location' => fn_t('company_products_location_code'),
+    'dispense_company_stock_sheet_note' => fn_t('company_products_note'),
+    'dispense_company_stock_sheet_movements' => fn_t('company_products_stock_movements'),
+    'dispense_company_stock_sheet_date' => fn_t('company_products_date'),
+    'dispense_company_stock_sheet_type' => fn_t('company_products_movement_type'),
+    'dispense_company_stock_sheet_quantity' => fn_t('company_products_quantity'),
+    'dispense_company_stock_sheet_save' => fn_t('save'),
+    'dispense_company_stock_sheet_cancel' => fn_t('cancel'),
+    'dispense_company_stock_sheet_saved' => fn_t('company_products_saved'),
+    'dispense_company_stock_sheet_failed' => fn_t('company_products_failed'),
     'dispense_no_products' => fn_t('dispense_no_products'),
     'dispense_product_error' => fn_t('dispense_product_error'),
     'dispense_product_count' => fn_t('dispense_product_count'),

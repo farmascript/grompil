@@ -23,6 +23,7 @@ $actor = require_login();
 $company = require_company_context($actor);
 $orderRoll = is_scalar($_GET['order_roll'] ?? null) && (string) $_GET['order_roll'] === '1';
 $locationApiRequested = is_scalar($_GET['location_api'] ?? null) && (string) $_GET['location_api'] === '1';
+$stockApiRequested = is_scalar($_GET['stock_api'] ?? null) && (string) $_GET['stock_api'] === '1';
 $canManageProducts = $company !== null && has_company_permission('company.settings.manage', $company, $actor);
 if (!grompil_can_access_module('company-products.php', $actor, $company)) {
     grompil_show_error(403, 40152, fn_t('access_denied'), 'Geen toegang');
@@ -34,6 +35,129 @@ if (!$canManageProducts
 }
 $companyId = (int) $company['id'];
 $userCode = (string) $actor['user_code'];
+if ($stockApiRequested) {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store, private');
+    $respond = static function (int $status, array $payload): never {
+        http_response_code($status);
+        echo json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        exit;
+    };
+    $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
+    if (!in_array($method, ['GET', 'POST'], true)) {
+        header('Allow: GET, POST');
+        $respond(405, ['error' => 'method_not_allowed']);
+    }
+    $body = $method === 'POST' ? json_decode((string) file_get_contents('php://input'), true) : null;
+    $body = is_array($body) ? $body : [];
+    $cnkSource = $method === 'POST' ? ($body['cnk'] ?? '') : ($_GET['cnk'] ?? '');
+    $cnk = is_scalar($cnkSource) ? preg_replace('/[ .-]/', '', trim((string) $cnkSource)) : '';
+    if (!is_string($cnk) || preg_match('/^[0-9]{7}$/D', $cnk) !== 1) {
+        $respond(400, ['error' => 'invalid']);
+    }
+
+    try {
+        $product = grompil_company_product_find($companyId, $cnk);
+        if ($product === null) {
+            $respond(404, ['error' => 'not_found']);
+        }
+        $productId = (int) $product['id'];
+        if ($method === 'POST') {
+            $token = (string) ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+            if ($token === '' || !hash_equals(csrf_token(), $token)) {
+                $respond(403, ['error' => 'csrf']);
+            }
+            $action = (string) ($body['action'] ?? '');
+            $deltaRaw = is_scalar($body['quantity_delta'] ?? null)
+                ? trim((string) $body['quantity_delta']) : '';
+            if (str_starts_with($deltaRaw, '+')) {
+                $deltaRaw = substr($deltaRaw, 1);
+            }
+            $locationIdRaw = filter_var($body['location_id'] ?? 0, FILTER_VALIDATE_INT);
+            $note = is_scalar($body['note'] ?? null) ? trim((string) $body['note']) : '';
+            if ($action !== 'correct' || preg_match('/^-?\\d{1,9}$/D', $deltaRaw) !== 1
+                || (int) $deltaRaw === 0 || $locationIdRaw === false || $locationIdRaw < 0
+                || strlen($note) > 500) {
+                $respond(422, ['error' => 'invalid']);
+            }
+            $saved = grompil_company_product_record_stock_movement(
+                $companyId,
+                $productId,
+                'correction',
+                (string) (int) $deltaRaw,
+                $note,
+                $userCode,
+                $locationIdRaw > 0 ? $locationIdRaw : null
+            );
+            if (!$saved) {
+                $respond(422, ['error' => 'invalid']);
+            }
+        }
+
+        $balance = grompil_company_product_stock_balance($companyId, $productId);
+        $locationResult = db_query_params(
+            'company_products.dispensing_stock_sheet_locations',
+            'SELECT location.id, location.location_code, location.description,
+                    COALESCE(SUM(movement.quantity_delta), 0)::TEXT AS current_stock
+             FROM dt_company_product_locations location
+             LEFT JOIN st_company_product_stock_movements movement
+               ON movement.company_id=location.company_id
+              AND movement.company_product_id=location.company_product_id
+              AND movement.location_id=location.id
+             WHERE location.company_id=$1 AND location.company_product_id=$2 AND location.is_active
+             GROUP BY location.id
+             ORDER BY location.sort_order, lower(location.location_code), location.id',
+            [$companyId, $productId]
+        );
+        $locations = [];
+        while ($locationResult && $row = pg_fetch_assoc($locationResult)) {
+            $locations[] = [
+                'id' => (int) $row['id'],
+                'location_code' => (string) $row['location_code'],
+                'description' => (string) $row['description'],
+                'current_stock' => (string) $row['current_stock'],
+            ];
+        }
+        $movementResult = db_query_params(
+            'company_products.dispensing_stock_sheet_movements',
+            'SELECT movement.movement_type, movement.quantity_delta::TEXT AS quantity_delta,
+                    movement.note, movement.created_at, location.location_code
+             FROM st_company_product_stock_movements movement
+             LEFT JOIN dt_company_product_locations location
+               ON location.company_id=movement.company_id
+              AND location.company_product_id=movement.company_product_id
+              AND location.id=movement.location_id
+             WHERE movement.company_id=$1 AND movement.company_product_id=$2
+             ORDER BY movement.created_at DESC, movement.id DESC
+             LIMIT 15',
+            [$companyId, $productId]
+        );
+        $movements = [];
+        while ($movementResult && $row = pg_fetch_assoc($movementResult)) {
+            $movementType = (string) $row['movement_type'];
+            $createdAt = (new DateTimeImmutable((string) $row['created_at']))
+                ->setTimezone(new DateTimeZone('Europe/Brussels'))
+                ->format('d-m-Y H:i');
+            $movements[] = [
+                'created_at' => $createdAt,
+                'type' => fn_t('company_products_movement_' . $movementType),
+                'location' => (string) ($row['location_code'] ?: '—'),
+                'quantity_delta' => (string) $row['quantity_delta'],
+                'note' => (string) $row['note'],
+            ];
+        }
+        $respond(200, [
+            'cnk' => $cnk,
+            'description' => (string) ($product['description'] ?? ''),
+            'stock' => $balance,
+            'locations' => $locations,
+            'movements' => $movements,
+        ]);
+    } catch (Throwable $error) {
+        error_log('Company product stock sheet API failed: ' . $error->getMessage());
+        $respond(500, ['error' => 'failed']);
+    }
+}
 if ($locationApiRequested) {
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store, private');

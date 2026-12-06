@@ -96,6 +96,38 @@
     </div></div>
 </div>
 
+<div class="modal fade" id="dispensingProductStockModal" tabindex="-1" aria-labelledby="dispensingProductStockModalLabel" aria-hidden="true"
+     data-company-product-stock-modal data-endpoint="@dispense_company_stock_sheet_endpoint@" data-manage="@dispense_company_stock_sheet_manage@"
+     data-title-label="@dispense_company_stock_sheet_title@" data-help-label="@dispense_company_stock_sheet_help@"
+     data-empty-label="@dispense_company_stock_sheet_no_movements@" data-no-location-label="@dispense_company_stock_sheet_no_location@"
+     data-current-label="@dispense_company_stock_sheet_current@" data-adjustment-label="@dispense_company_stock_sheet_adjustment@"
+     data-location-label="@dispense_company_stock_sheet_location@" data-note-label="@dispense_company_stock_sheet_note@"
+     data-movements-label="@dispense_company_stock_sheet_movements@" data-date-label="@dispense_company_stock_sheet_date@"
+     data-type-label="@dispense_company_stock_sheet_type@" data-quantity-label="@dispense_company_stock_sheet_quantity@"
+     data-save-label="@dispense_company_stock_sheet_save@" data-cancel-label="@dispense_company_stock_sheet_cancel@"
+     data-saved-message="@dispense_company_stock_sheet_saved@" data-failed-message="@dispense_company_stock_sheet_failed@">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+        <div class="modal-header"><h2 class="modal-title fs-5" id="dispensingProductStockModalLabel">@dispense_company_stock_sheet_title@</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@dispense_company_stock_sheet_cancel@"></button></div>
+        <div class="modal-body bg-body-tertiary">
+            <div class="alert alert-danger d-none" role="alert" data-stock-sheet-error></div>
+            <div class="alert alert-success d-none" role="status" data-stock-sheet-feedback></div>
+            <p class="text-secondary" data-stock-sheet-help>@dispense_company_stock_sheet_help@</p>
+            <div class="border rounded p-3 bg-white mb-3"><span>@dispense_company_stock_sheet_current@:</span> <strong data-stock-sheet-current>—</strong></div>
+            <form class="border rounded p-3 bg-white" data-stock-adjustment-form>
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-3"><label class="form-label" for="dispensing-stock-adjustment">@dispense_company_stock_sheet_adjustment@</label><input class="form-control" id="dispensing-stock-adjustment" type="number" step="1" required data-stock-adjustment></div>
+                    <div class="col-md-3"><label class="form-label" for="dispensing-stock-location">@dispense_company_stock_sheet_location@</label><select class="form-select" id="dispensing-stock-location" data-stock-location></select></div>
+                    <div class="col-md-4"><label class="form-label" for="dispensing-stock-note">@dispense_company_stock_sheet_note@</label><input class="form-control" id="dispensing-stock-note" maxlength="500" data-stock-note></div>
+                    <div class="col-md-2"><button class="btn btn-primary w-100" type="submit" data-stock-save>@dispense_company_stock_sheet_save@</button></div>
+                </div>
+            </form>
+            <h3 class="fs-6 mt-4">@dispense_company_stock_sheet_movements@</h3>
+            <div class="table-responsive"><table class="table table-sm table-striped align-middle mb-0"><thead><tr><th>@dispense_company_stock_sheet_date@</th><th>@dispense_company_stock_sheet_type@</th><th>@dispense_company_stock_sheet_location@</th><th class="text-end">@dispense_company_stock_sheet_quantity@</th><th>@dispense_company_stock_sheet_note@</th></tr></thead><tbody data-stock-sheet-movements></tbody></table></div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">@dispense_company_stock_sheet_cancel@</button></div>
+    </div></div>
+</div>
+
 <div class="modal fade" id="dispensingDiscardConfirmModal" tabindex="-1" aria-labelledby="dispensingDiscardConfirmModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
         <div class="modal-header"><h2 class="modal-title fs-5" id="dispensingDiscardConfirmModalLabel">@dispense_discard_action@</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@close@"></button></div>
