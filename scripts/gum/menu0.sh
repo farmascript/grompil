@@ -56,8 +56,8 @@ do
 
 	if ! keuze=$(gum choose --header $'Kies een actie\n' --label-delimiter '|' \
 		"$logOptie|choiceToonLog" \
-		"$emptyLog|emptyLog" \
-		"$txtExit|choiceExit" \
+		"$txtEmptyLog|emptyLog" \
+		"$textExit|choiceExit" \
 		); \
 	then
 		break
