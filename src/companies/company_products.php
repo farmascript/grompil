@@ -267,6 +267,133 @@ if ($stockApiRequested) {
         $respond(500, ['error' => 'failed']);
     }
 }
+if ($orderRoll && (string) ($_GET['order_details'] ?? '') === '1') {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store, private');
+    $wholesalerId = filter_var($_GET['wholesaler_id'] ?? 0, FILTER_VALIDATE_INT);
+    if (!is_int($wholesalerId) || $wholesalerId < 1) {
+        http_response_code(400);
+        echo json_encode(['error' => 'invalid_wholesaler']);
+        exit;
+    }
+    try {
+        $validWholesaler = db_query_params(
+            'company_products.order_roll_details_wholesaler',
+            'SELECT 1 FROM bt_companies wholesaler
+             JOIN ft_dd_varia classification ON classification.id=wholesaler.company_classification_id
+             WHERE wholesaler.id=$1 AND wholesaler.is_active
+               AND classification.list_key=\'company_classification\' AND classification."key"=\'wholesaler\'',
+            [$wholesalerId]
+        );
+        if (!$validWholesaler || pg_num_rows($validWholesaler) === 0) {
+            http_response_code(404);
+            echo json_encode(['error' => 'wholesaler_not_found']);
+            exit;
+        }
+        $catalogSql = grompil_company_product_catalog_union_sql(true);
+        $result = db_query_params(
+            'company_products.order_roll_details',
+            "SELECT cp.id, cp.cnk,
+                    COALESCE(NULLIF(catalog.description, ''), NULLIF(cp.description, ''), '') AS description,
+                    COALESCE(catalog.package_display, '') AS package_display,
+                    COALESCE(stock.current_stock, 0)::TEXT AS current_stock,
+                    GREATEST(COALESCE(NULLIF(settings.order_quantity, 0),
+                        GREATEST(COALESCE(settings.reorder_threshold, 0) - COALESCE(stock.current_stock, 0), 1)), 1)::BIGINT AS order_quantity,
+                    COALESCE(company_ap.amount, catalog_price.ap)::TEXT AS purchase_ap,
+                    COALESCE(NULLIF(company_ap.vat_category, ''), catalog_price.btw_code, '') AS btw_code
+             FROM ct_company_products cp
+             LEFT JOIN ({$catalogSql}) catalog ON catalog.cnk=cp.cnk
+             LEFT JOIN LATERAL (
+                 SELECT SUM(quantity_delta) AS current_stock
+                 FROM st_company_product_stock_movements movement
+                 WHERE movement.company_id=cp.company_id AND movement.company_product_id=cp.id
+             ) stock ON TRUE
+             LEFT JOIN dt_company_product_stock_settings settings
+               ON settings.company_id=cp.company_id AND settings.company_product_id=cp.id
+             LEFT JOIN LATERAL (
+                 SELECT amount, vat_category FROM dt_company_product_prices
+                 WHERE company_id=cp.company_id AND company_product_id=cp.id
+                   AND price_type='base_purchase' AND is_active AND valid_from <= CURRENT_DATE
+                   AND (valid_until IS NULL OR valid_until >= CURRENT_DATE)
+                 ORDER BY valid_from DESC, id DESC LIMIT 1
+             ) company_ap ON TRUE
+             LEFT JOIN LATERAL (
+                 SELECT ap, btw_code FROM dt_company_product_prices
+                 WHERE cnk=cp.cnk AND price_type='catalog_info' AND is_active
+                   AND (company_id=cp.company_id OR company_id IS NULL)
+                   AND valid_from <= CURRENT_DATE
+                   AND (valid_until IS NULL OR valid_until >= CURRENT_DATE)
+                 ORDER BY CASE WHEN company_id=cp.company_id THEN 0 ELSE 1 END,
+                          valid_from DESC, id DESC LIMIT 1
+             ) catalog_price ON TRUE
+             WHERE cp.company_id=$1 AND cp.is_active
+               AND COALESCE(stock.current_stock, 0) <= COALESCE(settings.reorder_threshold, 0)
+               AND (settings.preferred_wholesaler_company_id IS NULL OR settings.preferred_wholesaler_company_id=$2)
+               AND NOT EXISTS (
+                   SELECT 1 FROM dt_purchase_order_lines ordered_line
+                   JOIN ct_purchase_orders open_order
+                     ON open_order.company_id=ordered_line.company_id AND open_order.id=ordered_line.purchase_order_id
+                   WHERE ordered_line.company_id=cp.company_id AND ordered_line.company_product_id=cp.id
+                     AND open_order.order_status IN ('sent', 'partially_received')
+               )
+             ORDER BY lower(COALESCE(NULLIF(catalog.description, ''), NULLIF(cp.description, ''), cp.cnk)), cp.cnk",
+            [$companyId, $wholesalerId]
+        );
+        $lines = [];
+        $vatTotals = [];
+        $totalPrice = 0.0;
+        $totalAvailable = true;
+        $productCount = 0;
+        $pricedLineCount = 0;
+        while ($result && $row = pg_fetch_assoc($result)) {
+            $quantity = (int) $row['order_quantity'];
+            $vatCode = trim((string) $row['btw_code']);
+            $vatCode = $vatCode !== '' ? $vatCode : '—';
+            $price = trim((string) ($row['purchase_ap'] ?? ''));
+            $lines[] = [
+                'cnk' => (string) $row['cnk'],
+                'description' => (string) $row['description'],
+                'package' => (string) $row['package_display'],
+                'stock' => (string) $row['current_stock'],
+                'quantity' => (string) $row['order_quantity'],
+                'unit_price' => $price,
+                'vat_category' => $vatCode,
+            ];
+            $productCount += $quantity;
+            if (!isset($vatTotals[$vatCode])) $vatTotals[$vatCode] = ['amount' => 0.0, 'available' => true];
+            if ($price === '' || !is_numeric($price)) {
+                $vatTotals[$vatCode]['available'] = false;
+                $totalAvailable = false;
+                continue;
+            }
+            $lineTotal = (float) $price * $quantity;
+            $vatTotals[$vatCode]['amount'] += $lineTotal;
+            $totalPrice += $lineTotal;
+            $pricedLineCount++;
+        }
+        uksort($vatTotals, static fn (string|int $left, string|int $right): int => strnatcasecmp((string) $left, (string) $right));
+        $vatSummary = [];
+        foreach ($vatTotals as $code => $vatTotal) {
+            $vatSummary[] = ['code' => (string) $code, 'amount' => $vatTotal['available'] ? number_format($vatTotal['amount'], 4, '.', '') : null];
+        }
+        echo json_encode([
+            'lines' => $lines,
+            'line_count' => count($lines),
+            'product_count' => $productCount,
+            'vat_totals' => $vatSummary,
+            'total_price' => $pricedLineCount > 0 ? number_format($totalPrice, 4, '.', '') : null,
+            'total_incomplete' => !$totalAvailable,
+            'currency' => 'EUR',
+            'total_label' => fn_t('company_purchase_orders_total'),
+            'partial_total_help' => fn_t('company_purchase_orders_partial_total_help'),
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    } catch (Throwable $error) {
+        error_log('Company order roll details failed: ' . $error->getMessage());
+        http_response_code(500);
+        echo json_encode(['error' => 'failed']);
+    }
+    exit;
+}
 if ($locationApiRequested) {
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store, private');
@@ -634,7 +761,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $catalogSql = grompil_company_product_catalog_union_sql(true);
 $orderRollSuppliers = [];
-$selectedOrderWholesalerId = 0;
 if ($orderRoll) {
     $supplierResult = db_query_params(
         'company_products.order_roll_wholesalers',
@@ -649,15 +775,6 @@ if ($orderRoll) {
     while ($supplierResult && $supplier = pg_fetch_assoc($supplierResult)) {
         $orderRollSuppliers[] = $supplier;
     }
-    $requestedWholesalerId = filter_var($_GET['wholesaler_id'] ?? 0, FILTER_VALIDATE_INT);
-    if (is_int($requestedWholesalerId) && $requestedWholesalerId > 0) {
-        foreach ($orderRollSuppliers as $supplier) {
-            if ((int) $supplier['wholesaler_company_id'] === $requestedWholesalerId) {
-                $selectedOrderWholesalerId = $requestedWholesalerId;
-                break;
-            }
-        }
-    }
 }
 $productResult = db_query_params(
     'company_products.list',
@@ -668,7 +785,8 @@ $productResult = db_query_params(
             " . ($orderRoll ? ", GREATEST(COALESCE(NULLIF(settings.order_quantity, 0),
                     GREATEST(COALESCE(settings.reorder_threshold, 0) - COALESCE(stock.current_stock, 0), 1)), 1)::BIGINT AS order_quantity,
                     COALESCE(company_ap.amount, catalog_price.ap)::TEXT AS purchase_ap,
-                    COALESCE(NULLIF(company_ap.vat_category, ''), catalog_price.btw_code, '') AS btw_code" : '') . "
+                    COALESCE(NULLIF(company_ap.vat_category, ''), catalog_price.btw_code, '') AS btw_code,
+                    settings.preferred_wholesaler_company_id::TEXT AS preferred_wholesaler_company_id" : '') . "
      FROM ct_company_products cp
      LEFT JOIN ({$catalogSql}) catalog ON catalog.cnk=cp.cnk
      LEFT JOIN LATERAL (
@@ -700,8 +818,6 @@ $productResult = db_query_params(
      WHERE cp.company_id=$1 AND cp.is_active
        AND (NOT $2::BOOLEAN OR (
             COALESCE(stock.current_stock, 0) <= COALESCE(settings.reorder_threshold, 0)
-            AND ($3::BIGINT IS NULL OR settings.preferred_wholesaler_company_id IS NULL
-                 OR settings.preferred_wholesaler_company_id=$3)
             AND NOT EXISTS (
                 SELECT 1
                 FROM dt_purchase_order_lines ordered_line
@@ -714,7 +830,7 @@ $productResult = db_query_params(
             )
        ))
      ORDER BY lower(COALESCE(NULLIF(catalog.description, ''), NULLIF(cp.description, ''), cp.cnk)), cp.cnk",
-    [$companyId, $orderRoll ? 'true' : 'false', $selectedOrderWholesalerId > 0 ? (string) $selectedOrderWholesalerId : null]
+    [$companyId, $orderRoll ? 'true' : 'false']
 );
 $companyProducts = [];
 while ($productResult && $row = pg_fetch_assoc($productResult)) {
@@ -761,6 +877,48 @@ if ($orderRoll) {
         . ($vatTotals !== [] ? '<span>' . implode(' - ', $vatTotals) . '</span>' : '')
         . '<strong>' . e(fn_t('company_products_order_total_label')) . ': '
         . e($orderTotalAvailable ? $formatOrderAmount($orderTotal) : '—') . '</strong></div>';
+}
+$orderRollCardsHtml = '';
+if ($orderRoll) {
+    foreach ($orderRollSuppliers as $supplier) {
+        $supplierId = (string) $supplier['wholesaler_company_id'];
+        $matchedProducts = [];
+        $supplierTotal = 0.0;
+        $supplierTotalAvailable = true;
+        $supplierPricedLineCount = 0;
+        $supplierProductCount = 0;
+        foreach ($companyProducts as $product) {
+            $preferredId = trim((string) ($product['preferred_wholesaler_company_id'] ?? ''));
+            if ($preferredId !== '' && $preferredId !== $supplierId) {
+                continue;
+            }
+            $matchedProducts[] = $product;
+            $supplierProductCount += (int) ($product['order_quantity'] ?? 0);
+            $price = trim((string) ($product['purchase_ap'] ?? ''));
+            if ($price === '' || !is_numeric($price)) {
+                $supplierTotalAvailable = false;
+                continue;
+            }
+            $supplierTotal += (float) $price * (int) ($product['order_quantity'] ?? 0);
+            $supplierPricedLineCount++;
+        }
+        if ($matchedProducts === []) {
+            continue;
+        }
+        $displayTotal = $supplierTotalAvailable ? $formatOrderAmount($supplierTotal)
+            : '* ' . ($supplierPricedLineCount > 0 ? $formatOrderAmount($supplierTotal) : '—');
+        $totalHelp = $supplierTotalAvailable ? '' : ' title="' . e(fn_t('company_purchase_orders_partial_total_help')) . '"';
+        $orderRollCardsHtml .= '<section class="card shadow-sm mb-2"><div class="card-body"><div class="row g-2 align-items-center">'
+            . '<div class="col-md-4"><h2 class="h5 mb-0">' . e((string) $supplier['name']) . '</h2><span class="text-secondary small">' . e((string) $supplier['slug']) . '</span></div>'
+            . '<div class="col-md-2"><span class="text-secondary">' . e(fn_t('company_products_order_lines')) . ':</span> <strong>' . count($matchedProducts) . '</strong></div>'
+            . '<div class="col-md-2"><span class="text-secondary">' . e(fn_t('company_products_order_products')) . ':</span> <strong>' . $supplierProductCount . '</strong></div>'
+            . '<div class="col-md-3 text-md-end"><strong' . $totalHelp . '>' . e(fn_t('company_products_order_total_label')) . ': ' . e($displayTotal) . '</strong></div>'
+            . '<div class="col-md-1 text-md-end"><button class="btn btn-sm btn-outline-primary p-1 d-inline-flex align-items-center" type="button" data-order-roll-details data-wholesaler-id="' . (int) $supplierId . '" data-wholesaler-name="' . e((string) $supplier['name']) . '" title="' . e(fn_t('company_purchase_orders_details')) . '" aria-label="' . e(fn_t('company_purchase_orders_details') . ' · ' . $supplier['name']) . '"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8s2.35-4 6.5-4 6.5 4 6.5 4-2.35 4-6.5 4-6.5-4-6.5-4Z" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="1.8" stroke="currentColor" stroke-width="1.3"/></svg></button></div>'
+            . '</div></div></section>';
+    }
+    if ($orderRollCardsHtml === '') {
+        $orderRollCardsHtml = '<div class="text-center text-secondary py-4">' . e(fn_t('company_products_order_roll_empty')) . '</div>';
+    }
 }
 $selectedProduct = null;
 if ($selectedId > 0) {
@@ -857,51 +1015,7 @@ if ($orderRoll) {
 }
 $orderRollActionHtml = '';
 if ($orderRoll) {
-    $supplierOptions = '<option value="">' . e(fn_t('company_wholesalers_select')) . '</option>';
-    foreach ($orderRollSuppliers as $supplier) {
-        $supplierId = (int) $supplier['wholesaler_company_id'];
-        $supplierOptions .= '<option value="' . $supplierId . '"'
-            . ($supplierId === $selectedOrderWholesalerId ? ' selected' : '') . '>'
-            . e($supplier['name'] . ' · ' . $supplier['slug']) . '</option>';
-    }
-    $selectedSupplierName = '';
-    foreach ($orderRollSuppliers as $supplier) {
-        if ((int) $supplier['wholesaler_company_id'] === $selectedOrderWholesalerId) {
-            $selectedSupplierName = (string) $supplier['name'] . ' · ' . (string) $supplier['slug'];
-            break;
-        }
-    }
-    $supplierSelectDisabled = $orderRollSuppliers === [] ? ' disabled' : '';
-    $orderRollActionHtml = '<div class="d-flex align-items-center gap-2 flex-wrap">'
-        . '<span>' . e(fn_t('company_products_order_wholesaler_label')) . ': <strong data-order-wholesaler-label>'
-        . e($selectedSupplierName !== '' ? $selectedSupplierName : fn_t('company_products_order_wholesaler_null')) . '</strong></span>'
-        . '<form method="get" action="company-products.php" class="d-flex align-items-center gap-2 m-0" data-order-wholesaler-form>'
-        . '<input type="hidden" name="order_roll" value="1"><select class="form-select form-select-sm" name="wholesaler_id" aria-label="'
-        . e(fn_t('company_products_order_wholesaler_label')) . '" data-order-wholesaler-select' . $supplierSelectDisabled . '>'
-        . $supplierOptions . '</select><button class="visually-hidden" type="submit">' . e(fn_t('save')) . '</button></form>'
-        . '<button class="btn btn-sm btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#orderForwardModal"'
-        . ($selectedOrderWholesalerId < 1 || $companyProducts === [] ? ' disabled' : '') . '>'
-        . e(fn_t('company_products_order_forward')) . '</button>';
-    if ($orderRollSuppliers !== [] && $selectedOrderWholesalerId > 0 && $companyProducts !== []) {
-        $orderRollActionHtml .= '<div class="modal fade" id="orderForwardModal" tabindex="-1" aria-labelledby="orderForwardTitle" aria-hidden="true" data-order-forward-modal>'
-            . '<div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="orderForwardTitle">'
-            . e(fn_t('company_products_order_forward')) . '</h2><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="'
-            . e(fn_t('close')) . '"></button></div>'
-            . '<div data-order-step="method"><div class="modal-body bg-body-tertiary"><p>' . e(fn_t('company_products_order_method_prompt')) . '</p>'
-            . '<div class="d-grid gap-2"><button class="btn btn-outline-primary" type="button" data-order-method-choice="manual">'
-            . e(fn_t('company_products_order_method_manual')) . '</button><button class="btn btn-outline-secondary" type="button" disabled aria-disabled="true">'
-            . e(fn_t('company_products_order_method_internet')) . '</button></div></div><div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">'
-            . e(fn_t('cancel')) . '</button></div></div>'
-            . '<div data-order-step="confirm" hidden><form method="post" action="' . e(fn_appBaseHref() . 'company-purchase-order-create.php') . '" data-order-forward-form>'
-            . '<div class="modal-body bg-body-tertiary">' . csrf_field() . '<input type="hidden" name="wholesaler_company_id" value="' . $selectedOrderWholesalerId . '">'
-            . '<input type="hidden" name="order_method" value="manual"><p>' . e(fn_t('company_products_order_confirm_prompt')) . '</p><strong data-order-confirm-wholesaler>'
-            . e($selectedSupplierName) . '</strong></div><div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">'
-            . e(fn_t('cancel')) . '</button><button class="btn btn-primary" type="submit">' . e(fn_t('company_products_order_confirm'))
-            . '</button></div></form></div></div></div></div>';
-    }
-    if ($orderRollSuppliers !== []) {
-        $orderRollActionHtml .= '<script src="' . e(fn_appBaseHref() . 'assets/company-order-forward.js?v=1') . '" defer></script>';
-    }
+    $orderRollActionHtml = '<div class="d-flex align-items-center gap-2 flex-wrap">';
     if ($canManageProducts) {
         $orderRollActionHtml .= ' <a class="btn btn-sm btn-outline-secondary" href="' . e(fn_appBaseHref() . 'company-wholesalers.php') . '">'
             . e(fn_t('company_wholesalers_manage')) . '</a>';
@@ -914,6 +1028,18 @@ $orderRollLinkHtml = $canManageProducts
     : '';
 
 $detailsHtml = '';
+if ($orderRoll && $orderRollSuppliers !== []) {
+    $detailsHtml = '<div class="modal fade" id="orderRollDetailsModal" tabindex="-1" aria-labelledby="orderRollDetailsTitle" aria-hidden="true" data-order-roll-modal data-endpoint="' . e(fn_appBaseHref() . 'company-products.php') . '" data-loading="' . e(fn_t('company_purchase_orders_loading')) . '" data-error="' . e(fn_t('company_purchase_orders_load_error')) . '" data-empty="' . e(fn_t('company_purchase_orders_no_lines')) . '" data-no-match="' . e(fn_t('company_purchase_orders_no_match')) . '" data-total-label="' . e(fn_t('company_purchase_orders_total')) . '" data-partial-total-help="' . e(fn_t('company_purchase_orders_partial_total_help')) . '" data-lines-label="' . e(fn_t('company_products_order_lines')) . '" data-products-label="' . e(fn_t('company_products_order_products')) . '" data-wholesaler-label="' . e(fn_t('company_products_order_wholesaler_label')) . '">'
+        . '<div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">'
+        . '<div class="modal-header align-items-start"><div class="flex-grow-1 pe-3"><h2 class="modal-title fs-5" id="orderRollDetailsTitle" data-order-roll-title>' . e(fn_t('company_purchase_orders_details')) . '</h2><div class="small text-secondary" data-order-roll-meta></div><div class="d-flex justify-content-end align-items-center flex-wrap gap-3 mt-2"><span class="small" data-order-roll-counts></span><span class="small" data-order-roll-vat-totals></span><strong class="small" data-order-roll-total></strong></div></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="' . e(fn_t('close')) . '"></button></div>'
+        . '<div class="modal-body"><label class="form-label" for="order-roll-line-search">' . e(fn_t('company_purchase_orders_search')) . '</label><input class="form-control mb-3" id="order-roll-line-search" type="search" autocomplete="off" data-order-roll-search placeholder="' . e(fn_t('company_purchase_orders_search_placeholder')) . '"><div class="small text-secondary mb-2" role="status" aria-live="polite" data-order-roll-feedback></div><div class="table-responsive"><table class="table table-sm table-striped align-middle mb-0"><thead><tr><th>CNK</th><th>' . e(fn_t('company_products_description')) . '</th><th class="text-end">' . e(fn_t('company_products_current_stock')) . '</th><th class="text-end">' . e(fn_t('company_products_order_products')) . '</th><th class="text-end">' . e(fn_t('company_purchase_orders_unit_price')) . '</th><th>' . e(fn_t('company_purchase_orders_vat')) . '</th></tr></thead><tbody data-order-roll-lines></tbody></table></div></div>'
+        . '<div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">' . e(fn_t('close')) . '</button><button type="button" class="btn btn-primary" data-order-roll-forward>' . e(fn_t('company_products_order_forward')) . '</button></div></div></div></div>';
+    $detailsHtml .= '<div class="modal fade" id="orderForwardModal" tabindex="-1" aria-labelledby="orderForwardTitle" aria-hidden="true" data-order-forward-modal><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="orderForwardTitle">' . e(fn_t('company_products_order_forward')) . '</h2><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="' . e(fn_t('close')) . '"></button></div>'
+        . '<div data-order-step="method"><div class="modal-body bg-body-tertiary"><p>' . e(fn_t('company_products_order_method_prompt')) . '</p><div class="d-grid gap-2"><button class="btn btn-outline-primary" type="button" data-order-method-choice="manual">' . e(fn_t('company_products_order_method_manual')) . '</button><button class="btn btn-outline-secondary" type="button" disabled aria-disabled="true">' . e(fn_t('company_products_order_method_internet')) . '</button></div></div><div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">' . e(fn_t('cancel')) . '</button></div></div>'
+        . '<div data-order-step="confirm" hidden><form method="post" action="' . e(fn_appBaseHref() . 'company-purchase-order-create.php') . '" data-order-forward-form><div class="modal-body bg-body-tertiary">' . csrf_field() . '<input type="hidden" name="wholesaler_company_id" value=""><input type="hidden" name="order_method" value="manual"><p>' . e(fn_t('company_products_order_confirm_prompt')) . '</p><strong data-order-confirm-wholesaler></strong></div><div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">' . e(fn_t('cancel')) . '</button><button class="btn btn-primary" type="submit">' . e(fn_t('company_products_order_confirm')) . '</button></div></form></div></div></div></div>'
+        . '<script src="' . e(fn_appBaseHref() . 'assets/company-order-roll.js?v=' . rawurlencode(fn_appVersion())) . '" defer></script>'
+        . '<script src="' . e(fn_appBaseHref() . 'assets/company-order-forward.js?v=' . rawurlencode(fn_appVersion())) . '" defer></script>';
+}
 if ($selectedProduct && !$orderRoll) {
     $productId = (int) $selectedProduct['id'];
     $settingsForm = '<section class="card shadow-sm mb-4"><div class="card-header fw-semibold">' . e(fn_t('company_products_stock_settings')) . '</div><div class="card-body bg-body-tertiary">'
@@ -1006,6 +1132,16 @@ if ($selectedProduct && !$orderRoll) {
         . ($selectedProduct['package_display'] !== '' ? '<p class="text-secondary mb-0">' . e(fn_t('company_products_packaging')) . ': ' . e((string) $selectedProduct['package_display']) . '</p>' : '') . '</section>'
         . $settingsForm . $locationsHtml . $movementHtml . $pricesHtml;
 }
+$listingHtml = '<section class="card shadow-sm mb-4"><div class="card-header d-flex align-items-center justify-content-between gap-2 flex-wrap"><div class="fw-semibold">' . e(fn_t($orderRoll ? 'company_products_order_roll' : 'company_products_list_title')) . '</div><div class="d-flex align-items-center flex-wrap gap-2">' . $orderRollActionHtml . $orderRollLinkHtml . '</div></div>';
+if ($orderRoll) {
+    $listingHtml .= '<div class="card-body bg-body-tertiary">' . $orderRollCardsHtml . '</div>';
+} else {
+    $listingHtml .= '<div class="table-responsive"><table class="table table-striped align-middle mb-0"><thead><tr>'
+        . '<th scope="col">CNK</th><th scope="col">' . e(fn_t('company_products_description')) . '</th><th scope="col">' . e(fn_t('company_products_packaging')) . '</th>'
+        . '<th scope="col" class="text-end">' . e(fn_t('company_products_current_stock')) . '</th><th scope="col" class="text-end">' . e(fn_t('company_products_manage')) . '</th>'
+        . '</tr></thead><tbody>' . $productRowsHtml . '</tbody></table></div>';
+}
+$listingHtml .= '</section>';
 
 page_start(fn_t($orderRoll ? 'company_products_order_roll' : 'company_products_title'), $actor);
 echo fn_templateRender('company_products.html', [
@@ -1013,6 +1149,7 @@ echo fn_templateRender('company_products.html', [
     'company_products_intro' => $orderRoll ? '' : fn_t('company_products_intro'),
     '_company_products_feedback_html' => $feedbackHtml,
     '_company_products_catalog_search_html' => $catalogSearchHtml,
+    '_company_products_listing_html' => $listingHtml,
     '_company_products_product_rows_html' => $productRowsHtml,
     '_company_products_details_html' => $detailsHtml,
     'company_products_list_title' => fn_t($orderRoll ? 'company_products_order_roll' : 'company_products_list_title'),
@@ -1023,8 +1160,7 @@ echo fn_templateRender('company_products.html', [
     '_company_products_price_headers_html' => $orderRoll ? '<th scope="col" class="text-end">AP</th><th scope="col">BTW</th>' : '',
     '_company_products_manage_header_html' => $orderRoll ? '' : '<th scope="col" class="text-end">' . e(fn_t('company_products_manage')) . '</th>',
     '_company_products_return_html' => $orderRoll
-        ? '<div class="d-flex align-items-center gap-3 flex-wrap justify-content-end">' . $orderTotalsSummaryHtml
-            . '<a class="btn btn-outline-secondary" href="' . e(fn_appBaseHref() . 'dispense.php') . '">' . e(fn_t('dispensing_history_back_to_dispensing')) . '</a></div>'
+        ? '<div class="d-flex align-items-center gap-3 flex-wrap justify-content-end"><a class="btn btn-outline-secondary" href="' . e(fn_appBaseHref() . 'dispense.php') . '">' . e(fn_t('dispensing_history_back_to_dispensing')) . '</a></div>'
         : '',
     'company_products_current_stock' => fn_t('company_products_current_stock'),
     'company_products_description' => fn_t('company_products_description'),

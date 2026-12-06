@@ -117,6 +117,16 @@ try {
          WHERE cp.company_id=$1 AND cp.is_active
            AND COALESCE(stock.balance, 0) <= COALESCE(settings.reorder_threshold, 0)
            AND (settings.preferred_wholesaler_company_id IS NULL OR settings.preferred_wholesaler_company_id=$3)
+           AND NOT EXISTS (
+               SELECT 1
+               FROM dt_purchase_order_lines ordered_line
+               JOIN ct_purchase_orders open_order
+                 ON open_order.company_id=ordered_line.company_id
+                AND open_order.id=ordered_line.purchase_order_id
+               WHERE ordered_line.company_id=cp.company_id
+                 AND ordered_line.company_product_id=cp.id
+                 AND open_order.order_status IN ('sent', 'partially_received')
+           )
          ORDER BY lower(COALESCE(NULLIF(catalog.description, ''), NULLIF(cp.description, ''), cp.cnk)), cp.cnk",
         [$companyId, $orderId, $wholesalerId]
     );
