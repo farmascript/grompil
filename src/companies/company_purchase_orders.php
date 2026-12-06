@@ -128,8 +128,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'recei
         $statusUpdate = db_query_params(
             'company_purchase_orders.receive_update_order',
             'UPDATE ct_purchase_orders
-             SET order_status=$3,
-                 completed_at=CASE WHEN $3=\'completed\' THEN COALESCE(completed_at, now()) ELSE NULL END,
+             SET order_status=$3::VARCHAR,
+                 completed_at=CASE WHEN $3::VARCHAR=\'completed\' THEN COALESCE(completed_at, now()) ELSE NULL END,
                  updated_by_user_code=$4, updated_at=now()
              WHERE company_id=$1 AND id=$2',
             [$companyId, $orderId, $newStatus, (string) $user['user_code']]
