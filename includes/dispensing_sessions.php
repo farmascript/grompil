@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-11-20 11:24:48
- * @date_mut: Wed 2026-12-02 21:00:00
+ * @date_mut: Sun 2026-12-06 15:50:00
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -1336,16 +1336,17 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                      ) difference LIMIT 1',
                     [$sourceHistoryId, $companyId, $sessionId]
                 );
+                db_query_params(
+                    'dispensing.correction_history_header_update',
+                    'UPDATE st_dispensing_history
+                     SET status_key = $1, prescription_number = $2, receipt_thank_you = $3, receipt_snapshot = $4::jsonb,
+                         corrected_at = now(), corrected_by_user_code = $5
+                     WHERE company_id = $6 AND id = $7',
+                    [(string) $lockedSessionRow['status_key'], $prescriptionNumber, (string) $receipt['thank_you'],
+                        (string) $snapshotJson, $actorCode, $companyId, $sourceHistoryId]
+                );
+                $historyUpdated = true;
                 if (pg_num_rows($changedRows) > 0) {
-                    db_query_params(
-                        'dispensing.correction_history_header_update',
-                        'UPDATE st_dispensing_history
-                         SET status_key = $1, prescription_number = $2, receipt_thank_you = $3, receipt_snapshot = $4::jsonb,
-                             corrected_at = now(), corrected_by_user_code = $5
-                         WHERE company_id = $6 AND id = $7',
-                        [(string) $lockedSessionRow['status_key'], $prescriptionNumber, (string) $receipt['thank_you'],
-                            (string) $snapshotJson, $actorCode, $companyId, $sourceHistoryId]
-                    );
                     $oldHistoryLineMaxResult = db_query_params(
                         'dispensing.correction_history_lines_max_id',
                         'SELECT COALESCE(MAX(id), 0) AS max_id
@@ -1396,7 +1397,6 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                         [$sourceHistoryId, $oldHistoryLineMax]
                     );
                     grompil_dispensing_sync_history_stock($companyId, $sourceHistoryId, $sessionId, $actorCode, true);
-                    $historyUpdated = true;
                 }
             } else {
                 $history = db_query_params(
