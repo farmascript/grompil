@@ -44,11 +44,11 @@ do
 
     if ! keuze=$(gum choose --header $'Kies een actie\n' --label-delimiter '|' \
         "$logOptie|choiceToonLog" \
-		"$emptyLog|emptyLog" 
+		"$emptyLog|emptyLog" \
 		"$txtExit|choiceExit" \
 		); \
 	then
-        continue
+        break
     fi
 
     case "$keuze" in
@@ -68,7 +68,7 @@ do
             break
             ;;
     esac
+done
 
     printf '\n'
     read -r -p 'tik <CR> om verder te gaan' antwoord
-done
