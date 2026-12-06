@@ -425,6 +425,7 @@ $arrSubst = array (
   'company_other_session' => 'Je bent aangemeld bij een ander bedrijf. Meld je af om met een account voor dit bedrijf in te loggen.',
   'company_permission_roles' => 'bedrijfsrollen beheren',
   'company_permission_settings' => 'bedrijfsinstellingen beheren',
+  'company_permission_products' => 'Artikelbeheer gebruiken',
   'company_settings_title' => 'Bedrijfsinstellingen',
   'company_settings_intro' => 'Beheer de toegang en toepassingsinstellingen van dit bedrijf.',
   'company_template_heading' => 'Indeling van de aflevermodule',

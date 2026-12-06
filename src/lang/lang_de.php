@@ -425,6 +425,7 @@ $arrSubst = array (
   'company_other_session' => 'Sie sind bei einem anderen Unternehmen angemeldet. Melden Sie sich ab, um sich mit einem Konto dieses Unternehmens anzumelden.',
   'company_permission_roles' => 'Unternehmensrollen verwalten',
   'company_permission_settings' => 'Unternehmenseinstellungen verwalten',
+  'company_permission_products' => 'Produktverwaltung verwenden',
   'company_settings_title' => 'Unternehmenseinstellungen',
   'company_settings_intro' => 'Verwalten Sie Zugänge und Anwendungseinstellungen für dieses Unternehmen.',
   'company_template_heading' => 'Layout der Abgabemodul-Seite',

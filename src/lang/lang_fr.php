@@ -425,6 +425,7 @@ $arrSubst = array (
   'company_other_session' => 'Vous êtes connecté à une autre entreprise. Déconnectez-vous pour vous connecter avec un compte de cette entreprise.',
   'company_permission_roles' => 'Gérer les rôles de l’entreprise',
   'company_permission_settings' => 'Gérer les paramètres de l’entreprise',
+  'company_permission_products' => 'Utiliser la gestion des produits',
   'company_settings_title' => 'Paramètres de l’entreprise',
   'company_settings_intro' => 'Gérez les accès et les paramètres des applications de cette entreprise.',
   'company_template_heading' => 'Mise en page de la délivrance',

@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-10-14 19:35:57
- * @date_mut: Thu 2026-11-26
+ * @date_mut: Sun 2026-12-06
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -23,6 +23,7 @@ $permissionCatalog = [
     'roles.manage' => 'perm_roles_manage',
     'translations.manage' => 'perm_translations_manage',
     'companies.manage' => 'perm_companies_manage',
+    'company.products.manage' => 'company_permission_products',
     'pharmacy.dispense' => 'company_permission_dispense',
 ];
 $messageKey = '';

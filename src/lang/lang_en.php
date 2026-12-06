@@ -425,6 +425,7 @@ $arrSubst = array (
   'company_other_session' => 'You are signed in to another company. Sign out to sign in with an account for this company.',
   'company_permission_roles' => 'Manage Company roles',
   'company_permission_settings' => 'Manage company settings',
+  'company_permission_products' => 'Use product management',
   'company_settings_title' => 'Company settings',
   'company_settings_intro' => 'Manage access and application settings for this company.',
   'company_template_heading' => 'Dispensing screen layout',

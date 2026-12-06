@@ -33,7 +33,9 @@ if ($company === null || !grompil_can_access_module('dispense.php', $currentUser
 $companyId = (int) $company['id'];
 $actorCode = (string) $currentUser['user_code'];
 $canManageCompanyProducts = grompil_can_access_module('company-products.php', $currentUser, $company);
-$canManageCompanyStock = has_company_permission('company.settings.manage', $company, $currentUser);
+$canManageCompanyStock = has_company_permission('company.settings.manage', $company, $currentUser)
+    || has_company_permission('company.products.manage', $company, $currentUser)
+    || has_permission('company.products.manage', $currentUser);
 $contactManagerModalOpen = (string) ($_GET['contacts'] ?? '') === '1';
 $contactManagerStatus = (string) ($_GET['contact_status'] ?? '');
 $contactAction = (string) ($_POST['contact_action'] ?? '');

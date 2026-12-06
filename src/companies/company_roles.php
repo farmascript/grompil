@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Sun 2026-10-18 20:35:49
- * @date_mut: Thu 2026-11-26
+ * @date_mut: Sun 2026-12-06
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -30,6 +30,7 @@ $permissionCatalog = [
     'company.users.manage' => 'company_permission_users',
     'company.roles.manage' => 'company_permission_roles',
     'company.settings.manage' => 'company_permission_settings',
+    'company.products.manage' => 'company_permission_products',
     'company.translations.manage' => 'company_permission_translations',
     'pharmacy.dispense' => 'company_permission_dispense',
 ];

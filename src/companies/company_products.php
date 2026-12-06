@@ -24,7 +24,11 @@ $company = require_company_context($actor);
 $orderRoll = is_scalar($_GET['order_roll'] ?? null) && (string) $_GET['order_roll'] === '1';
 $locationApiRequested = is_scalar($_GET['location_api'] ?? null) && (string) $_GET['location_api'] === '1';
 $stockApiRequested = is_scalar($_GET['stock_api'] ?? null) && (string) $_GET['stock_api'] === '1';
-$canManageProducts = $company !== null && has_company_permission('company.settings.manage', $company, $actor);
+$canManageProducts = $company !== null && (
+    has_company_permission('company.settings.manage', $company, $actor)
+    || has_company_permission('company.products.manage', $company, $actor)
+    || has_permission('company.products.manage', $actor)
+);
 if (!grompil_can_access_module('company-products.php', $actor, $company)) {
     grompil_show_error(403, 40152, fn_t('access_denied'), 'Geen toegang');
 }

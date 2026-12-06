@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Sat 2026-10-24
- * @date_mut: Wed 2026-12-02
+ * @date_mut: Sun 2026-12-06
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -64,7 +64,11 @@ function grompil_module_access_rules(): array
         'company_members.php' => ['company_permission' => 'company.users.manage', 'platform_without_company' => true],
         'customers.php' => ['company_permission' => 'company.users.manage'],
         'customers-list.php' => ['company_permission' => 'company.users.manage'],
-        'company-products.php' => ['company_permission' => 'company.settings.manage', 'company_permission_alternatives' => ['pharmacy.dispense']],
+        'company-products.php' => [
+            'company_permission' => 'company.settings.manage',
+            'company_permission_alternatives' => ['pharmacy.dispense', 'company.products.manage'],
+            'platform_permission_alternatives' => ['company.products.manage'],
+        ],
         'company-purchase-orders.php' => ['company_permission' => 'company.settings.manage', 'company_permission_alternatives' => ['pharmacy.dispense']],
         'company-purchase-order-history.php' => ['company_permission' => 'company.settings.manage', 'company_permission_alternatives' => ['pharmacy.dispense']],
         'company-wholesalers.php' => ['company_permission' => 'company.settings.manage'],
@@ -93,7 +97,7 @@ function grompil_module_access_rules(): array
 function grompil_company_role_requires_mfa(array $permissions): bool
 {
     return (bool) array_intersect(
-        ['company.users.manage', 'company.roles.manage', 'company.settings.manage', 'company.translations.manage'],
+        ['company.users.manage', 'company.roles.manage', 'company.settings.manage', 'company.products.manage', 'company.translations.manage'],
         $permissions
     );
 }
@@ -151,6 +155,9 @@ function grompil_can_access_module(string $module, ?array $user, ?array $company
         if (has_company_permission($rule['company_permission'], $company, $user)) return true;
         foreach (($rule['company_permission_alternatives'] ?? []) as $permission) {
             if (is_string($permission) && has_company_permission($permission, $company, $user)) return true;
+        }
+        foreach (($rule['platform_permission_alternatives'] ?? []) as $permission) {
+            if (is_string($permission) && has_permission($permission, $user)) return true;
         }
         return false;
     }
