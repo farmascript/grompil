@@ -269,13 +269,31 @@ $historyFiltersHtml = '';
 $historyLink = '<a class="btn btn-outline-primary" href="company-purchase-order-history.php">' . e(fn_t('company_purchase_orders_history')) . '</a>';
 $backToOrdersLink = '<a class="btn btn-outline-secondary" href="company-purchase-orders.php">' . e(fn_t('company_purchase_orders_open_orders')) . '</a>';
 if ($historyMode) {
+    $brusselsToday = new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels'));
+    if ((int) $brusselsToday->format('j') <= 15) {
+        $defaultDateFrom = $brusselsToday->modify('first day of this month')->format('Y-m-d');
+        $defaultDateTo = $brusselsToday->setDate(
+            (int) $brusselsToday->format('Y'),
+            (int) $brusselsToday->format('n'),
+            15
+        )->format('Y-m-d');
+    } else {
+        $defaultDateFrom = $brusselsToday->setDate(
+            (int) $brusselsToday->format('Y'),
+            (int) $brusselsToday->format('n'),
+            16
+        )->format('Y-m-d');
+        $defaultDateTo = $brusselsToday->modify('last day of this month')->format('Y-m-d');
+    }
+    $rawDateFrom = array_key_exists('date_from', $_GET) ? $_GET['date_from'] : $defaultDateFrom;
+    $rawDateTo = array_key_exists('date_to', $_GET) ? $_GET['date_to'] : $defaultDateTo;
     $normalizeDate = static function (mixed $value): string {
         if (!is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value) !== 1) return '';
         $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value, new DateTimeZone('Europe/Brussels'));
         return $date && $date->format('Y-m-d') === $value ? $value : '';
     };
-    $dateFrom = $normalizeDate($_GET['date_from'] ?? null);
-    $dateTo = $normalizeDate($_GET['date_to'] ?? null);
+    $dateFrom = $normalizeDate($rawDateFrom);
+    $dateTo = $normalizeDate($rawDateTo);
     $filterWholesaler = filter_var($_GET['wholesaler_id'] ?? '', FILTER_VALIDATE_INT);
     $filterWholesaler = is_int($filterWholesaler) && $filterWholesaler > 0 ? $filterWholesaler : null;
 
