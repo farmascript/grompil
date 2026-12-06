@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-11-12 11:07:02
- * @date_mut: Wed 2026-12-02 21:00:00
+ * @date_mut: Sun 2026-12-06 18:20:00
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -926,7 +926,7 @@ $caregiverManageUrl = grompil_can_access_module('mb_caregivers.php', $currentUse
     || ($company !== null && has_company_permission('pharmacy.dispense', $company, $currentUser))
     ? fn_appBaseHref() . 'mb_caregivers.php' : '';
 $patientProfile = [
-    'fixed_caregiver_code' => '', 'fixed_caregiver_name' => '', 'is_home_pharmacist' => false,
+    'fixed_caregiver_code' => '', 'fixed_caregiver_name' => '', 'fixed_caregiver_title' => '', 'is_home_pharmacist' => false,
     'print_bvac' => false, 'invoice_group' => '', 'vat_number' => '', 'has_data' => false,
 ];
 $patientIdentityTooltipText = '';
@@ -1011,6 +1011,7 @@ if ($selectedPatient) {
             'csrf_token' => e(csrf_token()),
             'fixed_caregiver_code' => e((string) $patientProfile['fixed_caregiver_code']),
             'fixed_caregiver_name' => e((string) $patientProfile['fixed_caregiver_name']),
+            'fixed_caregiver_title' => e((string) ($patientProfile['fixed_caregiver_title'] ?? '')),
             '_home_pharmacist_checked' => $patientProfile['is_home_pharmacist'] ? 'checked' : '',
             '_print_bvac_checked' => $patientProfile['print_bvac'] ? 'checked' : '',
             'invoice_group_value' => e((string) $patientProfile['invoice_group']),
@@ -1068,6 +1069,7 @@ if ($patientProfileModalHtml === '') {
         'csrf_token' => e(csrf_token()),
         'fixed_caregiver_code' => '',
         'fixed_caregiver_name' => '',
+        'fixed_caregiver_title' => '',
         '_home_pharmacist_checked' => '',
         '_print_bvac_checked' => '',
         'invoice_group_value' => '',

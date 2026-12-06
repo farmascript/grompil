@@ -784,6 +784,7 @@
         patientDetails.querySelector('[data-fixed-caregiver-add]')?.remove();
         const caregiverCode = String(profile?.fixed_caregiver_code || '');
         const caregiverName = String(profile?.fixed_caregiver_name || '');
+        const caregiverTitle = String(profile?.fixed_caregiver_title || '');
         if (!caregiverCode || !caregiverName) return;
 
         const button = document.createElement('button');
@@ -793,6 +794,7 @@
         button.dataset.fixedCaregiverAdd = '';
         button.dataset.caregiverCode = caregiverCode;
         button.dataset.caregiverName = caregiverName;
+        button.dataset.caregiverTitle = caregiverTitle;
         button.dataset.customerCode = customerCode;
         button.setAttribute('aria-label', `${caregiverName} · ${t.caregiverAdd || ''}`);
         const profileButton = patientDetails.querySelector('[data-customer-profile-trigger]');
@@ -1114,7 +1116,11 @@
             for (const line of data.lines || []) {
                 basket.set(String(line.id), line);
                 if (line.caregiver_code && !caregiverByParty.has(String(line.party_id))) {
-                    setPartyCaregiver(line.party_id, { caregiver_code: line.caregiver_code, name: line.caregiver_name });
+                    setPartyCaregiver(line.party_id, {
+                        caregiver_code: line.caregiver_code,
+                        name: line.caregiver_name,
+                        title: line.caregiver_title || '',
+                    });
                 }
             }
             renderPartySelector();
@@ -1259,6 +1265,10 @@
 
     attachCaregiverSearch(lineCaregiverInput, lineCaregiverResults, (caregiver) => {
         if (lineCaregiverCode) lineCaregiverCode.value = caregiver?.caregiver_code || '';
+        if (lineCaregiverInput) {
+            if (caregiver?.title) lineCaregiverInput.dataset.selectedTitle = caregiver.title;
+            else delete lineCaregiverInput.dataset.selectedTitle;
+        }
     });
 
     attachCaregiverSearch(newPrescriptionCaregiverInput, newPrescriptionCaregiverResults, (caregiver) => {
@@ -1303,6 +1313,7 @@
         if (newPrescriptionCaregiverInput) {
             newPrescriptionCaregiverInput.value = '';
             delete newPrescriptionCaregiverInput.dataset.selectedCode;
+            delete newPrescriptionCaregiverInput.dataset.selectedTitle;
         }
         if (newPrescriptionCaregiverCode) newPrescriptionCaregiverCode.value = '';
         newPrescriptionCaregiverResults?.replaceChildren();
@@ -1888,6 +1899,7 @@
             const caregiver = {
                 caregiver_code: button.dataset.caregiverCode || '',
                 name: button.dataset.caregiverName || '',
+                title: button.dataset.caregiverTitle || party.caregiver_title || '',
             };
             const assignment = await sessionRequest('party_caregiver_set', {
                 party_id: activePartyId,
@@ -2499,6 +2511,8 @@
             lineCaregiverCode.value = product.caregiver_code || '';
             if (product.caregiver_code) lineCaregiverInput.dataset.selectedCode = product.caregiver_code;
             else delete lineCaregiverInput.dataset.selectedCode;
+            if (product.caregiver_title) lineCaregiverInput.dataset.selectedTitle = product.caregiver_title;
+            else delete lineCaregiverInput.dataset.selectedTitle;
             lineCaregiverResults?.replaceChildren();
             lineCaregiverResults?.classList.add('d-none');
         }
@@ -2782,6 +2796,7 @@
             if (lineCaregiverInput) {
                 lineCaregiverInput.value = '';
                 delete lineCaregiverInput.dataset.selectedCode;
+                delete lineCaregiverInput.dataset.selectedTitle;
             }
             if (lineCaregiverCode) lineCaregiverCode.value = '';
         }
@@ -2814,6 +2829,7 @@
                 setPartyCaregiver(Number(lineEditParty.value), {
                     caregiver_code: lineCaregiverCode.value,
                     name: lineCaregiverInput?.value || '',
+                    title: lineCaregiverInput?.dataset.selectedTitle || editingLine.caregiver_title || '',
                 });
             }
             renderBasket();

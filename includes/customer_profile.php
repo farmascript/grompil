@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Sat 2026-11-28 16:56:21
- * @date_mut: Sat 2026-11-28 16:56:21
+ * @date_mut: Sun 2026-12-06 18:20:00
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -32,6 +32,7 @@ function grompil_customer_profile_get(int $companyId, string $customerCode): arr
             'customer_profile.load',
             'SELECT profile.fixed_caregiver_code,
                     btrim(COALESCE(caregiver.name_first, \'\') || \' \' || COALESCE(caregiver.name_last, \'\')) AS fixed_caregiver_name,
+                    COALESCE(caregiver.title, \'\') AS fixed_caregiver_title,
                     profile.is_home_pharmacist, profile.print_bvac, profile.invoice_group, profile.vat_number
              FROM dt_company_customer_profiles AS profile
              LEFT JOIN bt_caregivers AS caregiver ON caregiver.caregiver_code = profile.fixed_caregiver_code
@@ -41,7 +42,7 @@ function grompil_customer_profile_get(int $companyId, string $customerCode): arr
     } catch (Throwable $error) {
         error_log('Customer profile load failed: ' . get_class($error));
         return [
-            'fixed_caregiver_code' => '', 'fixed_caregiver_name' => '',
+            'fixed_caregiver_code' => '', 'fixed_caregiver_name' => '', 'fixed_caregiver_title' => '',
             'is_home_pharmacist' => false, 'print_bvac' => false,
             'invoice_group' => '', 'vat_number' => '', 'has_data' => false,
         ];
@@ -49,7 +50,7 @@ function grompil_customer_profile_get(int $companyId, string $customerCode): arr
     $row = pg_fetch_assoc($result);
     if (!$row) {
         return [
-            'fixed_caregiver_code' => '', 'fixed_caregiver_name' => '',
+            'fixed_caregiver_code' => '', 'fixed_caregiver_name' => '', 'fixed_caregiver_title' => '',
             'is_home_pharmacist' => false, 'print_bvac' => false,
             'invoice_group' => '', 'vat_number' => '', 'has_data' => false,
         ];
@@ -58,6 +59,7 @@ function grompil_customer_profile_get(int $companyId, string $customerCode): arr
     $profile = [
         'fixed_caregiver_code' => (string) ($row['fixed_caregiver_code'] ?? ''),
         'fixed_caregiver_name' => (string) ($row['fixed_caregiver_name'] ?? ''),
+        'fixed_caregiver_title' => (string) ($row['fixed_caregiver_title'] ?? ''),
         'is_home_pharmacist' => ($row['is_home_pharmacist'] ?? 'f') === 't',
         'print_bvac' => ($row['print_bvac'] ?? 'f') === 't',
         'invoice_group' => (string) ($row['invoice_group'] ?? ''),

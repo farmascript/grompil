@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-11-20 11:24:48
- * @date_mut: Sun 2026-12-06
+ * @date_mut: Sun 2026-12-06 18:20:00
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -1754,6 +1754,7 @@ function grompil_dispensing_session_line_data(array $line, array $party, string 
         'statusShortCode' => $statusCode,
         'caregiver_code' => (string) ($line['caregiver_code'] ?? ''),
         'caregiver_name' => trim((string) ($line['caregiver_first'] ?? '') . ' ' . (string) ($line['caregiver_last'] ?? '')),
+        'caregiver_title' => (string) ($line['caregiver_title'] ?? ''),
         'posology_text' => (string) ($line['posology_text'] ?? ''),
         'posology_language_code' => (string) ($line['posology_language_code'] ?? 'NL'),
         'cnk' => (string) $line['cnk'],
@@ -1830,6 +1831,7 @@ function grompil_dispensing_session_lines(int $companyId, string $sessionId, str
         'dispensing.session_lines_load',
         'SELECT line.id, line.party_id, line.status_key, COALESCE(line.caregiver_code, party.caregiver_code) AS caregiver_code,
                 caregiver.name_first AS caregiver_first, caregiver.name_last AS caregiver_last,
+                COALESCE(caregiver.title, '') AS caregiver_title,
                 line.posology_text, line.posology_language_code,
                 line.cnk, line.amp_code, line.ampp_code,
                 line.product_name_nl, line.product_name_fr,
