@@ -13,11 +13,7 @@ errorLogFile="$HOME/grompil_test/error_log"
 	txtExit=$(printf '\033[38;5;%smexit\033[39m' "$colorTxtChoice")
 	emptyLog=$(printf '\033[38;5;%smleeg log\033[39m' "$colorTxtChoice")
 
-    if logGrootte=$(stat -c '%s' -- "$errorLogFile" 2>/dev/null); then
-        logOptie="$txtLog [$errorLogFile ($logGrootte bytes)]"
-    else
-        logOptie="$txtLog [$errorLogFile (niet beschikbaar)]"
-    fi
+
 
 # safety test
 if ! command -v gum >/dev/null 2>&1; then
@@ -30,6 +26,13 @@ fi
 while true; 
 do
     clear
+    
+	# check grootte van het logbestand
+	if logGrootte=$(stat -c '%s' -- "$errorLogFile" 2>/dev/null); then
+        logOptie="$txtLog [$errorLogFile ($logGrootte bytes)]"
+    else
+        logOptie="$txtLog [$errorLogFile (niet beschikbaar)]"
+    fi
 
     # splash banner
     gum style \
