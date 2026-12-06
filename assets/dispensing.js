@@ -836,6 +836,7 @@
         caregiverByParty.set(String(partyId), {
             caregiver_code: String(caregiver.caregiver_code),
             name: String(caregiver.name || ''),
+            title: String(caregiver.title || ''),
         });
         saveCaregiverDefaults();
         if (Number(partyId) === activePartyId) renderActivePartyLabel();
@@ -859,7 +860,7 @@
             if (caregiver) {
                 const activeParty = dispensingParties.find((party) => Number(party.id) === activePartyId);
                 if (!activeParty) throw new Error('Active dispensing party unavailable');
-                const selectedCaregiver = { caregiver_code: caregiver.caregiver_code, name: caregiver.name || '' };
+                const selectedCaregiver = { caregiver_code: caregiver.caregiver_code, name: caregiver.name || '', title: caregiver.title || '' };
                 if (activeParty.type === 'customer') {
                     setPartyCaregiver(activePartyId, selectedCaregiver);
                 } else {
@@ -1262,6 +1263,10 @@
 
     attachCaregiverSearch(newPrescriptionCaregiverInput, newPrescriptionCaregiverResults, (caregiver) => {
         if (newPrescriptionCaregiverCode) newPrescriptionCaregiverCode.value = caregiver?.caregiver_code || '';
+        if (newPrescriptionCaregiverInput) {
+            if (caregiver?.title) newPrescriptionCaregiverInput.dataset.selectedTitle = caregiver.title;
+            else delete newPrescriptionCaregiverInput.dataset.selectedTitle;
+        }
     });
 
     function openNewPrescriptionModal(forStatusChange = false, forOptionalCaregiver = false) {
@@ -1337,6 +1342,7 @@
         const selectedCaregiver = selectedCode ? {
             caregiver_code: selectedCode,
             name: newPrescriptionCaregiverInput?.value || '',
+            title: newPrescriptionCaregiverInput?.dataset.selectedTitle || '',
         } : null;
         const currentCaregiver = selectedCaregiver || caregiverByParty.get(String(activePartyId))
             || pendingSessionCaregiver;
@@ -1498,48 +1504,62 @@
 
     function renderActivePartyLabel() {
         if (!activePartyLabel) return;
+        activePartyLabel.className = 'dispense-active-party';
         const party = dispensingParties.find((item) => Number(item.id) === activePartyId);
         const isAnonymous = !party || party.type === 'anonymous';
+        const identityGroup = document.createElement('div');
+        identityGroup.className = 'dispense-active-party__identity';
+        const actionsGroup = document.createElement('div');
+        actionsGroup.className = 'dispense-active-party__actions';
         const statusLabel = document.createElement('span');
         statusLabel.className = 'status-pill';
         statusLabel.textContent = dispenseStatusSelect?.selectedOptions[0]?.textContent || page.dataset.dispenseStatus || '';
         activePartyLabel.replaceChildren();
         if (isAnonymous) {
-            activePartyLabel.append(statusLabel);
+            identityGroup.append(statusLabel);
         } else {
             const patientName = document.createElement('span');
             patientName.className = 'dispense-active-party-name';
             patientName.textContent = party.name || party.customer_code || '';
-            activePartyLabel.append(patientName, statusLabel);
+            identityGroup.append(patientName, statusLabel);
         }
         const caregiver = caregiverByParty.get(String(activePartyId));
         if (caregiver?.name) {
             const caregiverLabel = document.createElement('span');
             caregiverLabel.className = 'status-pill status-muted';
-            caregiverLabel.textContent = caregiver.name;
-            caregiverLabel.title = (t.caregiverKeepForDispensing || '').replace('{name}', caregiver.name);
+            caregiverLabel.append(document.createTextNode(caregiver.name));
+            if (caregiver.title) {
+                const specialty = document.createElement('span');
+                specialty.className = 'dispense-prescriber-specialty';
+                specialty.textContent = ` · ${caregiver.title}`;
+                caregiverLabel.append(specialty);
+            }
+            caregiverLabel.title = [
+                (t.caregiverKeepForDispensing || '').replace('{name}', caregiver.name),
+                caregiver.title,
+            ].filter(Boolean).join(' · ');
             caregiverLabel.setAttribute('aria-label', caregiverLabel.title);
-            activePartyLabel.append(caregiverLabel);
+            identityGroup.append(caregiverLabel);
         }
         const addPartyButton = document.createElement('button');
         addPartyButton.type = 'button';
         addPartyButton.className = 'btn btn-sm btn-outline-success';
         addPartyButton.textContent = page.dataset.textAddParty || '';
         addPartyButton.addEventListener('click', () => patientInput?.focus());
-        activePartyLabel.append(addPartyButton);
+        actionsGroup.append(addPartyButton);
         const addCaregiverButton = document.createElement('button');
         addCaregiverButton.type = 'button';
         addCaregiverButton.className = 'btn btn-sm btn-outline-secondary';
         addCaregiverButton.textContent = t.caregiverAdd || '';
         addCaregiverButton.addEventListener('click', () => openNewPrescriptionModal(false, true));
-        activePartyLabel.append(addCaregiverButton);
+        actionsGroup.append(addCaregiverButton);
         if (!isAnonymous && dispenseStatusSelect?.selectedOptions[0]?.dataset.requiresCaregiver === 'true') {
             const newPrescriptionButton = document.createElement('button');
             newPrescriptionButton.type = 'button';
             newPrescriptionButton.className = 'btn btn-sm btn-outline-primary';
             newPrescriptionButton.textContent = t.newPrescription || '';
             newPrescriptionButton.addEventListener('click', openNewPrescriptionModal);
-            activePartyLabel.append(newPrescriptionButton);
+            actionsGroup.append(newPrescriptionButton);
         }
         const allProducts = Array.from(basket.values());
         if (allProducts.length > 0) {
@@ -1556,12 +1576,12 @@
                 totalCents += Math.round(numericPrice * 100) * quantity;
             }
             const priceTotal = document.createElement('span');
-            priceTotal.className = 'dispense-price-total ms-auto';
+            priceTotal.className = 'dispense-price-total';
             const amount = hasAllPrices ? formatPublicPrice((totalCents / 100).toFixed(2)) : '—';
             priceTotal.textContent = String(t.publicPriceTotal || 'Totaal PP: {amount}').replace('{amount}', amount);
-            activePartyLabel.append(priceTotal);
+            actionsGroup.append(priceTotal);
         }
-        activePartyLabel.className = 'dispense-active-party';
+        activePartyLabel.append(identityGroup, actionsGroup);
     }
 
     function activateParty(partyId, promptForPrescriber = false) {
@@ -1733,13 +1753,17 @@
         dispensingParties = session.parties || [];
         for (const party of dispensingParties) {
             if (party.caregiver_code) {
-                setPartyCaregiver(party.id, { caregiver_code: party.caregiver_code, name: party.caregiver_name || '' });
+                setPartyCaregiver(party.id, {
+                    caregiver_code: party.caregiver_code,
+                    name: party.caregiver_name || '',
+                    title: party.caregiver_title || '',
+                });
             }
         }
         for (const line of session.lines || []) {
             basket.set(String(line.id), line);
             if (line.caregiver_code && !caregiverByParty.has(String(line.party_id))) {
-                setPartyCaregiver(line.party_id, { caregiver_code: line.caregiver_code, name: line.caregiver_name });
+                setPartyCaregiver(line.party_id, { caregiver_code: line.caregiver_code, name: line.caregiver_name, title: line.caregiver_title || '' });
             }
         }
         if (session.status_key && Array.from(dispenseStatusSelect?.options || []).some((option) => option.value === session.status_key)) {
@@ -1814,7 +1838,7 @@
             const activeParty = dispensingParties.find((party) => Number(party.id) === activePartyId);
             if (!activeParty) throw new Error('Active party unavailable');
 
-            const selectedCaregiver = { caregiver_code: caregiverCode, name: caregiver.name || '' };
+            const selectedCaregiver = { caregiver_code: caregiverCode, name: caregiver.name || '', title: caregiver.title || '' };
             if (activeParty.type === 'customer') {
                 setPartyCaregiver(activePartyId, selectedCaregiver);
             } else {

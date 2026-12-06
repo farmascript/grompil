@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-11-27 11:02:00
- * @date_mut: Sun 2026-11-29 21:51:00
+ * @date_mut: Sun 2026-12-06
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -124,7 +124,7 @@ if (($_GET['ajax'] ?? '') === 'search') {
         try {
             $result = db_query_params(
                 'caregivers.search.riziv_exact',
-                "SELECT bc.caregiver_code, bc.caregiver_type_key, bc.name_first, bc.name_last, bc.owner_company_id,
+                "SELECT bc.caregiver_code, bc.caregiver_type_key, bc.name_first, bc.name_last, bc.title, bc.owner_company_id,
                         string_agg(DISTINCT ci.identifier_value, ', ' ORDER BY ci.identifier_value) AS identifiers
                  FROM bt_caregivers bc
                  JOIN dt_caregiver_identifiers ci ON ci.caregiver_code=bc.caregiver_code
@@ -132,7 +132,7 @@ if (($_GET['ajax'] ?? '') === 'search') {
                     AND (ci.company_id IS NULL OR ci.company_id=$1)
                  WHERE (bc.owner_company_id IS NULL OR bc.owner_company_id=$1)
                    AND bc.is_active AND bc.caregiver_type_key IN ('physician','dentist')
-                 GROUP BY bc.caregiver_code, bc.caregiver_type_key, bc.name_first, bc.name_last, bc.owner_company_id
+                 GROUP BY bc.caregiver_code, bc.caregiver_type_key, bc.name_first, bc.name_last, bc.title, bc.owner_company_id
                  ORDER BY lower(bc.name_last), lower(bc.name_first), bc.caregiver_code LIMIT 2",
                 [$companyId, $query]
             );
@@ -151,6 +151,7 @@ if (($_GET['ajax'] ?? '') === 'search') {
                 'name' => trim((string) $row['name_first'] . ' ' . (string) $row['name_last']),
                 'type_key' => (string) $row['caregiver_type_key'],
                 'type' => fn_t($caregiverTypes[(string) $row['caregiver_type_key']] ?? 'caregivers_type_other'),
+                'title' => (string) ($row['title'] ?? ''),
                 'identifiers' => (string) $row['identifiers'],
                 'scope' => fn_t($row['owner_company_id'] !== null ? 'caregivers_scope_company' : 'caregivers_scope_shared'),
             ];
@@ -170,7 +171,7 @@ if (($_GET['ajax'] ?? '') === 'search') {
     try {
         $result = db_query_params(
             'caregivers.search',
-            "SELECT bc.caregiver_code, bc.caregiver_type_key, bc.name_first, bc.name_last, bc.owner_company_id,
+            "SELECT bc.caregiver_code, bc.caregiver_type_key, bc.name_first, bc.name_last, bc.title, bc.owner_company_id,
                     COALESCE(string_agg(DISTINCT ci.identifier_value, ', ' ORDER BY ci.identifier_value), '') AS identifiers
              FROM bt_caregivers bc
              LEFT JOIN dt_caregiver_identifiers ci ON ci.caregiver_code = bc.caregiver_code
@@ -185,7 +186,7 @@ if (($_GET['ajax'] ?? '') === 'search') {
                                WHERE ix.caregiver_code=bc.caregiver_code AND ix.is_active
                                  AND (ix.company_id IS NULL OR ix.company_id=$1)
                                  AND ix.identifier_value ILIKE $2))
-             GROUP BY bc.caregiver_code, bc.caregiver_type_key, bc.name_first, bc.name_last, bc.owner_company_id
+             GROUP BY bc.caregiver_code, bc.caregiver_type_key, bc.name_first, bc.name_last, bc.title, bc.owner_company_id
              ORDER BY lower(bc.name_last), lower(bc.name_first), bc.caregiver_code LIMIT 20",
             [$companyId, $pattern, $code]
         );
@@ -204,6 +205,7 @@ if (($_GET['ajax'] ?? '') === 'search') {
             'name' => trim((string) $row['name_first'] . ' ' . (string) $row['name_last']),
             'type_key' => (string) $row['caregiver_type_key'],
             'type' => fn_t($caregiverTypes[(string) $row['caregiver_type_key']] ?? 'caregivers_type_other'),
+            'title' => (string) ($row['title'] ?? ''),
             'identifiers' => (string) $row['identifiers'],
             'scope' => fn_t($row['owner_company_id'] !== null ? 'caregivers_scope_company' : 'caregivers_scope_shared'),
         ];

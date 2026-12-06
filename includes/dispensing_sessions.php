@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-11-20 11:24:48
- * @date_mut: Sun 2026-12-06 15:50:00
+ * @date_mut: Sun 2026-12-06
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -1663,6 +1663,7 @@ function grompil_dispensing_session_parties(int $companyId, string $sessionId, s
         'dispensing.session_parties_load',
         'SELECT party.id, party.party_type, party.customer_code, party.display_name,
                 party.caregiver_code, btrim(COALESCE(party_caregiver.name_first, \'\') || \' \' || COALESCE(party_caregiver.name_last, \'\')) AS caregiver_name,
+                COALESCE(party_caregiver.title, \'\') AS caregiver_title,
                 customer.name_first, customer.name_last, customer.date_of_birth, customer.date_of_death,
                 location.street, location.house_number, location.box_number, location.postal_code,
                 location.city, location.country_code, location.wgs84_latitude, location.wgs84_longitude,
@@ -1713,6 +1714,7 @@ function grompil_dispensing_session_parties(int $companyId, string $sessionId, s
             'customer_code' => (string) ($row['customer_code'] ?? ''),
             'caregiver_code' => (string) ($row['caregiver_code'] ?? ''),
             'caregiver_name' => (string) ($row['caregiver_name'] ?? ''),
+            'caregiver_title' => (string) ($row['caregiver_title'] ?? ''),
             'name' => $row['party_type'] === 'customer'
                 ? grompil_dispensing_display_name((string) $row['name_first'], (string) $row['name_last'])
                 : ($walkinTitle !== '' ? $walkinTitle : (string) $row['display_name']),

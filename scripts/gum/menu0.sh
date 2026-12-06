@@ -11,6 +11,7 @@ errorLogFile="$HOME/grompil_test/error_log"
 # define menu texts
 	txtLog=$(printf '\033[38;5;%smtoon log\033[39m' "$colorTxtChoice")
 	txtExit=$(printf '\033[38;5;%smexit\033[39m' "$colorTxtChoice")
+	emptyLog=$(printf '\033[38;5;%smleeg log\033[39m' "$colorTxtChoice")
 
     if logGrootte=$(stat -c '%s' -- "$errorLogFile" 2>/dev/null); then
         logOptie="$txtLog [$errorLogFile ($logGrootte bytes)]"
@@ -40,6 +41,7 @@ do
 
     if ! keuze=$(gum choose --header $'Kies een actie\n' --label-delimiter '|' \
         "$logOptie|choiceToonLog" \
+		"$emptyLog|emptyLog" 
 		"$txtExit|choiceExit" \
 		); \
 	then
@@ -52,6 +54,13 @@ do
                 printf 'Het logbestand kon niet worden gelezen.\n' >&2
             fi
             ;;
+		'emptyLog')
+			if ! > "$errorLogFile"; then
+				printf 'Het logbestand kon niet worden geleegd.\n' >&2
+			else
+				printf 'Het logbestand is geleegd.\n'
+			fi
+			;;
         'choiceExit')
             break
             ;;
