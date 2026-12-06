@@ -2,6 +2,9 @@
 
 l=(
     [menu_title]='gromPil software'
+    [choose_action]='Kies een actie'
+    [log_menu]='Logbeheer'
+    [back]='Terug'
     [show_log]='toon log'
     [empty_log]='leeg log'
     [exit]='afsluiten'
