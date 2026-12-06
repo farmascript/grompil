@@ -68,33 +68,117 @@ if ($stockApiRequested) {
                 $respond(403, ['error' => 'csrf']);
             }
             $action = (string) ($body['action'] ?? '');
-            $deltaRaw = is_scalar($body['quantity_delta'] ?? null)
-                ? trim((string) $body['quantity_delta']) : '';
-            if (str_starts_with($deltaRaw, '+')) {
-                $deltaRaw = substr($deltaRaw, 1);
-            }
-            $locationIdRaw = filter_var($body['location_id'] ?? 0, FILTER_VALIDATE_INT);
-            $note = is_scalar($body['note'] ?? null) ? trim((string) $body['note']) : '';
-            if ($action !== 'correct' || preg_match('/^-?\\d{1,9}$/D', $deltaRaw) !== 1
-                || (int) $deltaRaw === 0 || $locationIdRaw === false || $locationIdRaw < 0
-                || strlen($note) > 500) {
-                $respond(422, ['error' => 'invalid']);
-            }
-            $saved = grompil_company_product_record_stock_movement(
-                $companyId,
-                $productId,
-                'correction',
-                (string) (int) $deltaRaw,
-                $note,
-                $userCode,
-                $locationIdRaw > 0 ? $locationIdRaw : null
-            );
-            if (!$saved) {
-                $respond(422, ['error' => 'invalid']);
+            if ($action === 'save_settings') {
+                $minimum = is_scalar($body['minimum_stock'] ?? null) ? trim((string) $body['minimum_stock']) : '';
+                $reorder = is_scalar($body['reorder_threshold'] ?? null) ? trim((string) $body['reorder_threshold']) : '';
+                $orderQuantity = is_scalar($body['order_quantity'] ?? null) ? trim((string) $body['order_quantity']) : '';
+                $supplier = is_scalar($body['preferred_supplier'] ?? null) ? trim((string) $body['preferred_supplier']) : '';
+                $wholesalerIdRaw = filter_var($body['preferred_wholesaler_company_id'] ?? 0, FILTER_VALIDATE_INT);
+                $validNumbers = static fn (string $value): bool => preg_match('/^\\d{1,9}$/D', $value) === 1;
+                if (!$validNumbers($minimum) || !$validNumbers($reorder) || !$validNumbers($orderQuantity)
+                    || strlen($supplier) > 160 || $wholesalerIdRaw === false || $wholesalerIdRaw < 0) {
+                    $respond(422, ['error' => 'invalid']);
+                }
+                $preferredWholesalerId = $wholesalerIdRaw > 0 ? $wholesalerIdRaw : null;
+                if ($preferredWholesalerId !== null) {
+                    $wholesalerResult = db_query_params(
+                        'company_products.dispensing_stock_sheet_preferred_wholesaler_validate',
+                        'SELECT 1 FROM ct_company_wholesalers relation
+                         JOIN bt_companies wholesaler ON wholesaler.id=relation.wholesaler_company_id
+                         JOIN ft_dd_varia classification ON classification.id=wholesaler.company_classification_id
+                         WHERE relation.company_id=$1 AND relation.wholesaler_company_id=$2 AND relation.is_active
+                           AND classification.list_key=\'company_classification\' AND classification."key"=\'wholesaler\'',
+                        [$companyId, $preferredWholesalerId]
+                    );
+                    if (!$wholesalerResult || pg_num_rows($wholesalerResult) === 0) {
+                        $respond(422, ['error' => 'invalid']);
+                    }
+                }
+                $saved = db_query_params(
+                    'company_products.dispensing_stock_sheet_save_settings',
+                    'INSERT INTO dt_company_product_stock_settings
+                        (company_id, company_product_id, minimum_stock, reorder_threshold, order_quantity,
+                         preferred_supplier, preferred_wholesaler_company_id, updated_by_user_code, updated_at)
+                     VALUES ($1, $2, $3::BIGINT, $4::BIGINT, $5::BIGINT, $6, $7::BIGINT, $8, now())
+                     ON CONFLICT (company_id, company_product_id) DO UPDATE SET
+                        minimum_stock=EXCLUDED.minimum_stock,
+                        reorder_threshold=EXCLUDED.reorder_threshold,
+                        order_quantity=EXCLUDED.order_quantity,
+                        preferred_supplier=EXCLUDED.preferred_supplier,
+                        preferred_wholesaler_company_id=EXCLUDED.preferred_wholesaler_company_id,
+                        updated_by_user_code=EXCLUDED.updated_by_user_code,
+                        updated_at=now()',
+                    [$companyId, $productId, $minimum, $reorder, $orderQuantity, $supplier, $preferredWholesalerId, $userCode]
+                );
+                if (!$saved) {
+                    $respond(500, ['error' => 'failed']);
+                }
+            } else {
+                $deltaRaw = is_scalar($body['quantity_delta'] ?? null)
+                    ? trim((string) $body['quantity_delta']) : '';
+                if (str_starts_with($deltaRaw, '+')) {
+                    $deltaRaw = substr($deltaRaw, 1);
+                }
+                $locationIdRaw = filter_var($body['location_id'] ?? 0, FILTER_VALIDATE_INT);
+                $note = is_scalar($body['note'] ?? null) ? trim((string) $body['note']) : '';
+                if ($action !== 'correct' || preg_match('/^-?\\d{1,9}$/D', $deltaRaw) !== 1
+                    || (int) $deltaRaw === 0 || $locationIdRaw === false || $locationIdRaw < 0
+                    || strlen($note) > 500) {
+                    $respond(422, ['error' => 'invalid']);
+                }
+                $saved = grompil_company_product_record_stock_movement(
+                    $companyId,
+                    $productId,
+                    'correction',
+                    (string) (int) $deltaRaw,
+                    $note,
+                    $userCode,
+                    $locationIdRaw > 0 ? $locationIdRaw : null
+                );
+                if (!$saved) {
+                    $respond(422, ['error' => 'invalid']);
+                }
             }
         }
 
         $balance = grompil_company_product_stock_balance($companyId, $productId);
+        $settingsResult = db_query_params(
+            'company_products.dispensing_stock_sheet_settings',
+            'SELECT settings.minimum_stock::TEXT, settings.reorder_threshold::TEXT, settings.order_quantity::TEXT,
+                    settings.preferred_supplier, settings.preferred_wholesaler_company_id::TEXT
+             FROM ct_company_products cp
+             LEFT JOIN dt_company_product_stock_settings settings
+               ON settings.company_id=cp.company_id AND settings.company_product_id=cp.id
+             WHERE cp.company_id=$1 AND cp.id=$2',
+            [$companyId, $productId]
+        );
+        $settingsRow = $settingsResult ? pg_fetch_assoc($settingsResult) : false;
+        $settings = [
+            'minimum_stock' => (string) ($settingsRow['minimum_stock'] ?? '0'),
+            'reorder_threshold' => (string) ($settingsRow['reorder_threshold'] ?? '0'),
+            'order_quantity' => (string) ($settingsRow['order_quantity'] ?? '0'),
+            'preferred_supplier' => (string) ($settingsRow['preferred_supplier'] ?? ''),
+            'preferred_wholesaler_company_id' => (string) ($settingsRow['preferred_wholesaler_company_id'] ?? ''),
+        ];
+        $wholesalerResult = db_query_params(
+            'company_products.dispensing_stock_sheet_wholesalers',
+            'SELECT relation.wholesaler_company_id, wholesaler.name, wholesaler.slug
+             FROM ct_company_wholesalers relation
+             JOIN bt_companies wholesaler ON wholesaler.id=relation.wholesaler_company_id
+             JOIN ft_dd_varia classification ON classification.id=wholesaler.company_classification_id
+             WHERE relation.company_id=$1 AND relation.is_active
+               AND classification.list_key=\'company_classification\' AND classification."key"=\'wholesaler\'
+             ORDER BY lower(wholesaler.name), wholesaler.slug',
+            [$companyId]
+        );
+        $wholesalers = [];
+        while ($wholesalerResult && $row = pg_fetch_assoc($wholesalerResult)) {
+            $wholesalers[] = [
+                'id' => (string) $row['wholesaler_company_id'],
+                'name' => (string) $row['name'],
+                'slug' => (string) $row['slug'],
+            ];
+        }
         $locationResult = db_query_params(
             'company_products.dispensing_stock_sheet_locations',
             'SELECT location.id, location.location_code, location.description,
@@ -150,6 +234,8 @@ if ($stockApiRequested) {
             'cnk' => $cnk,
             'description' => (string) ($product['description'] ?? ''),
             'stock' => $balance,
+            'settings' => $settings,
+            'wholesalers' => $wholesalers,
             'locations' => $locations,
             'movements' => $movements,
         ]);

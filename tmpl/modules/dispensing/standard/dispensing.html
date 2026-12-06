@@ -104,7 +104,8 @@
      data-movements-label="@dispense_company_stock_sheet_movements@" data-date-label="@dispense_company_stock_sheet_date@"
      data-type-label="@dispense_company_stock_sheet_type@" data-quantity-label="@dispense_company_stock_sheet_quantity@"
      data-save-label="@dispense_company_stock_sheet_save@" data-cancel-label="@dispense_company_stock_sheet_cancel@"
-     data-saved-message="@dispense_company_stock_sheet_saved@" data-failed-message="@dispense_company_stock_sheet_failed@">
+     data-saved-message="@dispense_company_stock_sheet_saved@" data-failed-message="@dispense_company_stock_sheet_failed@"
+     data-no-wholesaler-label="@dispense_company_stock_sheet_no_wholesaler@">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
         <div class="modal-header"><h2 class="modal-title fs-5" id="dispensingProductStockModalLabel">@dispense_company_stock_sheet_title@</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@dispense_company_stock_sheet_cancel@"></button></div>
         <div class="modal-body bg-body-tertiary">
@@ -112,6 +113,17 @@
             <div class="alert alert-success d-none" role="status" data-stock-sheet-feedback></div>
             <p class="text-secondary" data-stock-sheet-help>@dispense_company_stock_sheet_help@</p>
             <div class="border rounded p-3 bg-white mb-3"><span>@dispense_company_stock_sheet_current@:</span> <strong data-stock-sheet-current>—</strong></div>
+            <form class="border rounded p-3 bg-white mb-3" data-stock-settings-form>
+                <h3 class="fs-6">@dispense_company_stock_sheet_settings_title@</h3>
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-3"><label class="form-label" for="dispensing-stock-minimum">@dispense_company_stock_sheet_minimum@</label><input class="form-control" id="dispensing-stock-minimum" type="number" min="0" step="1" required data-stock-minimum></div>
+                    <div class="col-md-3"><label class="form-label" for="dispensing-stock-reorder">@dispense_company_stock_sheet_reorder@</label><input class="form-control" id="dispensing-stock-reorder" type="number" min="0" step="1" required data-stock-reorder></div>
+                    <div class="col-md-3"><label class="form-label" for="dispensing-stock-order-quantity">@dispense_company_stock_sheet_order_quantity@</label><input class="form-control" id="dispensing-stock-order-quantity" type="number" min="0" step="1" required data-stock-order-quantity></div>
+                    <div class="col-md-3"><label class="form-label" for="dispensing-stock-wholesaler">@dispense_company_stock_sheet_wholesaler@</label><select class="form-select" id="dispensing-stock-wholesaler" data-stock-wholesaler></select></div>
+                    <div class="col-md-9"><label class="form-label" for="dispensing-stock-preferred-supplier">@dispense_company_stock_sheet_preferred_supplier@</label><input class="form-control" id="dispensing-stock-preferred-supplier" maxlength="160" data-stock-preferred-supplier></div>
+                    <div class="col-md-3"><button class="btn btn-primary w-100" type="submit" data-stock-settings-save>@dispense_company_stock_sheet_save@</button></div>
+                </div>
+            </form>
             <form class="border rounded p-3 bg-white" data-stock-adjustment-form>
                 <div class="row g-2 align-items-end">
                     <div class="col-md-3"><label class="form-label" for="dispensing-stock-adjustment">@dispense_company_stock_sheet_adjustment@</label><input class="form-control" id="dispensing-stock-adjustment" type="number" step="1" required data-stock-adjustment></div>
