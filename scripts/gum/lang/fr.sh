@@ -3,6 +3,13 @@
 l=(
     [menu_title]='Logiciel gromPil'
     [choose_action]='Choisissez une action'
+    [pharmacy_menu]='Logiciel de pharmacie'
+    [pharmacy_dispense_without_prescription]='délivrer sans ordonnance'
+    [pharmacy_dispense_with_prescription]='délivrer sur ordonnance'
+    [pharmacy_view_order_lists]='consulter les listes de commande'
+    [pharmacy_send_orders]='transmettre les commandes'
+    [pharmacy_check_deliveries]='vérifier les livraisons'
+    [pharmacy_manage_patients]='gérer les patients'
     [language]='Langue'
     [choose_language]='Choisissez une langue'
     [log_menu]='Gestion du journal'

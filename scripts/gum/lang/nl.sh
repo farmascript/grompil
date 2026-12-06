@@ -3,6 +3,13 @@
 l=(
     [menu_title]='gromPil software'
     [choose_action]='Kies een actie'
+    [pharmacy_menu]='Apotheeksoftware'
+    [pharmacy_dispense_without_prescription]='afleveren zonder voorschrift'
+    [pharmacy_dispense_with_prescription]='afleveren met voorschrift'
+    [pharmacy_view_order_lists]='bestelrollen raadplegen'
+    [pharmacy_send_orders]='bestellingen doorsturen'
+    [pharmacy_check_deliveries]='leveringen nakijken'
+    [pharmacy_manage_patients]='patiënten beheren'
     [language]='Taal'
     [choose_language]='Kies een taal'
     [log_menu]='Logbeheer'

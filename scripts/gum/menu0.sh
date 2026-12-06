@@ -52,6 +52,7 @@ taal_beschikbaar() {
 
 source "$dirGum/menu-banner.sh"
 source "$dirGum/menu-log.sh"
+source "$dirGum/menu-pharmacy.sh"
 
 kies_taal() {
 	local bestand code keuze
@@ -75,11 +76,13 @@ while true; do
 
 	toon_banner
 
+	printf -v txtPharmacy '%s%s%s%s' "$setForegroundColor" "$setBackgroundColor" "${l[pharmacy_menu]}" "$resetColor"
 	printf -v txtLogMenu '%s%s%s%s' "$setForegroundColor" "$setBackgroundColor" "${l[log_menu]}" "$resetColor"
 	printf -v txtLanguage '%s%s%s%s' "$setForegroundColor" "$setBackgroundColor" "${l[language]}" "$resetColor"
 	printf -v textExit '%s%s%s%s' "$setForegroundColor" "$setBackgroundColor" "${l[exit]}" "$resetColor"
 
 	if ! keuze=$(gum choose --header "${l[choose_action]}"$'\n' --label-delimiter '|' \
+		"$txtPharmacy|choicePharmacy" \
 		"$txtLogMenu|choiceLogMenu" \
 		"$txtLanguage"$'\n'"|choiceLanguage" \
 		"$textExit|choiceExit"
@@ -88,6 +91,7 @@ while true; do
 	fi
 
 	case "$keuze" in
+		choicePharmacy) menu_pharmacy ;;
 		choiceLogMenu) menu_log || break ;;
 		choiceLanguage) kies_taal ;;
 		choiceExit) break ;;
