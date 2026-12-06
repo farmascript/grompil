@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Sat 2026-11-21 14:45:25
- * @date_mut: Thu 2026-12-03
+ * @date_mut: Sun 2026-12-06
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -25,6 +25,10 @@ if (!grompil_can_access_module('dispensing-history.php', $actor, $company)) {
 }
 $companyId = (int) $company['id'];
 $language = strtoupper((string) ($_SESSION['language'] ?? 'NL'));
+$rawPrescriptionOnly = $_GET['prescription_only'] ?? '';
+$prescriptionOnly = is_scalar($rawPrescriptionOnly) && (string) $rawPrescriptionOnly === '1';
+$rawWithoutPrescriptionOnly = $_GET['without_prescription_only'] ?? '';
+$withoutPrescriptionOnly = is_scalar($rawWithoutPrescriptionOnly) && (string) $rawWithoutPrescriptionOnly === '1';
 
 if (($_GET['history_api'] ?? '') === '1') {
     header('Content-Type: application/json; charset=utf-8');
@@ -73,7 +77,8 @@ if (($_GET['history_api'] ?? '') === '1') {
     }
     try {
         $history = grompil_dispensing_history_fetch(
-            $companyId, $query, $customerCode, $scope === 'anonymous', $page, $perPage, $language, $dateFrom, $dateTo
+            $companyId, $query, $customerCode, $scope === 'anonymous', $page, $perPage, $language,
+            $dateFrom, $dateTo, $prescriptionOnly, $withoutPrescriptionOnly
         );
         echo json_encode($history, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     } catch (Throwable $error) {
@@ -110,7 +115,8 @@ if ($dateFrom !== null && $dateTo !== null && $dateFrom > $dateTo) {
 
 try {
     $history = grompil_dispensing_history_fetch(
-        $companyId, $query, '', false, $page, $perPage, $language, $dateFrom, $dateTo
+        $companyId, $query, '', false, $page, $perPage, $language,
+        $dateFrom, $dateTo, $prescriptionOnly, $withoutPrescriptionOnly
     );
 } catch (Throwable $error) {
     error_log(sprintf(
@@ -184,6 +190,8 @@ foreach ([
     $href = 'dispensing-history.php?' . http_build_query([
         'q' => $query, 'per_page' => $perPage, 'page' => $targetPage,
         'date_from' => $dateFrom ?? '', 'date_to' => $dateTo ?? '',
+        'prescription_only' => $prescriptionOnly ? '1' : '',
+        'without_prescription_only' => $withoutPrescriptionOnly ? '1' : '',
     ]);
     $paginationHtml .= '<li class="page-item' . ($disabled ? ' disabled' : '') . '">'
         . '<a class="page-link" href="' . e($href) . '"' . ($disabled ? ' aria-disabled="true" tabindex="-1"' : '') . '>'
@@ -209,6 +217,8 @@ echo fn_templateRender('dispensing_history.html', [
     'dispensing_history_date_from' => fn_t('dispensing_history_date_from'),
     'dispensing_history_date_to' => fn_t('dispensing_history_date_to'),
     'dispensing_history_date_range_error' => fn_t('dispensing_history_date_range_error'),
+    'dispensing_history_prescription_only' => fn_t('dispensing_history_prescription_only'),
+    'dispensing_history_without_prescription_only' => fn_t('dispensing_history_without_prescription_only'),
     'history_language' => strtolower($language),
     'dispensing_history_per_page' => fn_t('dispensing_history_per_page'),
     'dispensing_history_date' => fn_t('dispensing_history_date'),
@@ -233,6 +243,8 @@ echo fn_templateRender('dispensing_history.html', [
     'history_query_value' => e($query),
     'history_date_from_value' => e($dateFrom ?? ''),
     'history_date_to_value' => e($dateTo ?? ''),
+    'history_prescription_only_checked' => $prescriptionOnly ? 'checked' : '',
+    'history_without_prescription_only_checked' => $withoutPrescriptionOnly ? 'checked' : '',
     'history_per_page_10_selected' => $perPage === 10 ? 'selected' : '',
     'history_per_page_25_selected' => $perPage === 25 ? 'selected' : '',
     'history_per_page_50_selected' => $perPage === 50 ? 'selected' : '',

@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Sat 2026-11-21 14:45:25
- * @date_mut: Thu 2026-11-26
+ * @date_mut: Sun 2026-12-06
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -72,6 +72,8 @@ function grompil_dispensing_history_date_boundary(?string $date, bool $exclusive
  * @param string $language Language code.
  * @param ?string $dateFrom The date from.
  * @param ?string $dateTo The date to.
+ * @param bool $prescriptionOnly Only sessions with a prescription number.
+ * @param bool $withoutPrescriptionOnly Only sessions without a prescription number.
  *
  * @return array{rows:list<array<string,mixed>>,total:int,page:int,per_page:int,pages:int} The resulting data.
  */
@@ -84,7 +86,9 @@ function grompil_dispensing_history_fetch(
     int $perPage,
     string $language,
     ?string $dateFrom = null,
-    ?string $dateTo = null
+    ?string $dateTo = null,
+    bool $prescriptionOnly = false,
+    bool $withoutPrescriptionOnly = false
 ): array {
     $query = trim($query);
     $customerCode = strtoupper(trim($customerCode));
@@ -103,6 +107,8 @@ function grompil_dispensing_history_fetch(
         history.company_id = $1
         AND ($5::timestamptz IS NULL OR history.completed_at >= $5::timestamptz)
         AND ($6::timestamptz IS NULL OR history.completed_at < $6::timestamptz)
+        AND (NOT $7::boolean OR history.prescription_number IS NOT NULL)
+        AND (NOT $8::boolean OR history.prescription_number IS NULL)
         AND EXISTS (
             SELECT 1
             FROM st_dispensing_history_lines match_line
@@ -120,7 +126,10 @@ function grompil_dispensing_history_fetch(
               ) ILIKE '%' || $3::text || '%')
         )
         SQL;
-    $baseParams = [$companyId, $customerCode, $query, $anonymousOnly ? 'true' : 'false', $fromBoundary, $toBoundary];
+    $baseParams = [
+        $companyId, $customerCode, $query, $anonymousOnly ? 'true' : 'false', $fromBoundary, $toBoundary,
+        $prescriptionOnly ? 'true' : 'false', $withoutPrescriptionOnly ? 'true' : 'false',
+    ];
 
     $countResult = db_query_params(
         'dispensing.history_list_count',
@@ -141,7 +150,7 @@ function grompil_dispensing_history_fetch(
             FROM st_dispensing_history history
             WHERE ' . $sessionWhere . '
             ORDER BY history.completed_at DESC, history.id DESC
-            LIMIT $8::integer OFFSET $9::integer
+         LIMIT $10::integer OFFSET $11::integer
          )
          SELECT history.id AS history_id, history.dispensing_session_id::text AS session_id,
                 history.prescription_number,
@@ -159,8 +168,7 @@ function grompil_dispensing_history_fetch(
          WHERE (NULLIF($2::text, \'\') IS NOT NULL AND line.customer_code = NULLIF($2::text, \'\'))
             OR (NULLIF($2::text, \'\') IS NULL AND (NOT $4::boolean OR line.party_type = \'anonymous\'))
          ORDER BY history.completed_at DESC, history.id DESC, line.sort_order, line.id',
-        [$companyId, $customerCode, $query, $anonymousOnly ? 'true' : 'false', $fromBoundary, $toBoundary,
-            strtoupper($language), $perPage, $offset]
+        array_merge($baseParams, [strtoupper($language), $perPage, $offset])
     );
     $rows = [];
     while ($row = pg_fetch_assoc($result)) {

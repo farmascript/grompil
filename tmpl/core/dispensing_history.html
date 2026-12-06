@@ -6,18 +6,18 @@
     <section class="card shadow-sm mb-3 dispensing-history-filter-card">
         <div class="card-body">
             <form method="get" action="dispensing-history.php" class="row g-2 align-items-end mb-0" data-dispensing-history-form data-language="@history_language@">
-                <div class="col-12 col-xl-5">
+                <div class="col-12 col-xl-4">
                     <label class="form-label" for="history-query">@dispensing_history_search_label@</label>
                     <input class="form-control" id="history-query" type="search" name="q" value="@history_query_value@" maxlength="100" placeholder="@dispensing_history_search_placeholder@" data-dispensing-history-search data-minimum-message="@dispensing_history_search_minimum@">
                 </div>
-                <fieldset class="col-12 col-xl-4 border-0 p-0 m-0">
+                <fieldset class="col-12 col-xl-3 border-0 p-0 m-0">
                     <legend class="form-label fs-6 mb-2">@dispensing_history_date_filter@</legend>
                     <div class="row g-2">
                         <div class="col-6"><label class="form-label small" for="history-date-from">@dispensing_history_date_from@</label><input class="form-control" id="history-date-from" type="date" name="date_from" value="@history_date_from_value@" data-history-date-from></div>
                         <div class="col-6"><label class="form-label small" for="history-date-to">@dispensing_history_date_to@</label><input class="form-control" id="history-date-to" type="date" name="date_to" value="@history_date_to_value@" data-history-date-to></div>
                     </div>
                 </fieldset>
-                <div class="col-6 col-sm-4 col-xl-2">
+                <div class="col-6 col-sm-4 col-xl-1">
                     <label class="form-label" for="history-per-page">@dispensing_history_per_page@</label>
                     <select class="form-select" id="history-per-page" name="per_page">
                         <option value="10"@history_per_page_10_selected@>10</option>
@@ -25,6 +25,12 @@
                         <option value="50"@history_per_page_50_selected@>50</option>
                         <option value="100"@history_per_page_100_selected@>100</option>
                     </select>
+                </div>
+                <div class="col-6 col-sm-4 col-xl-auto">
+                    <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="history-prescription-only" name="prescription_only" value="1" data-history-prescription-only @history_prescription_only_checked@><label class="form-check-label text-nowrap" for="history-prescription-only">@dispensing_history_prescription_only@</label></div>
+                </div>
+                <div class="col-6 col-sm-4 col-xl-auto">
+                    <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="history-without-prescription-only" name="without_prescription_only" value="1" data-history-without-prescription-only @history_without_prescription_only_checked@><label class="form-check-label text-nowrap" for="history-without-prescription-only">@dispensing_history_without_prescription_only@</label></div>
                 </div>
                 <div class="col-6 col-sm-4 col-xl-auto"><button class="btn btn-primary" type="submit">@dispensing_history_search_button@</button></div>
             </form>

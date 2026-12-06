@@ -4,6 +4,8 @@
     const dateFrom = document.querySelector('[data-history-date-from]');
     const dateTo = document.querySelector('[data-history-date-to]');
     const pageSize = document.querySelector('#history-per-page');
+    const prescriptionOnly = document.querySelector('[data-history-prescription-only]');
+    const withoutPrescriptionOnly = document.querySelector('[data-history-without-prescription-only]');
     const groupsContainer = document.querySelector('[data-history-groups]');
     const count = document.querySelector('[data-history-count]');
     const pagination = document.querySelector('[data-history-pagination]');
@@ -208,6 +210,8 @@
         });
         if (dateFrom?.value) params.set('date_from', dateFrom.value);
         if (dateTo?.value) params.set('date_to', dateTo.value);
+        if (prescriptionOnly?.checked) params.set('prescription_only', '1');
+        if (withoutPrescriptionOnly?.checked) params.set('without_prescription_only', '1');
         try {
             const response = await fetch(`${form.action}?${params}`, {
                 credentials: 'same-origin',
@@ -228,6 +232,10 @@
             else url.searchParams.delete('date_from');
             if (dateTo?.value) url.searchParams.set('date_to', dateTo.value);
             else url.searchParams.delete('date_to');
+            if (prescriptionOnly?.checked) url.searchParams.set('prescription_only', '1');
+            else url.searchParams.delete('prescription_only');
+            if (withoutPrescriptionOnly?.checked) url.searchParams.set('without_prescription_only', '1');
+            else url.searchParams.delete('without_prescription_only');
             window.history.replaceState(null, '', url);
         } catch {
             if (currentRequest === requestId) {
@@ -249,6 +257,8 @@
     });
     dateFrom?.addEventListener('change', () => { void search(1); });
     dateTo?.addEventListener('change', () => { void search(1); });
+    prescriptionOnly?.addEventListener('change', () => { void search(1); });
+    withoutPrescriptionOnly?.addEventListener('change', () => { void search(1); });
     form.addEventListener('submit', (event) => {
         event.preventDefault();
         window.clearTimeout(timer);
