@@ -1831,7 +1831,7 @@ function grompil_dispensing_session_lines(int $companyId, string $sessionId, str
         'dispensing.session_lines_load',
         'SELECT line.id, line.party_id, line.status_key, COALESCE(line.caregiver_code, party.caregiver_code) AS caregiver_code,
                 caregiver.name_first AS caregiver_first, caregiver.name_last AS caregiver_last,
-                COALESCE(caregiver.title, '') AS caregiver_title,
+                COALESCE(caregiver.title, \'\') AS caregiver_title,
                 line.posology_text, line.posology_language_code,
                 line.cnk, line.amp_code, line.ampp_code,
                 line.product_name_nl, line.product_name_fr,
