@@ -54,7 +54,9 @@ if (( source_count == 0 )); then
     exit 2
 fi
 
-mapfile -t used_keys < <(printf '%s\n' "${!used[@]}" | LC_ALL=C sort)
+# Here-strings also work on hosts without /dev/fd.
+sorted_keys=$(printf '%s\n' "${!used[@]}" | LC_ALL=C sort) || exit 2
+mapfile -t used_keys <<< "$sorted_keys"
 printf 'Taalsleutels in de Gum-broncode (%d)\n' "${#used[@]}"
 for key in "${used_keys[@]}"; do
     [[ -n $key ]] && printf '  %s (%s)\n' "$key" "${used[$key]}"
@@ -102,7 +104,8 @@ for file in "${languages[@]}"; do
     for key in "${used_keys[@]}"; do
         [[ -z $key || -v defined[$key] ]] || missing+=("$key (${used[$key]})")
     done
-    mapfile -t defined_keys < <(printf '%s\n' "${!defined[@]}" | LC_ALL=C sort)
+    sorted_keys=$(printf '%s\n' "${!defined[@]}" | LC_ALL=C sort) || exit 2
+    mapfile -t defined_keys <<< "$sorted_keys"
     for key in "${defined_keys[@]}"; do
         [[ -z $key || -v used[$key] ]] || unused+=("$key")
     done
