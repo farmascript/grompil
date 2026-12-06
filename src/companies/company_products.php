@@ -399,7 +399,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect('company-products.php?' . http_build_query($redirectQuery));
 }
 
-$catalogSql = grompil_company_product_catalog_union_sql($orderRoll);
+$catalogSql = grompil_company_product_catalog_union_sql(true);
 $orderRollSuppliers = [];
 $selectedOrderWholesalerId = 0;
 if ($orderRoll) {

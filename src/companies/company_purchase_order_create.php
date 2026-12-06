@@ -75,7 +75,7 @@ try {
     if ($orderId < 1) {
         throw new RuntimeException('Could not create purchase order header.');
     }
-    $catalogSql = grompil_company_product_catalog_union_sql();
+    $catalogSql = grompil_company_product_catalog_union_sql(true);
     $linesResult = db_query_params(
         'company_purchase_order_create.lines',
         "INSERT INTO dt_purchase_order_lines
