@@ -68,6 +68,10 @@ do
             break
             ;;
     esac
+
+    printf '\n'
+    read -r -p 'tik <CR> om verder te gaan' antwoord
+
 done
 
     printf '\n'
