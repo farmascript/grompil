@@ -161,8 +161,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             && ($fields['vat_number_status'] !== 'known' || $fields['vat_number'] !== '');
         $normalizedIban = grompil_normalize_valid_iban($fields['bank_account_number']);
         $requiresInitialAdmin = !in_array($fields['company_classification_key'], ['wholesaler', 'unassigned'], true);
-        $valid = preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $fields['slug']) === 1
-            && strlen($fields['slug']) <= 80
+        $slugValid = preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $fields['slug']) === 1
+            && strlen($fields['slug']) <= 80;
+        $slugAvailable = true;
+        if ($slugValid) {
+            $slugCheck = $companiesQuery(
+                'companies.slug_available',
+                'SELECT 1 FROM bt_companies WHERE slug=$1 AND id<>$2 LIMIT 1',
+                [$fields['slug'], $companyId]
+            );
+            $slugAvailable = $slugCheck === false || pg_num_rows($slugCheck) === 0;
+        }
+        $valid = $slugValid
+            && $slugAvailable
             && $fields['name'] !== ''
             && in_array($fields['company_classification_key'], $companyClassKeys, true)
             && (function_exists('mb_strlen') ? mb_strlen($fields['name']) <= 160 : strlen($fields['name']) <= 640)
@@ -185,15 +196,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
 
         if (!$valid || !$numberStatusesValid) {
-            $messageKey = !$enterpriseNumberValid
-                ? 'company_enterprise_number_invalid'
-                : (!$vatNumberValid
-                ? 'company_vat_number_invalid'
-                : ($normalizedIban === null
-                    ? 'company_bank_account_invalid'
-                    : ($companyId === 0 && $requiresInitialAdmin && !filter_var($initialAdminEmail, FILTER_VALIDATE_EMAIL)
-                ? 'company_admin_email_invalid'
-                : (!$numberStatusesValid ? 'company_number_status_invalid' : 'company_invalid'))));
+            if (!$slugValid) {
+                $messageKey = 'company_slug_invalid';
+            } elseif (!$slugAvailable) {
+                $messageKey = 'company_slug_taken';
+            } elseif (!$enterpriseNumberValid) {
+                $messageKey = 'company_enterprise_number_invalid';
+            } elseif (!$vatNumberValid) {
+                $messageKey = 'company_vat_number_invalid';
+            } elseif ($normalizedIban === null) {
+                $messageKey = 'company_bank_account_invalid';
+            } elseif ($companyId === 0 && $requiresInitialAdmin && !filter_var($initialAdminEmail, FILTER_VALIDATE_EMAIL)) {
+                $messageKey = 'company_admin_email_invalid';
+            } elseif (!$numberStatusesValid) {
+                $messageKey = 'company_number_status_invalid';
+            } else {
+                $messageKey = 'company_invalid';
+            }
         } else {
             $values = array_values($fields);
             if ($companyId > 0) {
