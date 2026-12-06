@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-12-04 11:00:33
- * @date_mut: Sun 2026-12-06 10:00:00
+ * @date_mut: Sun 2026-12-06 15:10:00
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -9,7 +9,7 @@
  * @copyright: gromPil SaaS - copyright 1981-present - Lieven Maus
  * @info_email: info@grompil.com
  *
- * @description: Reads purchase orders, records receipts, and summarizes payable amounts.
+ * @description: Reads open orders and provides filtered receipt and payable history.
  */
 
 declare(strict_types=1);
@@ -17,10 +17,17 @@ declare(strict_types=1);
 require GROMPIL_ROOT . '/includes/bootstrap.php';
 $user = require_login();
 $company = require_company_context($user);
-if (!grompil_can_access_module('company-purchase-orders.php', $user, $company)) {
+if (!grompil_can_access_module(
+    defined('GROMPIL_PURCHASE_ORDER_HISTORY') && GROMPIL_PURCHASE_ORDER_HISTORY
+        ? 'company-purchase-order-history.php'
+        : 'company-purchase-orders.php',
+    $user,
+    $company
+)) {
     grompil_show_error(403, 40152, fn_t('access_denied'), 'Geen toegang');
 }
 $companyId = (int) $company['id'];
+$historyMode = defined('GROMPIL_PURCHASE_ORDER_HISTORY') && GROMPIL_PURCHASE_ORDER_HISTORY;
 $formatBrusselsDateTime = static function (string $value): string {
     if (trim($value) === '') {
         return '';
@@ -254,42 +261,107 @@ if ((string) ($_GET['order_details'] ?? '') === '1') {
     exit;
 }
 
-$result = db_query_params(
-    'company_purchase_orders.list',
-    'SELECT orders.id, orders.order_number, orders.supplier_reference, orders.order_status,
-            orders.order_method, orders.currency_code, orders.created_at, orders.sent_at,
-            orders.completed_at, wholesaler.name AS wholesaler_name, wholesaler.slug AS wholesaler_code,
-            totals.total_price::TEXT AS total_price, totals.total_available::TEXT AS total_available
-     FROM ct_purchase_orders orders
-     JOIN bt_companies wholesaler ON wholesaler.id = orders.wholesaler_company_id
-     LEFT JOIN LATERAL (
-         SELECT SUM(quantity_ordered * unit_purchase_price) AS total_price,
-                (COUNT(*) > 0 AND COUNT(*) FILTER (WHERE unit_purchase_price IS NULL) = 0) AS total_available
-         FROM dt_purchase_order_lines
-         WHERE company_id=orders.company_id AND purchase_order_id=orders.id
-     ) totals ON TRUE
-     WHERE orders.company_id = $1
-     ORDER BY orders.sent_at DESC NULLS LAST,
-              COALESCE(orders.ordered_at, orders.created_at) DESC, orders.id DESC',
-    [$companyId]
-);
-$payableResult = db_query_params(
-    'company_purchase_orders.payables_by_wholesaler',
-    'SELECT wholesaler.id AS wholesaler_id, wholesaler.name AS wholesaler_name,
-            COALESCE(NULLIF(btrim(lines.vat_category), \'\'), \'—\') AS vat_group,
-            COALESCE(SUM(lines.quantity_received * lines.unit_purchase_price)
-                FILTER (WHERE lines.unit_purchase_price IS NOT NULL), 0)::TEXT AS payable_total,
-            COUNT(lines.id) FILTER (WHERE lines.quantity_received > 0 AND lines.unit_purchase_price IS NOT NULL) AS priced_line_count,
-            BOOL_OR(lines.quantity_received > 0 AND lines.unit_purchase_price IS NULL) AS has_missing_price
-     FROM dt_purchase_order_lines lines
-     JOIN ct_purchase_orders orders
-       ON orders.company_id=lines.company_id AND orders.id=lines.purchase_order_id
-     JOIN bt_companies wholesaler ON wholesaler.id=orders.wholesaler_company_id
-     WHERE lines.company_id=$1 AND lines.quantity_received > 0
-     GROUP BY wholesaler.id, wholesaler.name, COALESCE(NULLIF(btrim(lines.vat_category), \'\'), \'—\')
-     ORDER BY lower(wholesaler.name), vat_group',
-    [$companyId]
-);
+$result = false;
+$payables = [];
+$payableRows = '';
+$payablesHtml = '';
+$historyFiltersHtml = '';
+$historyLink = '<a class="btn btn-outline-primary" href="company-purchase-order-history.php">' . e(fn_t('company_purchase_orders_history')) . '</a>';
+$backToOrdersLink = '<a class="btn btn-outline-secondary" href="company-purchase-orders.php">' . e(fn_t('company_purchase_orders_open_orders')) . '</a>';
+if ($historyMode) {
+    $normalizeDate = static function (mixed $value): string {
+        if (!is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value) !== 1) return '';
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value, new DateTimeZone('Europe/Brussels'));
+        return $date && $date->format('Y-m-d') === $value ? $value : '';
+    };
+    $dateFrom = $normalizeDate($_GET['date_from'] ?? null);
+    $dateTo = $normalizeDate($_GET['date_to'] ?? null);
+    $filterWholesaler = filter_var($_GET['wholesaler_id'] ?? '', FILTER_VALIDATE_INT);
+    $filterWholesaler = is_int($filterWholesaler) && $filterWholesaler > 0 ? $filterWholesaler : null;
+
+    $wholesalerResult = db_query_params(
+        'company_purchase_orders.history_wholesalers',
+        'SELECT DISTINCT wholesaler.id, wholesaler.name
+         FROM ct_purchase_orders orders
+         JOIN bt_companies wholesaler ON wholesaler.id=orders.wholesaler_company_id
+         WHERE orders.company_id=$1 AND orders.order_status=\'completed\'
+         ORDER BY lower(wholesaler.name), wholesaler.id',
+        [$companyId]
+    );
+    $wholesalerOptions = '<option value="">' . e(fn_t('company_purchase_orders_all_wholesalers')) . '</option>';
+    while ($wholesalerResult && $wholesaler = pg_fetch_assoc($wholesalerResult)) {
+        $selected = $filterWholesaler === (int) $wholesaler['id'] ? ' selected' : '';
+        $wholesalerOptions .= '<option value="' . (int) $wholesaler['id'] . '"' . $selected . '>' . e((string) $wholesaler['name']) . '</option>';
+    }
+    $historyFiltersHtml = '<form method="get" class="card card-body shadow-sm mb-3"><div class="row g-2 align-items-end">'
+        . '<div class="col-12 col-md-3"><label class="form-label" for="purchase-order-history-wholesaler">' . e(fn_t('company_purchase_orders_wholesaler_filter')) . '</label><select class="form-select" id="purchase-order-history-wholesaler" name="wholesaler_id">' . $wholesalerOptions . '</select></div>'
+        . '<div class="col-6 col-md-2"><label class="form-label" for="purchase-order-history-from">' . e(fn_t('company_purchase_orders_filter_from')) . '</label><input class="form-control" id="purchase-order-history-from" name="date_from" type="date" value="' . e($dateFrom) . '"></div>'
+        . '<div class="col-6 col-md-2"><label class="form-label" for="purchase-order-history-to">' . e(fn_t('company_purchase_orders_filter_to')) . '</label><input class="form-control" id="purchase-order-history-to" name="date_to" type="date" value="' . e($dateTo) . '"></div>'
+        . '<div class="col-auto"><button type="submit" class="btn btn-primary">' . e(fn_t('company_purchase_orders_filter_apply')) . '</button></div></div></form>';
+
+    $result = db_query_params(
+        'company_purchase_orders.completed_history_list',
+        'SELECT orders.id, orders.order_number, orders.supplier_reference, orders.order_status,
+                orders.order_method, orders.currency_code, orders.created_at, orders.sent_at,
+                orders.completed_at, wholesaler.name AS wholesaler_name, wholesaler.slug AS wholesaler_code,
+                totals.total_price::TEXT AS total_price, totals.total_available::TEXT AS total_available
+         FROM ct_purchase_orders orders
+         JOIN bt_companies wholesaler ON wholesaler.id=orders.wholesaler_company_id
+         LEFT JOIN LATERAL (
+             SELECT SUM(quantity_ordered * unit_purchase_price) AS total_price,
+                    (COUNT(*) > 0 AND COUNT(*) FILTER (WHERE unit_purchase_price IS NULL) = 0) AS total_available
+             FROM dt_purchase_order_lines
+             WHERE company_id=orders.company_id AND purchase_order_id=orders.id
+         ) totals ON TRUE
+         WHERE orders.company_id=$1 AND orders.order_status=\'completed\'
+           AND ($2::BIGINT IS NULL OR orders.wholesaler_company_id=$2)
+           AND ($3::DATE IS NULL OR orders.completed_at >= ($3::DATE::TIMESTAMP AT TIME ZONE \'Europe/Brussels\'))
+           AND ($4::DATE IS NULL OR orders.completed_at < (($4::DATE + 1)::TIMESTAMP AT TIME ZONE \'Europe/Brussels\'))
+         ORDER BY orders.completed_at DESC NULLS LAST, orders.id DESC',
+        [$companyId, $filterWholesaler, $dateFrom !== '' ? $dateFrom : null, $dateTo !== '' ? $dateTo : null]
+    );
+
+    $payableResult = db_query_params(
+        'company_purchase_orders.payables_history_by_wholesaler',
+        'SELECT wholesaler.id AS wholesaler_id, wholesaler.name AS wholesaler_name,
+                COALESCE(NULLIF(btrim(lines.vat_category), \'\'), \'—\') AS vat_group,
+                COALESCE(SUM(movement.quantity_delta * lines.unit_purchase_price)
+                    FILTER (WHERE lines.unit_purchase_price IS NOT NULL), 0)::TEXT AS payable_total,
+                COUNT(DISTINCT lines.id) FILTER (WHERE lines.unit_purchase_price IS NOT NULL) AS priced_line_count,
+                BOOL_OR(lines.unit_purchase_price IS NULL) AS has_missing_price
+         FROM st_company_product_stock_movements movement
+         JOIN dt_purchase_order_lines lines
+           ON lines.company_id=movement.company_id AND lines.id=movement.purchase_order_line_id
+         JOIN ct_purchase_orders orders
+           ON orders.company_id=lines.company_id AND orders.id=lines.purchase_order_id
+         JOIN bt_companies wholesaler ON wholesaler.id=orders.wholesaler_company_id
+         WHERE movement.company_id=$1 AND movement.movement_type=\'receipt\'
+           AND ($2::BIGINT IS NULL OR wholesaler.id=$2)
+           AND ($3::DATE IS NULL OR movement.created_at >= ($3::DATE::TIMESTAMP AT TIME ZONE \'Europe/Brussels\'))
+           AND ($4::DATE IS NULL OR movement.created_at < (($4::DATE + 1)::TIMESTAMP AT TIME ZONE \'Europe/Brussels\'))
+         GROUP BY wholesaler.id, wholesaler.name, COALESCE(NULLIF(btrim(lines.vat_category), \'\'), \'—\')
+         ORDER BY lower(wholesaler.name), vat_group',
+        [$companyId, $filterWholesaler, $dateFrom !== '' ? $dateFrom : null, $dateTo !== '' ? $dateTo : null]
+    );
+} else {
+    $dateFrom = $dateTo = '';
+    $filterWholesaler = null;
+    $wholesalerOptions = '';
+    $payableResult = false;
+    $result = db_query_params(
+        'company_purchase_orders.list',
+        'SELECT orders.id, orders.order_number, orders.supplier_reference, orders.order_status,
+                orders.order_method, orders.currency_code, orders.created_at, orders.sent_at,
+                orders.completed_at, wholesaler.name AS wholesaler_name, wholesaler.slug AS wholesaler_code
+         FROM ct_purchase_orders orders
+         JOIN bt_companies wholesaler ON wholesaler.id = orders.wholesaler_company_id
+         WHERE orders.company_id = $1
+           AND orders.order_status IN (\'sent\', \'partially_received\')
+         ORDER BY orders.sent_at DESC NULLS LAST,
+                  COALESCE(orders.ordered_at, orders.created_at) DESC, orders.id DESC',
+        [$companyId]
+    );
+}
 $payables = [];
 while ($payableResult && $payable = pg_fetch_assoc($payableResult)) {
     $supplierId = (string) $payable['wholesaler_id'];
@@ -364,9 +436,10 @@ foreach ($orders as $id => $order) {
     $sentAtDisplay = $formatBrusselsDateTime($order['sent_at']);
     $totalAvailable = in_array(strtolower(trim($order['total_available'])), ['t', 'true', '1'], true);
     $totalHelp = $totalAvailable ? '' : ' title="' . e(fn_t('company_purchase_orders_partial_total_help')) . '"';
+    $displayDate = $historyMode ? $formatBrusselsDateTime($order['completed_at']) : $orderedAtDisplay;
     $cards .= '<section class="card shadow-sm mb-2"><div class="card-header"><div class="row g-2 align-items-center">'
-        . '<div class="col-lg-4 d-flex flex-wrap align-items-center gap-2"><span class="text-secondary small">' . e($orderedAtDisplay) . '</span>'
-        . '<strong class="small text-nowrap"' . $totalHelp . '>' . e(fn_t('company_purchase_orders_total')) . ': ' . e($formatOrderTotal($order)) . '</strong></div>'
+        . '<div class="col-lg-4 d-flex flex-wrap align-items-center gap-2"><span class="text-secondary small">' . e($displayDate) . '</span>'
+        . ($historyMode ? '<strong class="small text-nowrap"' . $totalHelp . '>' . e(fn_t('company_purchase_orders_total')) . ': ' . e($formatOrderTotal($order)) . '</strong>' : '') . '</div>'
         . '<div class="col-lg-2 fw-semibold">' . e($order['wholesaler']) . '</div>'
         . '<div class="col-lg-2 text-secondary small">' . e($sentAtDisplay !== '' ? $sentAtDisplay : fn_t('company_purchase_orders_not_sent')) . '</div>'
         . '<div class="col-lg-2 text-lg-end">' . e($order['order_number']) . '</div>'
@@ -376,7 +449,7 @@ foreach ($orders as $id => $order) {
 }
 if ($cards === '') {
     $cards = '<section class="card shadow-sm"><div class="card-body text-center text-secondary py-5">'
-        . e(fn_t('company_purchase_orders_empty')) . '</div></section>';
+        . e(fn_t($historyMode ? 'company_purchase_orders_history_empty' : 'company_purchase_orders_empty')) . '</div></section>';
 }
 $createdId = filter_var($_GET['created'] ?? 0, FILTER_VALIDATE_INT);
 $createdAlert = is_int($createdId) && $createdId > 0
@@ -388,11 +461,13 @@ $receiveAlert = in_array($receiveResult, ['saved', 'failed'], true)
         . e(fn_t($receiveResult === 'saved' ? 'company_purchase_orders_receive_saved' : 'company_purchase_orders_receive_failed')) . '</div>'
     : '';
 
-page_start(fn_t('company_purchase_orders_title'), $user);
+page_start(fn_t($historyMode ? 'company_purchase_orders_history_title' : 'company_purchase_orders_title'), $user);
 echo '<main class="container-fluid py-4"><div class="d-flex justify-content-between align-items-start gap-3 flex-wrap mb-4">'
-    . '<div><h1 class="h2">' . e(fn_t('company_purchase_orders_title')) . '</h1><p class="text-secondary mb-0">'
-    . e(fn_t('company_purchase_orders_intro')) . '</p></div><a class="btn btn-outline-secondary" href="dispense.php">'
-    . e(fn_t('dispensing_history_back_to_dispensing')) . '</a></div>' . $createdAlert . $receiveAlert . $payablesHtml . $cards . '</main>'
+    . '<div><h1 class="h2">' . e(fn_t($historyMode ? 'company_purchase_orders_history_title' : 'company_purchase_orders_title')) . '</h1><p class="text-secondary mb-0">'
+    . e(fn_t($historyMode ? 'company_purchase_orders_history_intro' : 'company_purchase_orders_intro')) . '</p></div><div class="d-flex gap-2 flex-wrap">'
+    . ($historyMode ? $backToOrdersLink : $historyLink) . '<a class="btn btn-outline-secondary" href="dispense.php">'
+    . e(fn_t('dispensing_history_back_to_dispensing')) . '</a></div></div>' . (!$historyMode ? $createdAlert . $receiveAlert : '')
+    . $historyFiltersHtml . $payablesHtml . $cards . '</main>'
     . '<div class="modal fade" id="purchaseOrderDetailsModal" tabindex="-1" aria-labelledby="purchaseOrderDetailsTitle" aria-hidden="true" data-purchase-order-modal data-endpoint="' . e(fn_appBaseHref() . 'company-purchase-orders.php') . '" data-loading="' . e(fn_t('company_purchase_orders_loading')) . '" data-error="' . e(fn_t('company_purchase_orders_load_error')) . '" data-empty="' . e(fn_t('company_purchase_orders_no_lines')) . '" data-no-match="' . e(fn_t('company_purchase_orders_no_match')) . '" data-receive-mode="' . e(fn_t('company_purchase_orders_receive_mode')) . '" data-received-label="' . e(fn_t('company_purchase_orders_received_quantity')) . '" data-invalid-quantity="' . e(fn_t('company_purchase_orders_receive_invalid_quantity')) . '">'
     . '<div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">'
     . '<div class="modal-header align-items-start"><div class="flex-grow-1 pe-3"><h2 class="modal-title fs-5" id="purchaseOrderDetailsTitle" data-purchase-order-title>' . e(fn_t('company_purchase_orders_details')) . '</h2><div class="d-flex justify-content-between align-items-start flex-wrap gap-3"><div class="small text-secondary" data-purchase-order-meta></div><div class="small text-end ms-auto d-flex flex-wrap justify-content-end gap-3"><span data-purchase-order-vat-totals></span><strong data-purchase-order-total></strong></div></div></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="' . e(fn_t('close')) . '"></button></div>'

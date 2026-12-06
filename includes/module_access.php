@@ -66,6 +66,7 @@ function grompil_module_access_rules(): array
         'customers-list.php' => ['company_permission' => 'company.users.manage'],
         'company-products.php' => ['company_permission' => 'company.settings.manage', 'company_permission_alternatives' => ['pharmacy.dispense']],
         'company-purchase-orders.php' => ['company_permission' => 'company.settings.manage', 'company_permission_alternatives' => ['pharmacy.dispense']],
+        'company-purchase-order-history.php' => ['company_permission' => 'company.settings.manage', 'company_permission_alternatives' => ['pharmacy.dispense']],
         'company-wholesalers.php' => ['company_permission' => 'company.settings.manage'],
         'company-purchase-order-create.php' => ['company_permission' => 'company.settings.manage', 'company_permission_alternatives' => ['pharmacy.dispense']],
         'login-history.php' => ['company_permission' => 'company.users.manage', 'platform_without_company' => true],
