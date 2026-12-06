@@ -1,7 +1,7 @@
 # lang/nl.sh
 
 l=(
-    [menu_title]='Welkom bij gromPil!'
+    [menu_title]='gromPil software'
     [show_log]='toon log'
     [empty_log]='leeg log'
     [exit]='afsluiten'
