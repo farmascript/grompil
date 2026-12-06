@@ -285,7 +285,7 @@ if ($historyMode) {
          FROM ct_purchase_orders orders
          JOIN bt_companies wholesaler ON wholesaler.id=orders.wholesaler_company_id
          WHERE orders.company_id=$1 AND orders.order_status=\'completed\'
-         ORDER BY lower(wholesaler.name), wholesaler.id',
+         ORDER BY wholesaler.name, wholesaler.id',
         [$companyId]
     );
     $wholesalerOptions = '<option value="">' . e(fn_t('company_purchase_orders_all_wholesalers')) . '</option>';
