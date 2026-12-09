@@ -1535,25 +1535,16 @@
             button.setAttribute('aria-pressed', Number(party.id) === activePartyId ? 'true' : 'false');
             const option = document.createElement('div');
             option.className = 'd-flex align-items-center gap-1';
-            if (party.type === 'anonymous') {
-                button.addEventListener('click', () => {
-                    if (productCount > 0) openPartyLinkModal(party.id);
-                    else activateParty(party.id, true);
-                });
-            } else {
-                button.addEventListener('click', () => activateParty(party.id, true));
-            }
+            button.addEventListener('click', () => activateParty(party.id, true));
             option.append(button);
-            if (party.type === 'customer') {
-                const linkButton = document.createElement('button');
-                linkButton.type = 'button';
-                linkButton.className = 'btn btn-sm btn-outline-secondary px-2';
-                linkButton.textContent = '↔';
-                linkButton.title = partyLinkModal?.dataset.linkTitle || '';
-                linkButton.setAttribute('aria-label', `${partyLinkModal?.dataset.linkTitle || ''}: ${party.name}`);
-                linkButton.addEventListener('click', () => openPartyLinkModal(party.id));
-                option.append(linkButton);
-            }
+            const linkButton = document.createElement('button');
+            linkButton.type = 'button';
+            linkButton.className = 'btn btn-sm btn-outline-secondary px-2';
+            linkButton.textContent = '↔';
+            linkButton.title = partyLinkModal?.dataset.linkTitle || '';
+            linkButton.setAttribute('aria-label', `${partyLinkModal?.dataset.linkTitle || ''}: ${partyLabel}`);
+            linkButton.addEventListener('click', () => openPartyLinkModal(party.id));
+            option.append(linkButton);
             partySelector.append(option);
         }
         renderActivePartyLabel();
@@ -1681,7 +1672,7 @@
             newPrescriptionButton.type = 'button';
             newPrescriptionButton.className = 'btn btn-sm btn-outline-primary';
             newPrescriptionButton.textContent = t.newPrescription || '';
-            newPrescriptionButton.addEventListener('click', openNewPrescriptionModal);
+            newPrescriptionButton.addEventListener('click', () => openNewPrescriptionModal());
             actionsGroup.append(newPrescriptionButton);
         }
         const allProducts = Array.from(basket.values());
