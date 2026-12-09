@@ -1637,24 +1637,6 @@
             patientName.textContent = party.name || party.customer_code || '';
             identityGroup.append(patientName, statusLabel, prescriptionGroupLabel);
         }
-        const caregiver = caregiverByParty.get(String(activePartyId));
-        if (caregiver?.name) {
-            const caregiverLabel = document.createElement('span');
-            caregiverLabel.className = 'status-pill status-muted';
-            caregiverLabel.append(document.createTextNode(caregiver.name));
-            if (caregiver.title) {
-                const specialty = document.createElement('span');
-                specialty.className = 'dispense-prescriber-specialty';
-                specialty.textContent = ` · ${caregiver.title}`;
-                caregiverLabel.append(specialty);
-            }
-            caregiverLabel.title = [
-                (t.caregiverKeepForDispensing || '').replace('{name}', caregiver.name),
-                caregiver.title,
-            ].filter(Boolean).join(' · ');
-            caregiverLabel.setAttribute('aria-label', caregiverLabel.title);
-            identityGroup.append(caregiverLabel);
-        }
         const addPartyButton = document.createElement('button');
         addPartyButton.type = 'button';
         addPartyButton.className = 'btn btn-sm btn-outline-success';
@@ -1745,6 +1727,14 @@
                     age.textContent = `(${party.age_display})`;
                     currentName.append(age);
                 }
+            } else {
+                const avatar = document.createElement('span');
+                avatar.className = 'patient-avatar';
+                avatar.textContent = 'NN';
+                const name = document.createElement('span');
+                name.className = 'fs-5 fw-semibold';
+                name.textContent = 'NN';
+                currentName.append(avatar, name);
             }
         }
         if (patientDetails) {
@@ -2095,7 +2085,19 @@
                 const groupCell = document.createElement('th');
                 groupCell.colSpan = 9;
                 groupCell.scope = 'row';
-                groupCell.textContent = `R${activePrescriptionNumber}`;
+                const groupContent = document.createElement('div');
+                groupContent.className = 'dispense-prescription-group__content';
+                const groupLabel = document.createElement('span');
+                groupLabel.textContent = `R${activePrescriptionNumber}`;
+                groupContent.append(groupLabel);
+                const caregiver = caregiverByParty.get(String(activePartyId));
+                if (caregiver?.name) {
+                    const caregiverLabel = document.createElement('span');
+                    caregiverLabel.className = 'dispense-prescription-group__caregiver';
+                    caregiverLabel.textContent = [caregiver.name, caregiver.title].filter(Boolean).join(' · ');
+                    groupContent.append(caregiverLabel);
+                }
+                groupCell.append(groupContent);
                 groupRow.append(groupCell);
                 rows.append(groupRow);
             }
@@ -2124,7 +2126,22 @@
             const groupCell = document.createElement('th');
             groupCell.colSpan = 9;
             groupCell.scope = 'row';
-            groupCell.textContent = `R${prescriptionNumber}`;
+            const groupContent = document.createElement('div');
+            groupContent.className = 'dispense-prescription-group__content';
+            const groupLabel = document.createElement('span');
+            groupLabel.textContent = `R${prescriptionNumber}`;
+            groupContent.append(groupLabel);
+            const productWithCaregiver = prescriptionProducts.find((product) => product.caregiver_name);
+            const groupCaregiver = productWithCaregiver
+                ? { name: productWithCaregiver.caregiver_name, title: productWithCaregiver.caregiver_title || '' }
+                : (prescriptionNumber === activePrescriptionNumber ? caregiverByParty.get(String(activePartyId)) : null);
+            if (groupCaregiver?.name) {
+                const caregiverLabel = document.createElement('span');
+                caregiverLabel.className = 'dispense-prescription-group__caregiver';
+                caregiverLabel.textContent = [groupCaregiver.name, groupCaregiver.title].filter(Boolean).join(' · ');
+                groupContent.append(caregiverLabel);
+            }
+            groupCell.append(groupContent);
             groupRow.append(groupCell);
             rows.append(groupRow);
             for (const product of prescriptionProducts) {
@@ -2244,13 +2261,6 @@
                     posologyLabel.className = 'small text-secondary mt-1 dispense-line-posology';
                     posologyLabel.textContent = product.posology_text;
                     descriptionCell.append(posologyLabel);
-                }
-                if (product.caregiver_name) {
-                    const caregiverLabel = document.createElement('div');
-                    caregiverLabel.className = 'small text-secondary mt-1';
-                    caregiverLabel.classList.add('fst-italic');
-                    caregiverLabel.textContent = product.caregiver_name || '';
-                    descriptionCell.append(caregiverLabel);
                 }
                 if (product.requires_caregiver && !product.caregiver_code && !product.pending) {
                     const addCaregiver = document.createElement('button');

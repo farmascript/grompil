@@ -1,7 +1,7 @@
 window.GROMPIL_NAVIGATION = {
     "schemaVersion": 1,
     "application": "grompil",
-    "applicationVersion": "0.18.186",
+    "applicationVersion": "0.18.187",
     "defaultLanguage": "nl",
     "languages": [
         "nl",
