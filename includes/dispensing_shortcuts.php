@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-11-19 10:52:55
- * @date_mut: Wed 2026-12-02
+ * @date_mut: Wed 2026-12-09
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -326,7 +326,7 @@ function fn_renderPageFunctionKeyBar(string $modulePath, ?array $company): strin
         $layers[$slot['layer']] .= fn_templateRender('function_key_button.html', [
             'shortcut_key_code' => e($slot['key_code']),
             'shortcut_action_key' => e($actionKey),
-            'shortcut_action_config' => e((string) json_encode($actionConfig, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)),
+            'shortcut_action_config' => (string) json_encode($actionConfig, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
             'shortcut_aria_key' => e($ariaKey),
             'shortcut_accessible_label' => e($slot['key_label'] . ': ' . $title . '. ' . $tooltip),
             'shortcut_key_label' => e($slot['key_label']),
