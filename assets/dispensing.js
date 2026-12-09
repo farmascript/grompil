@@ -2087,6 +2087,18 @@
             td.textContent = t.empty;
             tr.append(td);
             rows.append(tr);
+            const activeParty = dispensingParties.find((party) => Number(party.id) === activePartyId);
+            const activePrescriptionNumber = Number(activeParty?.session_prescription_number || 0);
+            if (activePrescriptionNumber > 0) {
+                const groupRow = document.createElement('tr');
+                groupRow.className = 'dispense-prescription-group dispense-prescription-group--empty';
+                const groupCell = document.createElement('th');
+                groupCell.colSpan = 9;
+                groupCell.scope = 'row';
+                groupCell.textContent = `R${activePrescriptionNumber}`;
+                groupRow.append(groupCell);
+                rows.append(groupRow);
+            }
             summary.textContent = t.empty;
             return;
         }
@@ -2095,10 +2107,29 @@
             const number = Number(product.session_prescription_number || 1);
             if (!groupOrder.has(number)) groupOrder.set(number, groupOrder.size);
         }
+        const activeParty = dispensingParties.find((party) => Number(party.id) === activePartyId);
+        const activePrescriptionNumber = Number(activeParty?.session_prescription_number || 0);
+        if (activePrescriptionNumber > 0 && !groupOrder.has(activePrescriptionNumber)) {
+            groupOrder.set(activePrescriptionNumber, groupOrder.size);
+        }
+        const productsByPrescription = new Map([...groupOrder.keys()].map((number) => [number, []]));
         for (const product of products) {
+            const number = Number(product.session_prescription_number || 1);
+            productsByPrescription.get(number).push(product);
+        }
+        for (const [prescriptionNumber, prescriptionProducts] of productsByPrescription) {
+            const prescriptionGroupIndex = groupOrder.get(prescriptionNumber) || 0;
+            const groupRow = document.createElement('tr');
+            groupRow.className = `dispense-prescription-group${prescriptionGroupIndex % 2 === 1 ? ' dispense-prescription-group--alt' : ''}`;
+            const groupCell = document.createElement('th');
+            groupCell.colSpan = 9;
+            groupCell.scope = 'row';
+            groupCell.textContent = `R${prescriptionNumber}`;
+            groupRow.append(groupCell);
+            rows.append(groupRow);
+            for (const product of prescriptionProducts) {
                 const tr = document.createElement('tr');
                 tr.className = 'dispense-product-line';
-                const prescriptionGroupIndex = groupOrder.get(Number(product.session_prescription_number || 1)) || 0;
                 tr.dataset.sessionPrescriptionNumber = String(product.session_prescription_number || 1);
                 if (groupOrder.size > 1) {
                     tr.classList.add(prescriptionGroupIndex % 2 === 1
@@ -2276,6 +2307,7 @@
                 removeCell.append(posology, edit, remove);
                 tr.append(statusCell, cnkCell, quantity, publicPriceCell, legalCodeCell, stockCell, locationCell, descriptionCell, removeCell);
                 rows.append(tr);
+            }
         }
     }
 

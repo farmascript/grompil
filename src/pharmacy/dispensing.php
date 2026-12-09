@@ -1127,7 +1127,7 @@ $patientTitleHtml = $selectedPatient
         '_patient_deceased_badge_html' => $selectedPatientIsDeceased
             ? '<span class="badge text-bg-danger">' . e(fn_t('dispense_no_dispensing_possible')) . '</span>' : '',
     ])
-    : '';
+    : '<span class="patient-avatar">NN</span><span class="fs-5 fw-semibold">NN</span>';
 $companyBrandHtml = $companyLogo !== ''
     ? fn_moduleTemplateRender('dispensing', 'dispensing_company_logo.html', [
         'company_logo_url' => $companyLogo, 'company_name' => (string) $companyIdentity['name'],
