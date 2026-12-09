@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 
 require GROMPIL_ROOT . '/includes/bootstrap.php';
+require_once GROMPIL_ROOT . '/includes/contact_manager.php';
 $accountQuery = static function (string $operation, string $sql, array $params = []): PgSql\Result|false {
     try {
         return db_query_params($operation, $sql, $params);
@@ -26,6 +27,15 @@ $accountQuery = static function (string $operation, string $sql, array $params =
     }
 };
 $user = require_login();
+$accountCompanyId = $user['company_id'] === null ? 0 : (int) $user['company_id'];
+$accountContactManagerStatus = (string) ($_GET['contact_status'] ?? '');
+$postedContactAction = (string) ($_POST['contact_action'] ?? '');
+if (in_array($postedContactAction, ['add', 'update', 'delete'], true)) {
+    $accountContactManagerStatus = grompil_contact_manager_handle_post(
+        'user', $accountCompanyId, (string) $user['user_code']
+    ) ?? 'invalid';
+    redirect('account.php?contact_status=' . rawurlencode($accountContactManagerStatus) . '#contact-manager-modal');
+}
 $passwordPolicyDiagnosticKeys = [];
 $passwordPolicyDiagnosticPattern = '';
 $passwordPolicyDiagnosticAvailable = false;
@@ -749,6 +759,27 @@ if (isset($_GET['password_changed'])) {
     $message = '<div class="alert alert-warning" role="alert">' . e(fn_t('password_change_required')) . '</div>';
 }
 
+$accountContactManagerHtml = '';
+$accountContactManagerTriggerHtml = '';
+if ($accountCompanyId > 0) {
+    $accountContactManager = grompil_contact_manager_render_modal(
+        'user', $accountCompanyId, (string) $user['user_code'], $displayName,
+        fn_t('user_code_label'), 'account.php#contact-manager-modal', $accountContactManagerStatus
+    );
+    $accountContactManagerHtml = $accountContactManager['html'];
+    if ($accountContactManagerStatus !== '') {
+        $accountContactManagerHtml = str_replace(
+            'id="contact-manager-modal"',
+            'id="contact-manager-modal" data-account-modal-open="true"',
+            $accountContactManagerHtml
+        );
+    }
+    $accountContactManagerTriggerHtml = '<button class="btn btn-outline-secondary mb-3" type="button"'
+        . ' data-bs-toggle="modal" data-bs-target="#contact-manager-modal">'
+        . e(fn_t('account_contact_methods')) . ' <span class="badge text-bg-light">'
+        . e((string) $accountContactManager['count']) . '</span></button>';
+}
+
 page_start(fn_t('account_title'), $user);
 $mustChangePassword = ($user['must_change_password'] ?? 'f') === 't';
 $passwordModalMessageHtml = '';
@@ -1001,6 +1032,8 @@ echo fn_templateRender('account.html', [
     '_password_modal_message_html' => $passwordDiagnosticHtml . $passwordModalMessageHtml,
     'password_modal_auto_open' => $passwordModalAutoOpen ? 'true' : 'false',
     '_platform_authenticator_html' => $platformAuthenticatorHtml,
+    '_account_contact_manager_trigger_html' => $accountContactManagerTriggerHtml,
+    '_account_contact_manager_modal_html' => $accountContactManagerHtml,
 ]);
 page_end();
 

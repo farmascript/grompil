@@ -41,6 +41,7 @@ $arrSubst = array (
   'account_addresses_title' => 'Mijn adressen',
   'account_staff' => 'medewerker — aanvragen ter goedkeuring',
   'account_title' => 'Mijn account',
+  'account_contact_methods' => 'Mijn contactmogelijkheden',
   'account_type' => 'Soort account',
   'acronym' => 'Acroniem (optioneel)',
   'acronym_help' => 'Kies een unieke loginnaam binnen dit bedrijf. Je kunt daarna met je acroniem of e-mailadres inloggen.',

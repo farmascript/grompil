@@ -980,3 +980,4 @@ body:has(.app-function-bar){padding-bottom:6rem}
 @media(hover:none) and (pointer:coarse){body:has(.app-function-bar){padding-bottom:7rem}}
 .price-amount{display:inline-block;min-width:9ch;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .company-product-order-indicator{display:inline-flex;align-items:center;justify-content:center;width:1.25rem;height:1.25rem;margin-left:.35rem;color:#198754;vertical-align:middle;cursor:help}.company-product-order-indicator svg{display:block;width:16px;height:16px;flex:none}
+.app-account-embedded > body > .navbar{display:none!important}

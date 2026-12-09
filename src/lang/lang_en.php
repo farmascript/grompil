@@ -41,6 +41,7 @@ $arrSubst = array (
   'account_addresses_title' => 'My addresses',
   'account_staff' => 'company staff — submit for approval',
   'account_title' => 'My account',
+  'account_contact_methods' => 'My contact methods',
   'account_type' => 'Account type',
   'acronym' => 'Acronym (optional)',
   'acronym_help' => 'Choose a login name that is unique within this company. You can then sign in with it or your email address.',

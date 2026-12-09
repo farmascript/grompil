@@ -41,6 +41,7 @@ $arrSubst = array (
   'account_addresses_title' => 'Mes adresses',
   'account_staff' => 'Personnel de l’entreprise — demande soumise à approbation',
   'account_title' => 'Mon compte',
+  'account_contact_methods' => 'Mes coordonnées',
   'account_type' => 'Type de compte',
   'acronym' => 'Acronyme (facultatif)',
   'acronym_help' => 'Choisissez un identifiant unique dans cette entreprise. Vous pourrez ensuite vous connecter avec cet identifiant ou votre adresse e-mail.',

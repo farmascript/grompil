@@ -41,6 +41,7 @@ $arrSubst = array (
   'account_addresses_title' => 'Meine Adressen',
   'account_staff' => 'Unternehmenspersonal — Antrag zur Genehmigung',
   'account_title' => 'Mein Konto',
+  'account_contact_methods' => 'Meine Kontaktmöglichkeiten',
   'account_type' => 'Kontoart',
   'acronym' => 'Akronym (optional)',
   'acronym_help' => 'Wählen Sie einen eindeutigen Anmeldenamen für dieses Unternehmen. Sie können sich danach mit diesem Namen oder Ihrer E-Mail-Adresse anmelden.',

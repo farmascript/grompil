@@ -6,6 +6,7 @@
             <div class="card-body p-4">
                 <h1 class="h3">@account_title@</h1>
                 <p class="text-secondary">@account_intro@</p>
+                @_account_contact_manager_trigger_html@
                 @_account_message_html@
                 <form method="post" action="account.php" @_profile_form_hidden@>
                     @_csrf_field_html@
@@ -54,6 +55,7 @@
                         </div>
                     </div></div>
                 </div>
+                @_account_contact_manager_modal_html@
             </div>
         </div>
     </div>
