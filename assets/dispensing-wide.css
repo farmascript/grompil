@@ -4,7 +4,7 @@
 }
 
 .dispense-layout-wide .dispense-columns {
-    grid-template-columns: minmax(230px, 0.65fr) minmax(480px, 1.5fr) minmax(280px, 0.8fr);
+    grid-template-columns: minmax(230px, 0.65fr) minmax(480px, 1.5fr) minmax(140px, 0.25fr);
     gap: clamp(1rem, 1.4vw, 1.5rem);
 }
 
