@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-10-14 19:35:56
- * @date_mut: Thu 2026-11-26
+ * @date_mut: Wed 2026-12-09
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -24,8 +24,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 verify_csrf();
 
-$companySlug = trim((string) ($_POST['c'] ?? ''));
-$company = $companySlug === '' ? null : resolve_company_slug($companySlug, false);
+$company = current_company_context();
+if ($company === null) {
+    $postedCompanySlug = $_POST['c'] ?? '';
+    $companySlug = is_scalar($postedCompanySlug) ? trim((string) $postedCompanySlug) : '';
+    $company = $companySlug === '' ? null : resolve_company_slug($companySlug, false);
+}
 if (!empty($_SESSION['user_code'])) {
     $activeCompanyId = (int) ($_SESSION['active_company_id'] ?? 0);
     grompil_login_history_record(
