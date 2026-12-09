@@ -96,7 +96,18 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
     foreach (($receipt['groups'] ?? []) as $group) {
         $groupName = ($group['type'] ?? '') === 'anonymous' ? 'NN' : (string) ($group['name'] ?? '');
         $add($groupName, 11, true);
-        foreach (($group['lines'] ?? []) as $line) {
+        $prescriptionGroups = $group['prescriptions'] ?? [[
+            'session_number' => 1,
+            'prescription_number' => $receipt['prescription_number'] ?? null,
+            'lines' => $group['lines'] ?? [],
+        ]];
+        foreach ($prescriptionGroups as $prescriptionGroup) {
+            $prescriptionLabel = 'R' . (int) ($prescriptionGroup['session_number'] ?? 1);
+            if (($prescriptionGroup['prescription_number'] ?? null) !== null) {
+                $prescriptionLabel .= ' · #' . (string) $prescriptionGroup['prescription_number'];
+            }
+            $add($prescriptionLabel, 9, true);
+            foreach (($prescriptionGroup['lines'] ?? []) as $line) {
             $quantity = (int) ($line['quantity'] ?? 0);
             $productName = strtoupper($language) === 'FR'
                 ? ((string) ($line['name_fr'] ?? '') ?: (string) ($line['name_nl'] ?? ''))
@@ -119,6 +130,7 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
                 ],
                 'size' => 8,
             ];
+            }
         }
         $groupCount = array_sum(array_map(static fn(array $line): int => (int) ($line['quantity'] ?? 0), $group['lines'] ?? []));
         $groupPriceTotal = 0.0;

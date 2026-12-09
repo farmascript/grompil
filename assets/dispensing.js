@@ -346,6 +346,7 @@
     const prescriptionNotFoundMessage = prescriptionNotFoundModalElement?.querySelector('[data-prescription-not-found-template]');
     let pendingPrescriptionStatusKey = '';
     let caregiverModalMode = 'prescription';
+    let prescriptionModalStartsGroup = false;
     let editingLine = null;
     const historyModalElement = document.getElementById('dispensingPatientHistoryModal');
     const historyBody = document.querySelector('[data-patient-history-body]');
@@ -1133,7 +1134,7 @@
             if (data.active_party_id) activateParty(data.active_party_id);
             if (data.default_status_key
                 && Array.from(dispenseStatusSelect?.options || []).some((option) => option.value === data.default_status_key)) {
-                await persistDispenseStatus(data.default_status_key);
+                await persistDispenseStatus(data.default_status_key, false);
             }
             if (!input?.disabled) input?.focus();
             if (copyByHistoryId) {
@@ -1288,6 +1289,7 @@
     function openNewPrescriptionModal(forStatusChange = false, forOptionalCaregiver = false) {
         if (!newPrescriptionModalElement || !window.bootstrap) return;
         caregiverModalMode = forOptionalCaregiver ? 'optional' : 'prescription';
+        prescriptionModalStartsGroup = !forStatusChange && !forOptionalCaregiver;
         if (newPrescriptionTitle) {
             newPrescriptionTitle.textContent = forStatusChange
                 ? newPrescriptionTitle.dataset.promptTitle || ''
@@ -1335,7 +1337,7 @@
         newPrescriptionCaregiverInput?.focus();
     });
 
-    async function persistDispenseStatus(statusKey) {
+    async function persistDispenseStatus(statusKey, startNewGroup = true) {
         if (!dispenseStatusSelect) return;
         dispenseStatusSelect.value = statusKey;
         applyDispenseStatus();
@@ -1343,8 +1345,14 @@
         renderBasket();
         try {
             await sessionReady;
-            await sessionRequest('status_set', { status_key: statusKey });
+            const updated = await sessionRequest('status_set', {
+                status_key: statusKey,
+                party_id: activePartyId,
+                start_new_group: startNewGroup,
+            });
+            dispensingParties = updated.parties || dispensingParties;
             lastPersistedDispenseStatus = statusKey;
+            renderActivePartyLabel();
         } catch {
             dispenseStatusSelect.value = lastPersistedDispenseStatus;
             applyDispenseStatus();
@@ -1393,11 +1401,23 @@
             return;
         }
         const pendingStatusKey = pendingPrescriptionStatusKey;
+        const startNewGroup = prescriptionModalStartsGroup && caregiverModalMode === 'prescription' && !pendingStatusKey;
+        prescriptionModalStartsGroup = false;
         pendingPrescriptionStatusKey = '';
         bootstrap.Modal.getOrCreateInstance(newPrescriptionModalElement).hide();
         renderActivePartyLabel();
         if (pendingStatusKey) {
             await persistDispenseStatus(pendingStatusKey);
+        } else if (startNewGroup) {
+            try {
+                const updated = await sessionRequest('prescription_group_start', { party_id: activePartyId });
+                dispensingParties = updated.parties || dispensingParties;
+                renderPartySelector();
+                renderBasket();
+            } catch {
+                showSessionError();
+                return;
+            }
         } else {
             input?.focus();
         }
@@ -1614,14 +1634,17 @@
         const statusLabel = document.createElement('span');
         statusLabel.className = 'status-pill';
         statusLabel.textContent = dispenseStatusSelect?.selectedOptions[0]?.textContent || page.dataset.dispenseStatus || '';
+        const prescriptionGroupLabel = document.createElement('span');
+        prescriptionGroupLabel.className = 'status-pill status-muted dispense-session-prescription-number';
+        prescriptionGroupLabel.textContent = `R${Number(party?.session_prescription_number || 1)}`;
         activePartyLabel.replaceChildren();
         if (isAnonymous) {
-            identityGroup.append(statusLabel);
+            identityGroup.append(statusLabel, prescriptionGroupLabel);
         } else {
             const patientName = document.createElement('span');
             patientName.className = 'dispense-active-party-name';
             patientName.textContent = party.name || party.customer_code || '';
-            identityGroup.append(patientName, statusLabel);
+            identityGroup.append(patientName, statusLabel, prescriptionGroupLabel);
         }
         const caregiver = caregiverByParty.get(String(activePartyId));
         if (caregiver?.name) {
@@ -2076,9 +2099,20 @@
             summary.textContent = t.empty;
             return;
         }
+        const groupOrder = new Map();
+        for (const product of products) {
+            const number = Number(product.session_prescription_number || 1);
+            if (!groupOrder.has(number)) groupOrder.set(number, groupOrder.size);
+        }
         for (const product of products) {
                 const tr = document.createElement('tr');
                 tr.className = 'dispense-product-line';
+                const prescriptionGroupIndex = groupOrder.get(Number(product.session_prescription_number || 1)) || 0;
+                tr.dataset.sessionPrescriptionNumber = String(product.session_prescription_number || 1);
+                if (groupOrder.size > 1) {
+                    tr.classList.add(prescriptionGroupIndex % 2 === 1
+                        ? 'dispense-product-line--rx-alt' : 'dispense-product-line--rx-white');
+                }
                 const statusCell = document.createElement('td');
                 const statusBadge = document.createElement('span');
                 statusBadge.className = 'badge text-bg-light';

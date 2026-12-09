@@ -192,6 +192,84 @@ function grompil_dispensing_next_prescription_number(int $companyId): int
     return (int) $counterRow['last_number'];
 }
 
+/** Allocate or reuse the current R-number group for a party in a work session. */
+function grompil_dispensing_session_prescription_group(
+    int $companyId,
+    string $sessionId,
+    int $partyId,
+    bool $startNew = false
+): int {
+    if (!$startNew) {
+        $current = db_query_params(
+            'dispensing.session_prescription_group_current',
+            'SELECT session_prescription_number FROM dt_dispensing_parties
+             WHERE company_id = $1 AND dispensing_session_id = $2::UUID AND id = $3',
+            [$companyId, $sessionId, $partyId]
+        );
+        $row = pg_fetch_assoc($current);
+        if (!$row) throw new RuntimeException('Dispensing party is unavailable for prescription numbering.');
+        if ((int) $row['session_prescription_number'] > 0) return (int) $row['session_prescription_number'];
+    }
+    $allocated = db_query_params(
+        'dispensing.session_prescription_group_next',
+        'UPDATE dt_dispensing_sessions
+         SET next_session_prescription_number = next_session_prescription_number + 1, updated_at = now()
+         WHERE company_id = $1 AND id = $2::UUID AND state = \'open\'
+         RETURNING next_session_prescription_number',
+        [$companyId, $sessionId]
+    );
+    $number = (int) (pg_fetch_result($allocated, 0, 'next_session_prescription_number') ?: 0);
+    if ($number < 1) throw new RuntimeException('Could not allocate a session prescription number.');
+    $updated = db_query_params(
+        'dispensing.session_prescription_group_set',
+        'UPDATE dt_dispensing_parties SET session_prescription_number = $1
+         WHERE company_id = $2 AND dispensing_session_id = $3::UUID AND id = $4',
+        [$number, $companyId, $sessionId, $partyId]
+    );
+    if (pg_affected_rows($updated) !== 1) throw new RuntimeException('Could not assign session prescription number.');
+    return $number;
+}
+
+/** Assign one permanent prescription number to every prescription group that needs one. */
+function grompil_dispensing_reserve_line_prescription_numbers(
+    int $companyId,
+    string $sessionId,
+    ?int $primaryNumber
+): void {
+    $groups = db_query_params(
+        'dispensing.session_prescription_groups_reserve_list',
+        'SELECT session_prescription_number, MIN(prescription_number)::BIGINT AS prescription_number
+         FROM dt_dispensing_lines
+         WHERE company_id = $1 AND dispensing_session_id = $2::UUID
+           AND status_key IN (SELECT "key" FROM ft_dd_varia
+                              WHERE list_key = \'dispensing_statuses\' AND COALESCE((info::jsonb ->> \'need_prescription\')::BOOLEAN, FALSE))
+         GROUP BY session_prescription_number
+         ORDER BY session_prescription_number',
+        [$companyId, $sessionId]
+    );
+    $firstUnassigned = true;
+    $usedNumbers = [];
+    while ($group = pg_fetch_assoc($groups)) {
+        $number = $group['prescription_number'] === null ? null : (int) $group['prescription_number'];
+        if ($number === null) {
+            if ($firstUnassigned && $primaryNumber !== null && !isset($usedNumbers[$primaryNumber])) {
+                $number = $primaryNumber;
+            } else {
+                $number = grompil_dispensing_next_prescription_number($companyId);
+            }
+        }
+        db_query_params(
+            'dispensing.session_prescription_group_number_set',
+            'UPDATE dt_dispensing_lines SET prescription_number = $1
+             WHERE company_id = $2 AND dispensing_session_id = $3::UUID
+               AND session_prescription_number = $4 AND prescription_number IS NULL',
+            [$number, $companyId, $sessionId, (int) $group['session_prescription_number']]
+        );
+        $usedNumbers[$number] = true;
+        $firstUnassigned = false;
+    }
+}
+
 /**
  * Build the localized deceased-customer notice.
  *
@@ -295,6 +373,16 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                  ON CONFLICT (company_id, dispensing_session_id) WHERE party_type = \'anonymous\' DO NOTHING',
                 [$companyId, $sessionId, fn_t('dispense_walkin_title')]
             );
+            $anonymous = db_query_params(
+                'dispensing.session_anonymous_party_id',
+                'SELECT id FROM dt_dispensing_parties
+                 WHERE company_id = $1 AND dispensing_session_id = $2::UUID AND party_type = \'anonymous\'',
+                [$companyId, $sessionId]
+            );
+            $anonymousPartyId = (int) (pg_fetch_result($anonymous, 0, 'id') ?: 0);
+            if ($anonymousPartyId > 0) {
+                grompil_dispensing_session_prescription_group($companyId, $sessionId, $anonymousPartyId);
+            }
             $statusKey = (string) (pg_fetch_result($session, 0, 'status_key') ?: $statusKey);
             $sessionSourcePrescriptionNumber = pg_fetch_result($session, 0, 'source_prescription_number');
             $sessionSourceCompletedAt = pg_fetch_result($session, 0, 'source_completed_at');
@@ -323,13 +411,38 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             if (!isset($statusByKey[$statusKey])) {
                 $respond(['error' => 'invalid_status'], 400);
             }
+            $partyId = filter_var($payload['party_id'] ?? null, FILTER_VALIDATE_INT);
+            if ($partyId === false || $partyId === null || $partyId < 1) {
+                $respond(['error' => 'invalid_party'], 400);
+            }
+            $startNewGroup = !array_key_exists('start_new_group', $payload)
+                || filter_var($payload['start_new_group'], FILTER_VALIDATE_BOOLEAN);
+            $groupNumber = grompil_dispensing_session_prescription_group(
+                $companyId, $sessionId, $partyId, $startNewGroup
+            );
             db_query_params(
                 'dispensing.session_status_update',
                 'UPDATE dt_dispensing_sessions SET status_key = $1, updated_at = now()
                  WHERE id = $2::UUID AND company_id = $3 AND created_by_user_code = $4 AND state = \'open\'',
                 [$statusKey, $sessionId, $companyId, $actorCode]
             );
-            $respond(['status_key' => $statusKey]);
+            $respond([
+                'status_key' => $statusKey,
+                'session_prescription_number' => $groupNumber,
+                'parties' => grompil_dispensing_session_parties($companyId, $sessionId, $walkinTitle),
+            ]);
+        }
+
+        if ($action === 'prescription_group_start') {
+            $partyId = filter_var($payload['party_id'] ?? null, FILTER_VALIDATE_INT);
+            if ($partyId === false || $partyId === null || $partyId < 1) {
+                $respond(['error' => 'invalid_party'], 400);
+            }
+            $groupNumber = grompil_dispensing_session_prescription_group($companyId, $sessionId, $partyId, true);
+            $respond([
+                'session_prescription_number' => $groupNumber,
+                'parties' => grompil_dispensing_session_parties($companyId, $sessionId, $walkinTitle),
+            ]);
         }
 
         if ($action === 'last_patient') {
@@ -543,6 +656,7 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                 'dispensing.prescription_copy_source',
                 'SELECT history.id AS history_id, history.prescription_number, history.completed_at,
                         line.party_type, line.customer_code, line.party_name, line.status_key,
+                        line.session_prescription_number, line.prescription_number,
                         line.caregiver_code, line.posology_text, line.posology_language_code,
                         line.cnk, line.amp_code, line.ampp_code,
                         line.product_name_nl, line.product_name_fr,
@@ -581,6 +695,7 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             $activePartyId = 0;
             $defaultStatusKey = '';
             $activePartyIsPrescription = false;
+            $copiedSessionGroups = [];
             foreach ($sourceLines as $sourceLine) {
                 $lineStatusKey = strtolower(trim((string) $sourceLine['status_key']));
                 $isPrescriptionLine = grompil_dispensing_status_requires_caregiver($lineStatusKey);
@@ -638,6 +753,13 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                 if ($partyId < 1) {
                     throw new RuntimeException('Could not create copied prescription party.');
                 }
+                $sessionGroupKey = $sourceLine['party_type'] . ':' . (string) ($sourceLine['customer_code'] ?? '')
+                    . ':' . (int) ($sourceLine['session_prescription_number'] ?? 1);
+                if (!isset($copiedSessionGroups[$sessionGroupKey])) {
+                    $copiedSessionGroups[$sessionGroupKey] = grompil_dispensing_session_prescription_group(
+                        $companyId, $sessionId, $partyId, true
+                    );
+                }
                 if ($activePartyId === 0 || ($isPrescriptionCustomerLine && !$activePartyIsPrescription)) {
                     $activePartyId = $partyId;
                     $activePartyIsPrescription = $isPrescriptionCustomerLine;
@@ -649,16 +771,20 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                 db_query_params(
                     'dispensing.prescription_copy_line',
                     'INSERT INTO dt_dispensing_lines (
-                        company_id, dispensing_session_id, party_id, status_key, caregiver_code,
+                        company_id, dispensing_session_id, party_id, session_prescription_number, prescription_number,
+                        status_key, caregiver_code,
                         posology_text, posology_language_code,
                         cnk, amp_code, ampp_code, product_name_nl, product_name_fr,
                         package_display_nl, package_display_fr, quantity, sort_order
-                     ) VALUES ($1, $2::UUID, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+                     ) VALUES ($1, $2::UUID, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
                      ON CONFLICT (
-                        company_id, dispensing_session_id, party_id, cnk, amp_code, ampp_code, status_key,
+                        company_id, dispensing_session_id, party_id, session_prescription_number,
+                        cnk, amp_code, ampp_code, status_key,
                         (md5(posology_text)), posology_language_code, (COALESCE(caregiver_code, \'\'::VARCHAR))
                      ) DO UPDATE SET quantity = LEAST(999, dt_dispensing_lines.quantity + EXCLUDED.quantity), updated_at = now()',
-                    [$companyId, $sessionId, $partyId, $lineStatusKey, $sourceLine['caregiver_code'],
+                    [$companyId, $sessionId, $partyId, $copiedSessionGroups[$sessionGroupKey],
+                        $sourceLine['prescription_number'] === null ? null : (int) $sourceLine['prescription_number'],
+                        $lineStatusKey, $sourceLine['caregiver_code'],
                         (string) $sourceLine['posology_text'], (string) $sourceLine['posology_language_code'],
                         (string) $sourceLine['cnk'], (string) $sourceLine['amp_code'], (string) $sourceLine['ampp_code'],
                         (string) $sourceLine['product_name_nl'], (string) $sourceLine['product_name_fr'],
@@ -738,6 +864,9 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             if (($partyRow['party_type'] ?? '') === 'customer' && trim((string) ($partyRow['date_of_death'] ?? '')) !== '') {
                 $respond(['error' => 'deceased_customer'], 409);
             }
+            $sessionPrescriptionNumber = grompil_dispensing_session_prescription_group(
+                $companyId, $sessionId, $partyId
+            );
             $product = null;
             if ($ampCode !== '') {
                 $productResult = db_query_params(
@@ -786,20 +915,23 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             $lineResult = db_query_params(
                 'dispensing.session_line_add',
                 'INSERT INTO dt_dispensing_lines (
-                    company_id, dispensing_session_id, party_id, status_key, caregiver_code, cnk, amp_code, ampp_code,
+                    company_id, dispensing_session_id, party_id, session_prescription_number,
+                    status_key, caregiver_code, cnk, amp_code, ampp_code,
                     product_name_nl, product_name_fr, package_display_nl, package_display_fr, quantity
-                 ) SELECT $1, $2::UUID, party.id, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
+                 ) SELECT $1, $2::UUID, party.id, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
                    FROM dt_dispensing_parties party
-                   WHERE party.company_id = $1 AND party.dispensing_session_id = $2::UUID AND party.id = $13
+                   WHERE party.company_id = $1 AND party.dispensing_session_id = $2::UUID AND party.id = $14
                  ON CONFLICT (
-                    company_id, dispensing_session_id, party_id, cnk, amp_code, ampp_code, status_key,
+                    company_id, dispensing_session_id, party_id, session_prescription_number,
+                    cnk, amp_code, ampp_code, status_key,
                     (md5(posology_text)), posology_language_code, (COALESCE(caregiver_code, \'\'::VARCHAR))
                  )
                  DO UPDATE SET quantity = LEAST(999, dt_dispensing_lines.quantity + EXCLUDED.quantity), updated_at = now()
                  RETURNING id, party_id, status_key, cnk, amp_code, ampp_code,
                            product_name_nl, product_name_fr, package_display_nl, package_display_fr, quantity,
-                           caregiver_code, posology_text, posology_language_code',
-                [$companyId, $sessionId, $lineStatus, $caregiverCode, $cnk, $ampCode, $amppCode,
+                           caregiver_code, posology_text, posology_language_code, session_prescription_number,
+                           prescription_number',
+                [$companyId, $sessionId, $sessionPrescriptionNumber, $lineStatus, $caregiverCode, $cnk, $ampCode, $amppCode,
                     (string) $product['product_name_nl'], (string) $product['product_name_fr'],
                     (string) $product['package_display_nl'], (string) $product['package_display_fr'], $quantity, $partyId]
             );
@@ -867,7 +999,7 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             $transactionStarted = true;
             $targetResult = db_query_params(
                 'dispensing.session_line_update_target',
-                'SELECT id, party_id, status_key, caregiver_code, cnk, amp_code, ampp_code, quantity,
+                'SELECT id, party_id, session_prescription_number, status_key, caregiver_code, cnk, amp_code, ampp_code, quantity,
                         posology_text, posology_language_code
                  FROM dt_dispensing_lines
                  WHERE id = $1 AND company_id = $2 AND dispensing_session_id = $3::UUID
@@ -925,17 +1057,25 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             $lineMoved = $newStatus !== (string) $target['status_key']
                 || $newPartyId !== (int) $target['party_id']
                 || ($newCaregiverCode ?? '') !== $oldCaregiverCode;
+            $newSessionGroupNumber = (int) ($target['session_prescription_number'] ?? 1);
+            if ($newStatus !== (string) $target['status_key'] || $newPartyId !== (int) $target['party_id']) {
+                $newSessionGroupNumber = grompil_dispensing_session_prescription_group(
+                    $companyId, $sessionId, $newPartyId, true
+                );
+            }
             if ($lineMoved) {
                 $duplicateResult = db_query_params(
                     'dispensing.session_line_update_duplicate',
                     'SELECT id, quantity FROM dt_dispensing_lines
                      WHERE company_id = $1 AND dispensing_session_id = $2::UUID AND party_id = $3
-                       AND status_key = $4 AND cnk = $5 AND amp_code = $6 AND ampp_code = $7
-                       AND posology_text = $8 AND posology_language_code = $9
-                       AND caregiver_code IS NOT DISTINCT FROM $10 AND id <> $11
+                       AND session_prescription_number = $4 AND status_key = $5 AND cnk = $6
+                       AND amp_code = $7 AND ampp_code = $8
+                       AND posology_text = $9 AND posology_language_code = $10
+                       AND caregiver_code IS NOT DISTINCT FROM $11 AND id <> $12
                      FOR UPDATE',
-                    [$companyId, $sessionId, $newPartyId, $newStatus, $target['cnk'], $target['amp_code'], $target['ampp_code'],
-                        (string) $target['posology_text'], (string) $target['posology_language_code'], $newCaregiverCode, $lineId]
+                    [$companyId, $sessionId, $newPartyId, $newSessionGroupNumber, $newStatus, $target['cnk'],
+                        $target['amp_code'], $target['ampp_code'], (string) $target['posology_text'],
+                        (string) $target['posology_language_code'], $newCaregiverCode, $lineId]
                 );
                 $duplicate = pg_fetch_assoc($duplicateResult);
                 if ($duplicate) {
@@ -959,9 +1099,11 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                     db_query_params(
                         'dispensing.session_line_update',
                         'UPDATE dt_dispensing_lines SET quantity = $1, status_key = $2, party_id = $3,
-                         caregiver_code = $4, updated_at = now()
-                         WHERE id = $5 AND company_id = $6 AND dispensing_session_id = $7::UUID',
-                        [$quantity, $newStatus, $newPartyId, $newCaregiverCode, $lineId, $companyId, $sessionId]
+                         session_prescription_number = $4, prescription_number = NULL,
+                         caregiver_code = $5, updated_at = now()
+                         WHERE id = $6 AND company_id = $7 AND dispensing_session_id = $8::UUID',
+                        [$quantity, $newStatus, $newPartyId, $newSessionGroupNumber, $newCaregiverCode,
+                            $lineId, $companyId, $sessionId]
                     );
                 }
             } else {
@@ -1281,6 +1423,13 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                 $receipt['prescription_number'] = $lockedSessionRow['source_history_id'] !== null
                     ? ($prescriptionNumber === null ? null : (int) $prescriptionNumber)
                     : ($hasPrescriptionLine ? $prescriptionNumber : null);
+                grompil_dispensing_reserve_line_prescription_numbers(
+                    $companyId, $sessionId, $hasPrescriptionLine ? $prescriptionNumber : null
+                );
+                $receipt = grompil_dispensing_receipt_data($companyId, $sessionId, $walkinTitle, $actorCode);
+                $receipt['prescription_number'] = $lockedSessionRow['source_history_id'] !== null
+                    ? ($prescriptionNumber === null ? null : (int) $prescriptionNumber)
+                    : ($hasPrescriptionLine ? $prescriptionNumber : null);
                 $commit = db_query_params('dispensing.receipt_preview_commit', 'COMMIT');
                 if (!$commit) throw new RuntimeException('Could not commit receipt preview reservation.');
                 $transactionStarted = false;
@@ -1386,6 +1535,11 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                 }
             }
             $receipt['prescription_number'] = $prescriptionNumber;
+            grompil_dispensing_reserve_line_prescription_numbers(
+                $companyId, $sessionId, $hasPrescriptionLine ? $prescriptionNumber : null
+            );
+            $receipt = grompil_dispensing_receipt_data($companyId, $sessionId, $walkinTitle, $actorCode);
+            $receipt['prescription_number'] = $prescriptionNumber;
             $snapshotJson = json_encode($receipt, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
             $historyUpdated = false;
             if ($sourceHistoryId !== null) {
@@ -1395,14 +1549,16 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                      FROM (
                          (SELECT party_type, customer_code, status_key, caregiver_code,
                                  posology_text, posology_language_code, cnk, amp_code, ampp_code, product_name_nl, product_name_fr,
-                                 package_display_nl, package_display_fr, quantity, sort_order
+                                 package_display_nl, package_display_fr, quantity, sort_order,
+                                 session_prescription_number, prescription_number
                           FROM st_dispensing_history_lines WHERE history_id = $1
                           EXCEPT
                           SELECT party.party_type, party.customer_code, line.status_key,
                                  COALESCE(line.caregiver_code, party.caregiver_code),
                                  line.posology_text, line.posology_language_code, line.cnk, line.amp_code, line.ampp_code,
                                  line.product_name_nl, line.product_name_fr, line.package_display_nl,
-                                 line.package_display_fr, line.quantity, line.sort_order
+                                 line.package_display_fr, line.quantity, line.sort_order,
+                                 line.session_prescription_number, line.prescription_number
                           FROM dt_dispensing_lines line
                           JOIN dt_dispensing_parties party
                             ON party.company_id = line.company_id AND party.dispensing_session_id = line.dispensing_session_id
@@ -1413,7 +1569,8 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                                  COALESCE(line.caregiver_code, party.caregiver_code),
                                  line.posology_text, line.posology_language_code, line.cnk, line.amp_code, line.ampp_code,
                                  line.product_name_nl, line.product_name_fr, line.package_display_nl,
-                                 line.package_display_fr, line.quantity, line.sort_order
+                                 line.package_display_fr, line.quantity, line.sort_order,
+                                 line.session_prescription_number, line.prescription_number
                           FROM dt_dispensing_lines line
                           JOIN dt_dispensing_parties party
                             ON party.company_id = line.company_id AND party.dispensing_session_id = line.dispensing_session_id
@@ -1422,7 +1579,8 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                           EXCEPT
                           SELECT party_type, customer_code, status_key, caregiver_code,
                                  posology_text, posology_language_code, cnk, amp_code, ampp_code, product_name_nl, product_name_fr,
-                                 package_display_nl, package_display_fr, quantity, sort_order
+                                 package_display_nl, package_display_fr, quantity, sort_order,
+                                 session_prescription_number, prescription_number
                           FROM st_dispensing_history_lines WHERE history_id = $1)
                      ) difference LIMIT 1',
                     [$sourceHistoryId, $companyId, $sessionId]
@@ -1451,7 +1609,7 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                             (history_id, party_type, customer_code, party_name, status_key, caregiver_code, caregiver_name,
                              posology_text, posology_language_code,
                              cnk, amp_code, ampp_code, product_name_nl, product_name_fr, package_display_nl, package_display_fr,
-                             quantity, sort_order)
+                             quantity, sort_order, session_prescription_number, prescription_number)
                          SELECT $1, party.party_type, party.customer_code,
                                 COALESCE(previous_line.party_name,
                                     CASE WHEN party.party_type = \'anonymous\' THEN $4::VARCHAR(260) ELSE party.display_name END),
@@ -1460,7 +1618,8 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                                     btrim(COALESCE(caregiver.name_first, \'\') || \' \' || COALESCE(caregiver.name_last, \'\'))),
                                 line.posology_text, line.posology_language_code,
                                 line.cnk, line.amp_code, line.ampp_code, line.product_name_nl, line.product_name_fr,
-                                line.package_display_nl, line.package_display_fr, line.quantity, line.sort_order
+                                line.package_display_nl, line.package_display_fr, line.quantity, line.sort_order,
+                                line.session_prescription_number, line.prescription_number
                          FROM dt_dispensing_lines line
                          JOIN dt_dispensing_parties party
                            ON party.company_id = line.company_id AND party.dispensing_session_id = line.dispensing_session_id
@@ -1511,14 +1670,15 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                         (history_id, party_type, customer_code, party_name, status_key, caregiver_code, caregiver_name,
                          posology_text, posology_language_code,
                          cnk, amp_code, ampp_code, product_name_nl, product_name_fr, package_display_nl, package_display_fr,
-                         quantity, sort_order)
+                         quantity, sort_order, session_prescription_number, prescription_number)
                      SELECT $1, party.party_type, party.customer_code,
                             CASE WHEN party.party_type = \'anonymous\' THEN $4::VARCHAR(260) ELSE party.display_name END,
                             line.status_key, COALESCE(line.caregiver_code, party.caregiver_code),
                             btrim(COALESCE(caregiver.name_first, \'\') || \' \' || COALESCE(caregiver.name_last, \'\')),
                             line.posology_text, line.posology_language_code,
                             line.cnk, line.amp_code, line.ampp_code, line.product_name_nl, line.product_name_fr,
-                            line.package_display_nl, line.package_display_fr, line.quantity, line.sort_order
+                            line.package_display_nl, line.package_display_fr, line.quantity, line.sort_order,
+                            line.session_prescription_number, line.prescription_number
                      FROM dt_dispensing_lines line
                      JOIN dt_dispensing_parties party
                        ON party.company_id = line.company_id AND party.dispensing_session_id = line.dispensing_session_id
@@ -1662,6 +1822,22 @@ function grompil_dispensing_receipt_data(int $companyId, string $sessionId, stri
         }
         $groupsById[$partyId]['lines'][] = $line;
     }
+    foreach ($groupsById as &$partyGroup) {
+        $byPrescription = [];
+        foreach ($partyGroup['lines'] as $line) {
+            $number = (int) ($line['session_prescription_number'] ?? 1);
+            $byPrescription[$number][] = $line;
+        }
+        $partyGroup['prescriptions'] = [];
+        foreach ($byPrescription as $number => $prescriptionLines) {
+            $partyGroup['prescriptions'][] = [
+                'session_number' => (int) $number,
+                'prescription_number' => $prescriptionLines[0]['prescription_number'] ?? null,
+                'lines' => $prescriptionLines,
+            ];
+        }
+    }
+    unset($partyGroup);
     $groups = array_values(array_filter($groupsById, static fn(array $group): bool => $group['lines'] !== []));
     return [
         'company_name' => (string) ($company['name'] ?? ''),
@@ -1724,7 +1900,9 @@ function grompil_dispensing_session_add_customer(int $companyId, string $session
     );
     $row = pg_fetch_assoc($insert);
     if ($row) {
-        return (int) $row['id'];
+        $partyId = (int) $row['id'];
+        grompil_dispensing_session_prescription_group($companyId, $sessionId, $partyId);
+        return $partyId;
     }
     $existing = db_query_params(
         'dispensing.session_party_find',
@@ -1736,7 +1914,9 @@ function grompil_dispensing_session_add_customer(int $companyId, string $session
     if (!$row) {
         throw new RuntimeException('Could not load dispensing party.');
     }
-    return (int) $row['id'];
+    $partyId = (int) $row['id'];
+    grompil_dispensing_session_prescription_group($companyId, $sessionId, $partyId);
+    return $partyId;
 }
 
 /**
@@ -1753,7 +1933,8 @@ function grompil_dispensing_session_parties(int $companyId, string $sessionId, s
     $result = db_query_params(
         'dispensing.session_parties_load',
         'SELECT party.id, party.party_type, party.customer_code, party.display_name,
-                party.caregiver_code, btrim(COALESCE(party_caregiver.name_first, \'\') || \' \' || COALESCE(party_caregiver.name_last, \'\')) AS caregiver_name,
+                party.caregiver_code, party.session_prescription_number,
+                btrim(COALESCE(party_caregiver.name_first, \'\') || \' \' || COALESCE(party_caregiver.name_last, \'\')) AS caregiver_name,
                 COALESCE(party_caregiver.title, \'\') AS caregiver_title,
                 customer.name_first, customer.name_last, customer.date_of_birth, customer.date_of_death,
                 location.street, location.house_number, location.box_number, location.postal_code,
@@ -1801,6 +1982,7 @@ function grompil_dispensing_session_parties(int $companyId, string $sessionId, s
         ])));
         $parties[] = [
             'id' => (int) $row['id'],
+            'session_prescription_number' => (int) $row['session_prescription_number'],
             'type' => (string) $row['party_type'],
             'customer_code' => (string) ($row['customer_code'] ?? ''),
             'caregiver_code' => (string) ($row['caregiver_code'] ?? ''),
@@ -1838,6 +2020,9 @@ function grompil_dispensing_session_line_data(array $line, array $party, string 
     return [
         'id' => (int) $line['id'],
         'party_id' => (int) $line['party_id'],
+        'session_prescription_number' => (int) ($line['session_prescription_number'] ?? 1),
+        'prescription_number' => $line['prescription_number'] === null
+            ? null : (int) $line['prescription_number'],
         'party_name' => (string) ($party['display_name'] ?? ''),
         'customer_code' => (string) ($party['customer_code'] ?? ''),
         'status' => (string) $line['status_key'],
@@ -1920,7 +2105,8 @@ function grompil_dispensing_session_lines(int $companyId, string $sessionId, str
 {
     $result = db_query_params(
         'dispensing.session_lines_load',
-        'SELECT line.id, line.party_id, line.status_key, COALESCE(line.caregiver_code, party.caregiver_code) AS caregiver_code,
+        'SELECT line.id, line.party_id, line.session_prescription_number, line.prescription_number,
+                line.status_key, COALESCE(line.caregiver_code, party.caregiver_code) AS caregiver_code,
                 caregiver.name_first AS caregiver_first, caregiver.name_last AS caregiver_last,
                 COALESCE(caregiver.title, \'\') AS caregiver_title,
                 line.posology_text, line.posology_language_code,
