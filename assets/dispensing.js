@@ -792,7 +792,7 @@
         const groupNumber = Number(party.session_prescription_number || 1);
         const groupLines = [...basket.values()].filter((line) => Number(line.party_id) === Number(party.id)
             && Number(line.session_prescription_number || 1) === groupNumber);
-        const lineStatus = groupLines.find((line) => line.status_key)?.status_key;
+        const lineStatus = groupLines.find((line) => line.status)?.status;
         if (lineStatus) return lineStatus;
         const rememberedStatus = partyStatusByGroup.get(partyGroupStatusKey(party.id, groupNumber));
         if (rememberedStatus) return rememberedStatus;
@@ -1897,7 +1897,7 @@
         }
         for (const line of session.lines || []) {
             basket.set(String(line.id), line);
-            rememberPartyGroupStatus(line.party_id, line.session_prescription_number, line.status_key);
+            rememberPartyGroupStatus(line.party_id, line.session_prescription_number, line.status);
             if (line.caregiver_code && !caregiverByParty.has(String(line.party_id))) {
                 setPartyCaregiver(line.party_id, { caregiver_code: line.caregiver_code, name: line.caregiver_name, title: line.caregiver_title || '' });
             }

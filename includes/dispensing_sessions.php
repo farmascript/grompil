@@ -236,21 +236,33 @@ function grompil_dispensing_reserve_line_prescription_numbers(
     string $sessionId,
     ?int $primaryNumber
 ): void {
-    $groups = db_query_params(
+    $groupLines = db_query_params(
         'dispensing.session_prescription_groups_reserve_list',
-        'SELECT session_prescription_number, MIN(prescription_number)::BIGINT AS prescription_number
+        'SELECT session_prescription_number, prescription_number, status_key
          FROM dt_dispensing_lines
          WHERE company_id = $1 AND dispensing_session_id = $2::UUID
-           AND status_key IN (SELECT "key" FROM ft_dd_varia
-                              WHERE list_key = \'dispensing_statuses\' AND COALESCE((info::jsonb ->> \'need_prescription\')::BOOLEAN, FALSE))
-         GROUP BY session_prescription_number
-         ORDER BY session_prescription_number',
+         ORDER BY session_prescription_number, id',
         [$companyId, $sessionId]
     );
+    $prescriptionGroups = [];
+    while ($line = pg_fetch_assoc($groupLines)) {
+        if (!grompil_dispensing_status_requires_caregiver((string) $line['status_key'])) continue;
+        $groupNumber = (int) $line['session_prescription_number'];
+        if (!isset($prescriptionGroups[$groupNumber])) {
+            $prescriptionGroups[$groupNumber] = ['prescription_number' => null];
+        }
+        if ($line['prescription_number'] !== null) {
+            $number = (int) $line['prescription_number'];
+            $currentNumber = $prescriptionGroups[$groupNumber]['prescription_number'];
+            if ($currentNumber === null || $number < $currentNumber) {
+                $prescriptionGroups[$groupNumber]['prescription_number'] = $number;
+            }
+        }
+    }
     $firstUnassigned = true;
     $usedNumbers = [];
-    while ($group = pg_fetch_assoc($groups)) {
-        $number = $group['prescription_number'] === null ? null : (int) $group['prescription_number'];
+    foreach ($prescriptionGroups as $groupNumber => $group) {
+        $number = $group['prescription_number'];
         if ($number === null) {
             if ($firstUnassigned && $primaryNumber !== null && !isset($usedNumbers[$primaryNumber])) {
                 $number = $primaryNumber;
@@ -263,7 +275,7 @@ function grompil_dispensing_reserve_line_prescription_numbers(
             'UPDATE dt_dispensing_lines SET prescription_number = $1
              WHERE company_id = $2 AND dispensing_session_id = $3::UUID
                AND session_prescription_number = $4 AND prescription_number IS NULL',
-            [$number, $companyId, $sessionId, (int) $group['session_prescription_number']]
+            [$number, $companyId, $sessionId, (int) $groupNumber]
         );
         $usedNumbers[$number] = true;
         $firstUnassigned = false;
