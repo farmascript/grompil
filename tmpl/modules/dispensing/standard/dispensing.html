@@ -8,16 +8,12 @@
             <div><strong>@dispense_company@</strong></div>
         </div>
         <nav class="d-flex align-items-center gap-3 small" aria-label="@dispense_title@">
-            <span class="active">@dispense_title@</span>
-            <span class="disabled" aria-disabled="true">@dispense_prescriptions@</span>
             @_dispense_stock_navigation_html@
             @_dispense_orders_navigation_html@
             @_dispense_deliveries_navigation_html@
-            <span class="disabled" aria-disabled="true">@dispense_patient@</span>
             @_dispense_company_admin_dashboard_html@
-            <span class="disabled" aria-disabled="true">@dispense_right_panel@</span>
         </nav>
-        <div class="dispense-user" title="@dispense_employee_title@"><span class="user-avatar">@dispense_employee_initials@</span><span class="badge bg-light text-dark fst-italic">@dispense_employee_role@</span><span>@dispense_employee@</span></div>
+        <div class="dispense-user" title="@dispense_employee_title@"><button class="user-avatar user-avatar-button" type="button" data-account-modal-trigger aria-haspopup="dialog" aria-label="@account_title@">@dispense_employee_initials@</button><span class="badge bg-light text-dark fst-italic">@dispense_employee_role@</span><span>@dispense_employee@</span></div>
     </header>
 
     <section class="dispense-patientbar">
@@ -263,4 +259,10 @@
 </div>
 @_contact_manager_modal_html@
 @_customer_profile_modal_html@
+<div class="modal fade" id="dispensingAccountModal" tabindex="-1" aria-labelledby="dispensingAccountModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable modal-fullscreen-lg-down"><div class="modal-content">
+        <div class="modal-header"><h2 class="modal-title fs-5" id="dispensingAccountModalLabel">@account_title@</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@close@"></button></div>
+        <div class="modal-body p-0"><iframe class="dispense-account-frame" data-account-modal-frame data-src="@_asset_base_href@account.php" title="@account_title@" loading="lazy"></iframe></div>
+    </div></div>
+</div>
 <script src="@_asset_base_href@assets/dispensing.js?v=@asset_version@" defer></script>

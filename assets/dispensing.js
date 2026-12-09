@@ -2,6 +2,16 @@
     const page = document.querySelector('[data-dispense-page]');
     if (!page) return;
 
+    const accountModal = document.getElementById('dispensingAccountModal');
+    const accountModalFrame = accountModal?.querySelector('[data-account-modal-frame]');
+    document.querySelector('[data-account-modal-trigger]')?.addEventListener('click', () => {
+        if (!accountModal || !window.bootstrap?.Modal) return;
+        if (accountModalFrame && !accountModalFrame.getAttribute('src')) {
+            accountModalFrame.setAttribute('src', accountModalFrame.dataset.src || 'account.php');
+        }
+        bootstrap.Modal.getOrCreateInstance(accountModal).show();
+    });
+
     const modal = document.getElementById('patientModal');
     const nationalNumberInput = modal?.querySelector('#patient-national-register-number');
     const birthDateInput = modal?.querySelector('#patient-dob');
