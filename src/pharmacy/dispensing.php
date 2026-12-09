@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-11-12 11:07:02
- * @date_mut: Sun 2026-12-06 18:20:00
+ * @date_mut: Wed 2026-12-09
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -151,6 +151,10 @@ $editingPatientCode = '';
 $openPatientModal = false;
 $duplicatePatientWarning = false;
 $newPatientModalRequested = (string) ($_GET['new_patient'] ?? '') === '1';
+$transferPartyId = filter_var($_POST['transfer_party_id'] ?? null, FILTER_VALIDATE_INT);
+if ($transferPartyId === false || $transferPartyId === null || $transferPartyId < 1) {
+    $transferPartyId = 0;
+}
 if ($newPatientModalRequested) {
     $openPatientModal = true;
 }
@@ -511,6 +515,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             db_query_raw('patients.transaction.commit', 'COMMIT');
             $redirectUrl = 'dispense.php?patient=' . rawurlencode($patientCode)
                 . '&dispense_status=' . rawurlencode($dispenseStatusKey) . '&saved=1';
+            if ($action === 'create_patient' && $transferPartyId > 0) {
+                $redirectUrl .= '&transfer_party_id=' . $transferPartyId;
+            }
             if ($action === 'update_patient') {
                 $redirectUrl .= '&edit=1';
             }
@@ -863,6 +870,7 @@ $patientModalForm = fn_moduleTemplateRender('dispensing', 'dispensing_patient_fo
     'dispense_status_key' => e($dispenseStatusKey),
     'customer_code' => $editingPatientCode,
     'patient_location_id' => (string) ($patientFormValues['location_id'] ?? ''),
+    'transfer_party_id' => (string) $transferPartyId,
     '_patient_form_alert_html' => $patientFormAlertHtml,
     '_customer_addresses_html' => $customerAddressesHtml,
     '_customer_address_type_options_html' => $addressTypeOptionsHtml,
@@ -1289,6 +1297,11 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     'dispense_current_items' => fn_t('dispense_current_items'),
     'dispense_parties_label' => fn_t('dispense_parties_label'),
     'dispense_add_party' => fn_t('dispense_add_party'),
+    'dispense_party_link_title' => fn_t('dispense_party_link_title'),
+    'dispense_party_link_help' => fn_t('dispense_party_link_help'),
+    'dispense_party_link_new_patient' => $customerText('patient_add'),
+    'dispense_party_link_empty' => fn_t('dispense_party_link_empty'),
+    'dispense_party_link_error' => fn_t('dispense_party_link_error'),
     'dispense_session_error' => fn_t('dispense_session_error'),
     'dispense_correction_session_not_empty' => fn_t('dispense_correction_session_not_empty'),
     'dispense_editing_prescription' => fn_t('dispense_editing_prescription'),

@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-11-20 11:24:48
- * @date_mut: Sun 2026-12-06 18:20:00
+ * @date_mut: Wed 2026-12-09
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -362,6 +362,97 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                 'parties' => grompil_dispensing_session_parties($companyId, $sessionId, $walkinTitle),
                 'active_party_id' => $partyId,
                 'lines' => grompil_dispensing_session_lines($companyId, $sessionId, $walkinTitle),
+            ]);
+        }
+
+        if ($action === 'party_lines_reassign') {
+            $sourcePartyId = filter_var($payload['source_party_id'] ?? null, FILTER_VALIDATE_INT);
+            $customerCode = strtoupper(trim((string) ($payload['customer_code'] ?? '')));
+            if ($sourcePartyId === false || $sourcePartyId === null || $sourcePartyId < 1
+                || preg_match('/^[A-Z0-9]{6}$/D', $customerCode) !== 1) {
+                $respond(['error' => 'invalid_party'], 400);
+            }
+            $begin = db_query_params('dispensing.party_lines_reassign_begin', 'BEGIN');
+            if (!$begin) throw new RuntimeException('Could not start party reassignment.');
+            $transactionStarted = true;
+            $sourceResult = db_query_params(
+                'dispensing.party_lines_reassign_source',
+                'SELECT id, party_type, customer_code
+                 FROM dt_dispensing_parties
+                 WHERE id = $1 AND company_id = $2 AND dispensing_session_id = $3::UUID
+                 FOR UPDATE',
+                [$sourcePartyId, $companyId, $sessionId]
+            );
+            $sourceParty = pg_fetch_assoc($sourceResult);
+            if (!$sourceParty || !in_array($sourceParty['party_type'], ['anonymous', 'customer'], true)) {
+                db_query_params('dispensing.party_lines_reassign_rollback_source', 'ROLLBACK');
+                $transactionStarted = false;
+                $respond(['error' => 'party_unavailable'], 404);
+            }
+            $targetPartyId = grompil_dispensing_session_add_customer($companyId, $sessionId, $customerCode);
+            if ($targetPartyId === (int) $sourcePartyId) {
+                db_query_params('dispensing.party_lines_reassign_rollback_same', 'ROLLBACK');
+                $transactionStarted = false;
+                $respond(['error' => 'same_party'], 409);
+            }
+            $sourceLinesResult = db_query_params(
+                'dispensing.party_lines_reassign_lines',
+                'SELECT id, cnk, amp_code, ampp_code, status_key, caregiver_code,
+                        posology_text, posology_language_code, quantity
+                 FROM dt_dispensing_lines
+                 WHERE company_id = $1 AND dispensing_session_id = $2::UUID AND party_id = $3
+                 ORDER BY id FOR UPDATE',
+                [$companyId, $sessionId, (int) $sourcePartyId]
+            );
+            while ($sourceLine = pg_fetch_assoc($sourceLinesResult)) {
+                $targetLineResult = db_query_params(
+                    'dispensing.party_lines_reassign_match',
+                    'SELECT id, quantity
+                     FROM dt_dispensing_lines
+                     WHERE company_id = $1 AND dispensing_session_id = $2::UUID AND party_id = $3
+                       AND cnk = $4 AND amp_code = $5 AND ampp_code = $6 AND status_key = $7
+                       AND caregiver_code IS NOT DISTINCT FROM $8
+                       AND posology_text = $9 AND posology_language_code = $10
+                     FOR UPDATE',
+                    [$companyId, $sessionId, $targetPartyId, $sourceLine['cnk'], $sourceLine['amp_code'],
+                        $sourceLine['ampp_code'], $sourceLine['status_key'], $sourceLine['caregiver_code'],
+                        $sourceLine['posology_text'], $sourceLine['posology_language_code']]
+                );
+                $targetLine = pg_fetch_assoc($targetLineResult);
+                if ($targetLine) {
+                    $mergedQuantity = (int) $targetLine['quantity'] + (int) $sourceLine['quantity'];
+                    if ($mergedQuantity > 999) {
+                        db_query_params('dispensing.party_lines_reassign_rollback_quantity', 'ROLLBACK');
+                        $transactionStarted = false;
+                        $respond(['error' => 'quantity_limit'], 409);
+                    }
+                    db_query_params(
+                        'dispensing.party_lines_reassign_merge',
+                        'UPDATE dt_dispensing_lines SET quantity = $1, updated_at = now()
+                         WHERE id = $2 AND company_id = $3 AND dispensing_session_id = $4::UUID',
+                        [$mergedQuantity, (int) $targetLine['id'], $companyId, $sessionId]
+                    );
+                    db_query_params(
+                        'dispensing.party_lines_reassign_remove_source',
+                        'DELETE FROM dt_dispensing_lines
+                         WHERE id = $1 AND company_id = $2 AND dispensing_session_id = $3::UUID',
+                        [(int) $sourceLine['id'], $companyId, $sessionId]
+                    );
+                } else {
+                    db_query_params(
+                        'dispensing.party_lines_reassign_move',
+                        'UPDATE dt_dispensing_lines SET party_id = $1, updated_at = now()
+                         WHERE id = $2 AND company_id = $3 AND dispensing_session_id = $4::UUID',
+                        [$targetPartyId, (int) $sourceLine['id'], $companyId, $sessionId]
+                    );
+                }
+            }
+            db_query_params('dispensing.party_lines_reassign_commit', 'COMMIT');
+            $transactionStarted = false;
+            $respond([
+                'parties' => grompil_dispensing_session_parties($companyId, $sessionId, $walkinTitle),
+                'lines' => grompil_dispensing_session_lines($companyId, $sessionId, $walkinTitle),
+                'active_party_id' => $targetPartyId,
             ]);
         }
 

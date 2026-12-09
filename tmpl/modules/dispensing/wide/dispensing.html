@@ -246,6 +246,16 @@
         <div class="modal-body">@_dispense_patient_modal_form_html@</div>
     </div></div>
 </div>
+<div class="modal fade" id="dispensingPartyLinkModal" tabindex="-1" aria-labelledby="dispensingPartyLinkModalLabel" aria-hidden="true"
+     data-link-title="@dispense_party_link_title@" data-link-help="@dispense_party_link_help@"
+     data-link-new-patient="@dispense_party_link_new_patient@" data-link-empty="@dispense_party_link_empty@"
+     data-link-error="@dispense_party_link_error@">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <div class="modal-header"><h2 class="modal-title fs-5" id="dispensingPartyLinkModalLabel">@dispense_party_link_title@</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@close@"></button></div>
+        <div class="modal-body"><p class="mb-2" data-party-link-help>@dispense_party_link_help@</p><div class="list-group" data-party-link-options></div><div class="small text-danger mt-2 d-none" data-party-link-error></div></div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">@cancel@</button><button type="button" class="btn btn-primary" data-party-link-new>@dispense_party_link_new_patient@</button></div>
+    </div></div>
+</div>
 <div class="modal fade" id="patientDuplicateWarningModal" tabindex="-1" aria-labelledby="patientDuplicateWarningModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
         <div class="modal-header"><h2 class="modal-title fs-5" id="patientDuplicateWarningModalLabel">@patient_duplicate_warning_title@</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@close@"></button></div>

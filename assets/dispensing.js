@@ -281,6 +281,12 @@
     const summary = document.querySelector('[data-basket-summary]');
     const partySelector = document.querySelector('[data-dispense-parties]');
     const activePartyLabel = document.querySelector('[data-dispense-active-party]');
+    const partyLinkModal = document.getElementById('dispensingPartyLinkModal');
+    const partyLinkOptions = partyLinkModal?.querySelector('[data-party-link-options]');
+    const partyLinkError = partyLinkModal?.querySelector('[data-party-link-error]');
+    const partyLinkNewButton = partyLinkModal?.querySelector('[data-party-link-new]');
+    const patientModalTransferInput = document.querySelector('#patientModal [data-transfer-party-id]');
+    let partyLinkSourceId = 0;
     const publicPriceTotalTemplate = document.querySelector('[data-public-price-total-template]');
     const sessionReferenceLabel = document.querySelector('[data-session-reference]');
     const copySessionButton = document.querySelector('[data-copy-session]');
@@ -1501,17 +1507,100 @@
             ).length;
             const button = document.createElement('button');
             button.type = 'button';
-            button.className = `btn btn-sm ${Number(party.id) === activePartyId ? 'btn-primary' : 'btn-outline-secondary'}`;
+            button.className = `btn btn-sm flex-grow-1 ${Number(party.id) === activePartyId ? 'btn-primary' : 'btn-outline-secondary'}`;
             const partyLabel = party.type === 'anonymous' ? 'NN' : party.name;
             button.textContent = productCount > 0 ? `${partyLabel} (${productCount})` : partyLabel;
             button.title = [party.customer_code, party.type === 'anonymous' ? `NN · ${party.name}` : party.name, String(productCount)].filter(Boolean).join(' · ');
             button.setAttribute('aria-label', button.title);
             button.setAttribute('aria-pressed', Number(party.id) === activePartyId ? 'true' : 'false');
-            button.addEventListener('click', () => activateParty(party.id, true));
-            partySelector.append(button);
+            const option = document.createElement('div');
+            option.className = 'd-flex align-items-center gap-1';
+            if (party.type === 'anonymous') {
+                button.addEventListener('click', () => {
+                    if (productCount > 0) openPartyLinkModal(party.id);
+                    else activateParty(party.id, true);
+                });
+            } else {
+                button.addEventListener('click', () => activateParty(party.id, true));
+            }
+            option.append(button);
+            if (party.type === 'customer') {
+                const linkButton = document.createElement('button');
+                linkButton.type = 'button';
+                linkButton.className = 'btn btn-sm btn-outline-secondary px-2';
+                linkButton.textContent = '↔';
+                linkButton.title = partyLinkModal?.dataset.linkTitle || '';
+                linkButton.setAttribute('aria-label', `${partyLinkModal?.dataset.linkTitle || ''}: ${party.name}`);
+                linkButton.addEventListener('click', () => openPartyLinkModal(party.id));
+                option.append(linkButton);
+            }
+            partySelector.append(option);
         }
         renderActivePartyLabel();
     }
+
+    function openPartyLinkModal(sourcePartyId) {
+        if (!partyLinkModal || !partyLinkOptions || !window.bootstrap?.Modal) return;
+        partyLinkSourceId = Number(sourcePartyId);
+        partyLinkOptions.replaceChildren();
+        if (partyLinkError) {
+            partyLinkError.textContent = '';
+            partyLinkError.classList.add('d-none');
+        }
+        const source = dispensingParties.find((party) => Number(party.id) === partyLinkSourceId);
+        const targets = dispensingParties.filter((party) => party.type === 'customer' && Number(party.id) !== partyLinkSourceId);
+        const help = partyLinkModal.querySelector('[data-party-link-help]');
+        if (help) {
+            const productCount = Array.from(basket.values()).filter((line) => Number(line.party_id) === partyLinkSourceId).length;
+            help.textContent = `${partyLinkModal.dataset.linkHelp || ''}${source ? ` ${source.type === 'anonymous' ? 'NN' : source.name} (${productCount})` : ''}`;
+        }
+        if (!targets.length) {
+            const empty = document.createElement('div');
+            empty.className = 'list-group-item small text-secondary';
+            empty.textContent = partyLinkModal.dataset.linkEmpty || '';
+            partyLinkOptions.append(empty);
+        }
+        for (const target of targets) {
+            const choice = document.createElement('button');
+            choice.type = 'button';
+            choice.className = 'list-group-item list-group-item-action';
+            choice.textContent = target.name || target.customer_code || '';
+            choice.addEventListener('click', async () => {
+                choice.disabled = true;
+                try {
+                    await sessionReady;
+                    const data = await sessionRequest('party_lines_reassign', {
+                        source_party_id: partyLinkSourceId,
+                        customer_code: target.customer_code,
+                    });
+                    dispensingParties = data.parties || dispensingParties;
+                    basket.clear();
+                    for (const line of data.lines || []) basket.set(String(line.id), line);
+                    if (data.active_party_id) {
+                        partyLinkModal.addEventListener('hidden.bs.modal', () => activateParty(data.active_party_id, true), { once: true });
+                    }
+                    bootstrap.Modal.getOrCreateInstance(partyLinkModal).hide();
+                } catch {
+                    choice.disabled = false;
+                    if (partyLinkError) {
+                        partyLinkError.textContent = partyLinkModal.dataset.linkError || '';
+                        partyLinkError.classList.remove('d-none');
+                    }
+                }
+            });
+            partyLinkOptions.append(choice);
+        }
+        bootstrap.Modal.getOrCreateInstance(partyLinkModal).show();
+    }
+
+    partyLinkNewButton?.addEventListener('click', () => {
+        if (!patientModalTransferInput || !modal || !window.bootstrap?.Modal) return;
+        patientModalTransferInput.value = String(partyLinkSourceId);
+        partyLinkModal.addEventListener('hidden.bs.modal', () => {
+            bootstrap.Modal.getOrCreateInstance(modal).show();
+        }, { once: true });
+        bootstrap.Modal.getOrCreateInstance(partyLinkModal).hide();
+    });
 
     function renderActivePartyLabel() {
         if (!activePartyLabel) return;
@@ -1775,6 +1864,24 @@
             basket.set(String(line.id), line);
             if (line.caregiver_code && !caregiverByParty.has(String(line.party_id))) {
                 setPartyCaregiver(line.party_id, { caregiver_code: line.caregiver_code, name: line.caregiver_name, title: line.caregiver_title || '' });
+            }
+        }
+        const transferParameters = new URLSearchParams(window.location.search);
+        const transferPartyId = Number(transferParameters.get('transfer_party_id') || 0);
+        if (Number.isInteger(transferPartyId) && transferPartyId > 0 && page.dataset.patientCode) {
+            try {
+                const reassigned = await sessionRequest('party_lines_reassign', {
+                    source_party_id: transferPartyId,
+                    customer_code: page.dataset.patientCode,
+                });
+                dispensingParties = reassigned.parties || dispensingParties;
+                basket.clear();
+                for (const line of reassigned.lines || []) basket.set(String(line.id), line);
+                transferParameters.delete('transfer_party_id');
+                const query = transferParameters.toString();
+                window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+            } catch {
+                showSessionError(partyLinkModal?.dataset.linkError || page.dataset.textSessionError || '');
             }
         }
         if (session.status_key && Array.from(dispenseStatusSelect?.options || []).some((option) => option.value === session.status_key)) {
