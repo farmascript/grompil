@@ -780,6 +780,25 @@
     let dispensingSessionId = '';
     let dispensingParties = [];
     let activePartyId = 0;
+    const partyStatusByGroup = new Map();
+    const partyGroupStatusKey = (partyId, groupNumber) => `${Number(partyId)}:${Number(groupNumber)}`;
+    const rememberPartyGroupStatus = (partyId, groupNumber, statusKey) => {
+        if (Number(partyId) > 0 && Number(groupNumber) > 0 && statusKey) {
+            partyStatusByGroup.set(partyGroupStatusKey(partyId, groupNumber), statusKey);
+        }
+    };
+    const statusForParty = (party) => {
+        if (!party) return 'free_sale';
+        const groupNumber = Number(party.session_prescription_number || 1);
+        const groupLines = [...basket.values()].filter((line) => Number(line.party_id) === Number(party.id)
+            && Number(line.session_prescription_number || 1) === groupNumber);
+        const lineStatus = groupLines.find((line) => line.status_key)?.status_key;
+        if (lineStatus) return lineStatus;
+        const rememberedStatus = partyStatusByGroup.get(partyGroupStatusKey(party.id, groupNumber));
+        if (rememberedStatus) return rememberedStatus;
+        if (party.type === 'anonymous') return 'free_sale';
+        return party.caregiver_code || caregiverByParty.has(String(party.id)) ? 'prescription' : 'free_sale';
+    };
     const updatePatientHomePharmacistIndicator = (customerCode, isHomePharmacist) => {
         const patientName = document.querySelector('[data-patient-display-name]');
         if (!patientName || patientName.dataset.customerCode !== customerCode) return;
@@ -1351,6 +1370,7 @@
                 start_new_group: startNewGroup,
             });
             dispensingParties = updated.parties || dispensingParties;
+            rememberPartyGroupStatus(activePartyId, updated.session_prescription_number, statusKey);
             lastPersistedDispenseStatus = statusKey;
             renderActivePartyLabel();
         } catch {
@@ -1412,6 +1432,7 @@
             try {
                 const updated = await sessionRequest('prescription_group_start', { party_id: activePartyId });
                 dispensingParties = updated.parties || dispensingParties;
+                rememberPartyGroupStatus(activePartyId, updated.session_prescription_number, dispenseStatusSelect?.value || 'prescription');
                 renderPartySelector();
                 renderBasket();
             } catch {
@@ -1630,6 +1651,10 @@
         prescriptionGroupLabel.textContent = `R${Number(party?.session_prescription_number || 1)}`;
         activePartyLabel.replaceChildren();
         if (isAnonymous) {
+            const anonymousName = document.createElement('span');
+            anonymousName.className = 'dispense-active-party-name';
+            anonymousName.textContent = 'NN';
+            identityGroup.append(anonymousName);
             identityGroup.append(statusLabel, prescriptionGroupLabel);
         } else {
             const patientName = document.createElement('span');
@@ -1693,6 +1718,12 @@
         page.dataset.patientCode = party.customer_code || '';
         page.dataset.patientName = party.name || party.customer_code || '';
         page.dataset.patientDeceased = party.is_deceased ? 'true' : 'false';
+        const selectedPartyStatus = statusForParty(party);
+        if (dispenseStatusSelect && Array.from(dispenseStatusSelect.options).some((option) => option.value === selectedPartyStatus)) {
+            dispenseStatusSelect.value = selectedPartyStatus;
+            lastPersistedDispenseStatus = selectedPartyStatus;
+            page.dataset.dispenseStatus = selectedPartyStatus;
+        }
         hideSuggestions();
         const currentName = document.querySelector('.dispense-selected-patient');
         const patientDetails = document.querySelector('.dispense-patientbar .dispensing-patient-metadata');
@@ -1866,6 +1897,7 @@
         }
         for (const line of session.lines || []) {
             basket.set(String(line.id), line);
+            rememberPartyGroupStatus(line.party_id, line.session_prescription_number, line.status_key);
             if (line.caregiver_code && !caregiverByParty.has(String(line.party_id))) {
                 setPartyCaregiver(line.party_id, { caregiver_code: line.caregiver_code, name: line.caregiver_name, title: line.caregiver_title || '' });
             }
