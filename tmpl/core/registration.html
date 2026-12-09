@@ -30,7 +30,6 @@
                 <div @_registration_content_hidden@>
                 <form method="post" action="register.php?c=@company_slug@" autocomplete="on">
                     @_csrf_field_html@
-                    <input type="hidden" name="country_code" value="BE">
                     <fieldset class="mb-3">
                         <legend class="form-label">
                             @account_type@
@@ -75,7 +74,6 @@
                             @acronym_help@
                         </div>
                     </div>
-                    @_address_fields_html@
                     <div class="mb-3">
                         <label class="form-label" for="password">
                             @password@
@@ -95,7 +93,7 @@
                 </div>
             </section>
         </main>
-        @_cookie_footer_html@ <script src="@_asset_base_href@assets/language-selector.js"></script><script src="@_asset_base_href@assets/address-lookup.js?v=14"></script><script src="@_asset_base_href@assets/cookie-footer.js?v=3"></script>
+        @_cookie_footer_html@ <script src="@_asset_base_href@assets/language-selector.js"></script><script src="@_asset_base_href@assets/cookie-footer.js?v=3"></script>
     </body>
 </html>
 

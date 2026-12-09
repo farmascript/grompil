@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-10-14 21:15:50
- * @date_mut: Thu 2026-12-03
+ * @date_mut: Wed 2026-12-09
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -44,19 +44,6 @@ $lastName = trim((string) ($_POST['name_last'] ?? ''));
 $name = trim($firstName . ' ' . $lastName);
 $email = strtolower(trim((string) ($_POST['email'] ?? '')));
 $acronym = trim((string) ($_POST['acronym'] ?? ''));
-$address = [
-    'street' => trim((string) ($_POST['street'] ?? '')),
-    'house_number' => trim((string) ($_POST['house_number'] ?? '')),
-    'box_number' => trim((string) ($_POST['box_number'] ?? '')),
-    'postal_code' => trim((string) ($_POST['postal_code'] ?? '')),
-    'city' => trim((string) ($_POST['city'] ?? '')),
-    'country_code' => strtoupper(trim((string) ($_POST['country_code'] ?? 'BE'))),
-    'address_reference_id' => trim((string) ($_POST['address_reference_id'] ?? '')),
-    'lambert72_x' => grompil_address_coordinate($_POST['lambert72_x'] ?? '', -1000000, 1000000, 3) ?? '',
-    'lambert72_y' => grompil_address_coordinate($_POST['lambert72_y'] ?? '', -1000000, 1000000, 3) ?? '',
-    'wgs84_latitude' => grompil_address_coordinate($_POST['wgs84_latitude'] ?? '', -90, 90, 7) ?? '',
-    'wgs84_longitude' => grompil_address_coordinate($_POST['wgs84_longitude'] ?? '', -180, 180, 7) ?? '',
-];
 $accountType = (string) ($_POST['account_type'] ?? 'customer');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -78,12 +65,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         && filter_var($email, FILTER_VALIDATE_EMAIL)
         && strlen($email) <= 254
         && (function_exists('mb_strlen') ? mb_strlen($acronym) : strlen($acronym)) <= 80
-        && (function_exists('mb_strlen') ? mb_strlen($address['street']) : strlen($address['street'])) <= 160
-        && strlen($address['house_number']) <= 32 && strlen($address['box_number']) <= 32
-        && strlen($address['postal_code']) <= 20
-        && (function_exists('mb_strlen') ? mb_strlen($address['city']) : strlen($address['city'])) <= 100
-        && preg_match('/^[A-Z]{2}$/', $address['country_code']) === 1
-        && grompil_address_selection_allowed($address, isset($_POST['manual_address_without_coordinates']))
         && !preg_match('/[\x00-\x1F\x7F]/', $acronym)
         && grompil_password_is_sane((string) ($_POST['password'] ?? ''))
         && hash_equals((string) ($_POST['password'] ?? ''), (string) ($_POST['password_confirm'] ?? ''));
@@ -145,10 +126,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         (string) $createdUser['user_code'],
                         (int) $registrationCompany['id'],
                         $email
-                    ) && grompil_save_user_primary_address(
-                        (string) $createdUser['user_code'],
-                        (int) $registrationCompany['id'],
-                        $address
                     );
                 } catch (GrompilDatabaseQueryException) {
                     $registerQuery('register.rollback_contact_failure', 'ROLLBACK');
@@ -237,27 +214,6 @@ echo fn_templateRender('registration.html', [
     '_message_html' => $message,
     '_csrf_field_html' => csrf_field(),
     '_cookie_footer_html' => fn_templateRender('cookie_footer.html'),
-    '_address_fields_html' => fn_templateRender('address_fields.html', [
-        'address_prefix' => 'register-address',
-        'address_autosave' => '0',
-        'address_lookup_flow_help' => fn_t('address_lookup_flow_help'),
-        'address_lookup_no_results' => fn_t('address_lookup_no_results'),
-        'address_postal_reminder' => fn_t('address_postal_reminder'),
-        'address_select_required' => fn_t('address_select_required'),
-        'address_manual_prompt' => fn_t('address_manual_prompt'),
-        'address_manual_required' => fn_t('address_manual_required'),
-        'address_manual_confirm' => fn_t('address_manual_confirm'),
-        'address_country_code_value' => $address['country_code'],
-        'address_reference_id_value' => $address['address_reference_id'],
-        'lambert72_x_value' => $address['lambert72_x'], 'lambert72_y_value' => $address['lambert72_y'],
-        'wgs84_latitude_value' => $address['wgs84_latitude'], 'wgs84_longitude_value' => $address['wgs84_longitude'],
-        'street_reference_id_value' => '',
-        'street_value' => $address['street'],
-        'house_number_value' => $address['house_number'],
-        'box_number_value' => $address['box_number'],
-        'postal_code_value' => $address['postal_code'],
-        'city_value' => $address['city'],
-    ]),
     'company_slug' => (string) $registrationCompany['slug'],
     'login_link' => 'login.php?c=' . rawurlencode((string) $registrationCompany['slug']),
     '_language_selector_html' => fn_languageSelector(),
