@@ -102,11 +102,10 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
             'lines' => $group['lines'] ?? [],
         ]];
         foreach ($prescriptionGroups as $prescriptionGroup) {
-            $prescriptionLabel = 'R' . (int) ($prescriptionGroup['session_number'] ?? 1);
-            if (($prescriptionGroup['prescription_number'] ?? null) !== null) {
-                $prescriptionLabel .= ' · #' . (string) $prescriptionGroup['prescription_number'];
+            $prescriptionNumber = $prescriptionGroup['prescription_number'] ?? null;
+            if ($prescriptionNumber !== null) {
+                $add('#' . (string) $prescriptionNumber, 9, true);
             }
-            $add($prescriptionLabel, 9, true);
             foreach (($prescriptionGroup['lines'] ?? []) as $line) {
             $quantity = (int) ($line['quantity'] ?? 0);
             $productName = strtoupper($language) === 'FR'
