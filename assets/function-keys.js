@@ -51,8 +51,15 @@
             let url;
             try { url = new URL(raw, window.location.href); } catch { return; }
             if (!['http:', 'https:'].includes(url.protocol)) return;
-            if (config.new_tab !== false) window.open(url.href, '_blank', 'noopener,noreferrer');
-            else window.location.assign(url.href);
+            if (config.new_tab !== false) {
+                const openedWindow = window.open('about:blank', '_blank');
+                if (openedWindow) {
+                    openedWindow.opener = null;
+                    openedWindow.location.href = url.href;
+                } else {
+                    window.location.assign(url.href);
+                }
+            } else window.location.assign(url.href);
             return;
         }
         if (action === 'focus_element' || action === 'click_element') {

@@ -3326,7 +3326,13 @@
                 }
                 if (!['http:', 'https:'].includes(destination.protocol)) return;
                 if (actionConfig.new_tab !== false) {
-                    window.open(destination.href, '_blank', 'noopener,noreferrer');
+                    const openedWindow = window.open('about:blank', '_blank');
+                    if (openedWindow) {
+                        openedWindow.opener = null;
+                        openedWindow.location.href = destination.href;
+                    } else {
+                        window.location.assign(destination.href);
+                    }
                 } else {
                     window.location.assign(destination.href);
                 }
