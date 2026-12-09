@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-10-14 21:01:27
- * @date_mut: Wed 2026-12-02
+ * @date_mut: Wed 2026-12-09
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -988,7 +988,7 @@ function page_end(): void
         . '</div></footer>';
     echo fn_templateRender('cookie_footer.html');
     if ($functionKeyBarHtml !== '' && $functionKeyModule !== 'dispense.php') {
-        echo '<script src="' . e(fn_appBaseHref() . 'assets/function-keys.js?v=2') . '"></script>';
+        echo '<script src="' . e(fn_appBaseHref() . 'assets/function-keys.js?v=' . rawurlencode(fn_appVersion())) . '"></script>';
     }
     echo fn_templateRender('html_foot.html');
 }
