@@ -113,6 +113,7 @@
             responsive.className = 'table-responsive';
             const table = document.createElement('table');
             table.className = 'table table-sm table-striped table-hover align-middle mb-0 dispensing-history-lines';
+            if (!showRecipientColumn) table.classList.add('dispensing-history-lines--single-recipient');
             const columnGroup = document.createElement('colgroup');
             for (let index = 0; index < (showRecipientColumn ? 4 : 3); index += 1) {
                 columnGroup.append(document.createElement('col'));
