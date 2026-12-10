@@ -60,3 +60,4 @@
 
 .dispense-page .dispense-columns{grid-template-columns:minmax(155px,.49fr) minmax(380px,1.45fr) minmax(120px,.35fr)}@media(max-width:1050px){.dispense-page .dispense-columns{grid-template-columns:minmax(155px,.455fr) minmax(350px,1.35fr)}}.user-avatar-button{padding:0;border:0;font:inherit;cursor:pointer}.user-avatar-button:hover,.user-avatar-button:focus-visible{outline:2px solid #8bd5ff;outline-offset:2px}.dispense-account-frame{display:block;width:100%;height:75vh;min-height:32rem;border:0;background:#fff}
 .dispense-session-expiry{color:#d9e8ef;font-size:.72rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dispensing-caregiver-results-slot{height:6rem;margin-top:.25rem;overflow-y:auto;overscroll-behavior:contain}

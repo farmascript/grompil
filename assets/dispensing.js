@@ -1249,6 +1249,7 @@
         if (!searchInput || !resultsElement) return;
         let timer = 0;
         let requestSequence = 0;
+        let requestController = null;
         let activeIndex = -1;
         const hide = () => {
             resultsElement.replaceChildren();
@@ -1263,15 +1264,22 @@
                 onSelect(null);
             }
             window.clearTimeout(timer);
+            requestController?.abort();
+            requestController = null;
             const sequence = ++requestSequence;
             if (query.length < 3) return;
             const runSearch = async () => {
                 try {
+                    requestController = new AbortController();
                     const url = new URL(page.dataset.caregiverEndpoint, window.location.href);
                     const isRizivNumber = /^\d{11,13}$/.test(query);
                     url.searchParams.set('q', isRizivNumber ? query.slice(0, 11) : query);
                     if (isRizivNumber) url.searchParams.set('riziv', '1');
-                    const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+                    const response = await fetch(url, {
+                        headers: { Accept: 'application/json' },
+                        credentials: 'same-origin',
+                        signal: requestController.signal,
+                    });
                     const data = await response.json();
                     if (sequence !== requestSequence) return;
                     const matches = (data.results || []).filter((caregiver) => ['physician', 'dentist'].includes(caregiver.type_key));
@@ -1336,14 +1344,10 @@
                     resultsElement.classList.remove('d-none');
                     searchInput.setAttribute('aria-expanded', 'true');
                 } catch {
-                    hide();
+                    if (sequence === requestSequence) hide();
                 }
             };
-            if (/^\d{11,13}$/.test(query)) {
-                void runSearch();
-            } else {
-                timer = window.setTimeout(runSearch, 220);
-            }
+            timer = window.setTimeout(runSearch, 500);
         });
         searchInput.addEventListener('keydown', (event) => {
             const options = Array.from(resultsElement.querySelectorAll('button'));
