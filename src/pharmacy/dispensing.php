@@ -746,7 +746,8 @@ if ($rememberMeExpiry !== false && $rememberMeExpiry > time()) {
     $remainingMinutes = intdiv($remainingSeconds % 3600, 60);
     $countdownTime = sprintf('%02d:%02d%s', $remainingHours, $remainingMinutes, fn_t('dispense_hour_suffix'));
     $countdownTemplate = fn_t('dispense_session_ends_in');
-    $rememberMeCountdownHtml = '<span class="dispense-session-expiry" data-remember-me-countdown data-expires-at="'
+    $rememberMeCountdownHtml = fn_dokuwikiIcon('users', '791534')
+        . '<span class="dispense-session-expiry" data-remember-me-countdown data-expires-at="'
         . (int) $rememberMeExpiry . '" data-template="' . e($countdownTemplate) . '" data-hour-suffix="'
         . e(fn_t('dispense_hour_suffix')) . '">'
         . e(str_replace('{time}', $countdownTime, $countdownTemplate)) . '</span>';
