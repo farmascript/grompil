@@ -901,7 +901,16 @@
     let pendingSessionCaregiver = null;
     let timer = 0;
     let requestController = null;
+    let productSearchRequestId = 0;
     let activeSuggestionIndex = -1;
+
+    function invalidateProductSearchRequest() {
+        productSearchRequestId += 1;
+        window.clearTimeout(timer);
+        timer = 0;
+        requestController?.abort();
+        requestController = null;
+    }
 
     const sessionStorageKey = `grompil-dispensing-${page.dataset.sessionCompany || '0'}-${page.dataset.sessionUser || 'user'}`;
     const withdrawnFilterStorageKey = () => `${sessionStorageKey}-${dispensingSessionId}-include-revoked`;
@@ -1799,6 +1808,7 @@
     function activateParty(partyId, promptForPrescriber = false) {
         const party = dispensingParties.find((item) => Number(item.id) === Number(partyId));
         if (!party) return;
+        invalidateProductSearchRequest();
         activePartyId = Number(party.id);
         if (party.type === 'customer' && pendingSessionCaregiver && !caregiverByParty.has(String(activePartyId))) {
             setPartyCaregiver(activePartyId, pendingSessionCaregiver);
@@ -3265,6 +3275,8 @@
         const status = dispenseStatusSelect.value || 'prescription';
         const freeDispensing = status === 'free_sale';
         const patientDeceased = page.dataset.patientDeceased === 'true';
+        invalidateProductSearchRequest();
+        hideSuggestions();
         page.dataset.dispenseStatus = status;
         page.dataset.dispenseMode = freeDispensing ? 'walk_in' : 'patient';
         dispenseStatusSelect.disabled = patientDeceased;
@@ -3462,8 +3474,7 @@
     }
 
     input.addEventListener('input', () => {
-        window.clearTimeout(timer);
-        if (requestController) requestController.abort();
+        invalidateProductSearchRequest();
         const typedQuery = input.value.trim();
         const { query, quantity } = parseProductSearchQuantity(typedQuery);
         if (query.length < Number(page.dataset.minChars || 3)) {
@@ -3471,23 +3482,32 @@
             return;
         }
         timer = window.setTimeout(async () => {
+            const requestId = ++productSearchRequestId;
+            const requestStatus = page.dataset.dispenseStatus || 'free_sale';
+            const requestMode = page.dataset.dispenseMode || 'patient';
+            const requestPatientCode = page.dataset.patientCode || '';
+            const isCurrentRequest = () => requestId === productSearchRequestId
+                && input.value.trim() === typedQuery
+                && page.dataset.dispenseStatus === requestStatus
+                && page.dataset.dispenseMode === requestMode
+                && (page.dataset.patientCode || '') === requestPatientCode;
             requestController = new AbortController();
             try {
                 const url = new URL(page.dataset.productEndpoint, window.location.href);
                 url.searchParams.set('product_suggest', '1');
                 url.searchParams.set('q', query);
-                url.searchParams.set('mode', page.dataset.dispenseMode || 'patient');
-                url.searchParams.set('dispense_status', page.dataset.dispenseStatus || 'free_sale');
+                url.searchParams.set('mode', requestMode);
+                url.searchParams.set('dispense_status', requestStatus);
                 url.searchParams.set('include_revoked', withdrawnToggle?.checked ? '1' : '0');
                 url.searchParams.set('chem_only', chemOnlyToggle?.checked ? '1' : '0');
                 url.searchParams.set('nonzero_stock_only', nonZeroStockToggle?.checked ? '1' : '0');
-                if (page.dataset.dispenseMode === 'patient' && page.dataset.patientCode) {
-                    url.searchParams.set('patient', page.dataset.patientCode);
+                if (requestMode === 'patient' && requestPatientCode) {
+                    url.searchParams.set('patient', requestPatientCode);
                 }
                 const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: requestController.signal });
                 if (!response.ok) throw new Error('search_failed');
                 const data = await response.json();
-                if (input.value.trim() !== typedQuery) return;
+                if (!isCurrentRequest()) return;
                 const exactProduct = exactIdentifierProduct(data, query);
                 if (exactProduct) {
                     addProduct(exactProduct, quantity);
@@ -3495,7 +3515,7 @@
                 }
                 showResults(data, quantity);
             } catch (error) {
-                if (error.name === 'AbortError') return;
+                if (error.name === 'AbortError' || !isCurrentRequest()) return;
                 suggestions.replaceChildren();
                 const message = document.createElement('div');
                 message.className = 'list-group-item text-danger small';
