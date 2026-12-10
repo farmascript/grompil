@@ -578,6 +578,8 @@
                 addButton.type = 'button';
                 addButton.textContent = patientInput?.dataset.patientAddLabel || '';
                 addButton.setAttribute('aria-haspopup', 'dialog');
+                addButton.setAttribute('data-bs-toggle', 'modal');
+                addButton.setAttribute('data-bs-target', '#patientModal');
                 addButton.addEventListener('click', () => {
                     if (modal && window.bootstrap?.Modal) {
                         bootstrap.Modal.getOrCreateInstance(modal).show();
