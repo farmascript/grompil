@@ -96,6 +96,9 @@
             const recipientNames = [...new Set(sessionRows.map((item) => String(item.party_name || '').trim()).filter(Boolean))];
             const showRecipientColumn = recipientNames.length !== 1;
             if (!showRecipientColumn) {
+                const recipientLabel = document.createElement('span');
+                recipientLabel.textContent = 'patient: ';
+                header.append(recipientLabel);
                 const recipient = document.createElement('strong');
                 appendHighlightedText(recipient, recipientNames[0]);
                 header.append(recipient);
