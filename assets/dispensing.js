@@ -1292,6 +1292,9 @@
                             if (hasManageAccess) {
                                 const manageUrl = new URL(searchInput.dataset.manageUrl, window.location.href);
                                 manageUrl.searchParams.set('new_for_dispense', '1');
+                                if (/^\d{11,13}$/.test(query)) {
+                                    manageUrl.searchParams.set('return_riziv', query.slice(0, 11));
+                                }
                                 if (searchInput === newPrescriptionCaregiverInput) {
                                     manageUrl.searchParams.set('return_to_dispense', '1');
                                     if (pendingPrescriptionStatusKey) {
