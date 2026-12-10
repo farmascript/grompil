@@ -107,11 +107,12 @@ key. Store external identifiers separately because a caregiver can have more
 than one identifier or competence code and these can change over time. Keep
 the identifier type/issuer, source, validity and verification information.
 
-RIZIV numbers are canonically 11 digits. When a number is scanned, accept 11
-to 13 consecutive digits and use only the first 11. Some scanner
-configurations append one or two numeric artefacts; those trailing digits have
-no meaning and must not be used for lookup, validation, or storage. Validate
-the check digits against the canonical 11-digit number.
+RIZIV numbers are canonically 11 digits. When a number is scanned or entered
+in a caregiver lookup, accept 11 to 13 consecutive digits and use only the
+first 11. Some scanner configurations append one or two numeric artefacts;
+those trailing digits have no meaning and must not be used for lookup,
+validation, or storage. Validate the check digits against the canonical
+11-digit number.
 
 Caregiver identity is shared, while contact and address details can be either
 shared or company-specific. Use caregiver-owned detail tables following the

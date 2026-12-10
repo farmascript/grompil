@@ -1249,13 +1249,15 @@
                 delete searchInput.dataset.selectedCode;
                 onSelect(null);
             }
-            if (query.length < 3) return;
             window.clearTimeout(timer);
-            timer = window.setTimeout(async () => {
-                const sequence = ++requestSequence;
+            const sequence = ++requestSequence;
+            if (query.length < 3) return;
+            const runSearch = async () => {
                 try {
                     const url = new URL(page.dataset.caregiverEndpoint, window.location.href);
-                    url.searchParams.set('q', query);
+                    const isRizivNumber = /^\d{11,13}$/.test(query);
+                    url.searchParams.set('q', isRizivNumber ? query.slice(0, 11) : query);
+                    if (isRizivNumber) url.searchParams.set('riziv', '1');
                     const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
                     const data = await response.json();
                     if (sequence !== requestSequence) return;
@@ -1320,7 +1322,12 @@
                 } catch {
                     hide();
                 }
-            }, 220);
+            };
+            if (/^\d{11,13}$/.test(query)) {
+                void runSearch();
+            } else {
+                timer = window.setTimeout(runSearch, 220);
+            }
         });
         searchInput.addEventListener('keydown', (event) => {
             const options = Array.from(resultsElement.querySelectorAll('button'));
