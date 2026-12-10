@@ -1725,6 +1725,13 @@
             patientName.textContent = party.name || party.customer_code || '';
             identityGroup.append(patientName, statusLabel, prescriptionGroupLabel);
         }
+        const activeCaregiver = caregiverByParty.get(String(activePartyId));
+        if (activeCaregiver?.name) {
+            const caregiverLabel = document.createElement('span');
+            caregiverLabel.className = 'dispense-prescription-group__caregiver';
+            caregiverLabel.textContent = [activeCaregiver.name, activeCaregiver.title].filter(Boolean).join(' · ');
+            identityGroup.append(caregiverLabel);
+        }
         const addPartyButton = document.createElement('button');
         addPartyButton.type = 'button';
         addPartyButton.className = 'btn btn-sm btn-outline-success';
@@ -2172,30 +2179,6 @@
             td.textContent = t.empty;
             tr.append(td);
             rows.append(tr);
-            const activeParty = dispensingParties.find((party) => Number(party.id) === activePartyId);
-            const activePrescriptionNumber = Number(activeParty?.session_prescription_number || 0);
-            if (activePrescriptionNumber > 0) {
-                const groupRow = document.createElement('tr');
-                groupRow.className = 'dispense-prescription-group dispense-prescription-group--empty';
-                const groupCell = document.createElement('th');
-                groupCell.colSpan = 9;
-                groupCell.scope = 'row';
-                const groupContent = document.createElement('div');
-                groupContent.className = 'dispense-prescription-group__content';
-                const groupLabel = document.createElement('span');
-                groupLabel.textContent = `R${activePrescriptionNumber}`;
-                groupContent.append(groupLabel);
-                const caregiver = caregiverByParty.get(String(activePartyId));
-                if (caregiver?.name) {
-                    const caregiverLabel = document.createElement('span');
-                    caregiverLabel.className = 'dispense-prescription-group__caregiver';
-                    caregiverLabel.textContent = [caregiver.name, caregiver.title].filter(Boolean).join(' · ');
-                    groupContent.append(caregiverLabel);
-                }
-                groupCell.append(groupContent);
-                groupRow.append(groupCell);
-                rows.append(groupRow);
-            }
             summary.textContent = t.empty;
             return;
         }
@@ -2229,7 +2212,8 @@
             const productWithCaregiver = prescriptionProducts.find((product) => product.caregiver_name);
             const groupCaregiver = productWithCaregiver
                 ? { name: productWithCaregiver.caregiver_name, title: productWithCaregiver.caregiver_title || '' }
-                : (prescriptionNumber === activePrescriptionNumber ? caregiverByParty.get(String(activePartyId)) : null);
+                : (prescriptionProducts.length > 0 && prescriptionNumber === activePrescriptionNumber
+                    ? caregiverByParty.get(String(activePartyId)) : null);
             if (groupCaregiver?.name) {
                 const caregiverLabel = document.createElement('span');
                 caregiverLabel.className = 'dispense-prescription-group__caregiver';
