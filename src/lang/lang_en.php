@@ -1198,6 +1198,7 @@ $arrSubst = array (
   'dispensing_prescription_keep_caregiver' => 'Keep {name} as the prescriber for this prescription.',
   'dispensing_prescription_choose_caregiver' => 'Select a physician or dentist for this prescription.',
   'dispensing_prescription_start' => 'Start new prescription',
+  'dispensing_return_to_prescription' => 'Return to this prescription',
   'dispensing_prescriber_required_title' => 'Select prescriber',
   'dispensing_prescriber_continue' => 'Continue with prescription',
   'dispensing_prescriber_add' => 'Add prescriber',

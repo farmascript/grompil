@@ -1198,6 +1198,7 @@ $arrSubst = array (
   'dispensing_prescription_keep_caregiver' => 'Verordner {name} für dieses Rezept beibehalten.',
   'dispensing_prescription_choose_caregiver' => 'Wählen Sie einen Arzt oder Zahnarzt für dieses Rezept.',
   'dispensing_prescription_start' => 'Neues Rezept beginnen',
+  'dispensing_return_to_prescription' => 'Zu diesem Rezept zurückkehren',
   'dispensing_prescriber_required_title' => 'Verordnende Person auswählen',
   'dispensing_prescriber_continue' => 'Mit dem Rezept fortfahren',
   'dispensing_prescriber_add' => 'Verordnende Person hinzufügen',

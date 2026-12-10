@@ -453,6 +453,37 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             ]);
         }
 
+        if ($action === 'prescription_group_select') {
+            $partyId = filter_var($payload['party_id'] ?? null, FILTER_VALIDATE_INT);
+            $groupNumber = filter_var($payload['session_prescription_number'] ?? null, FILTER_VALIDATE_INT);
+            if ($partyId === false || $partyId === null || $partyId < 1
+                || $groupNumber === false || $groupNumber === null || $groupNumber < 1) {
+                $respond(['error' => 'invalid_prescription_group'], 400);
+            }
+            $updatedParty = db_query_params(
+                'dispensing.session_prescription_group_select',
+                'UPDATE dt_dispensing_parties party
+                 SET session_prescription_number = $1
+                 WHERE party.company_id = $2 AND party.dispensing_session_id = $3::UUID AND party.id = $4
+                   AND EXISTS (
+                       SELECT 1 FROM dt_dispensing_lines line
+                       WHERE line.company_id = party.company_id
+                         AND line.dispensing_session_id = party.dispensing_session_id
+                         AND line.party_id = party.id
+                         AND line.session_prescription_number = $1
+                   )
+                 RETURNING party.id',
+                [$groupNumber, $companyId, $sessionId, $partyId]
+            );
+            if (pg_num_rows($updatedParty) !== 1) {
+                $respond(['error' => 'prescription_group_unavailable'], 409);
+            }
+            $respond([
+                'session_prescription_number' => $groupNumber,
+                'parties' => grompil_dispensing_session_parties($companyId, $sessionId, $walkinTitle),
+            ]);
+        }
+
         if ($action === 'last_patient') {
             $result = db_query_params(
                 'dispensing.session_last_patient',

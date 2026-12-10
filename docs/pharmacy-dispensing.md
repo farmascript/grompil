@@ -39,6 +39,8 @@ Scanned caregiver identifiers containing 11 to 13 digits are treated as RIZIV nu
 
 When a remembered login is active, the session-expiry message in the dispensing header is preceded by a DokuWiki help icon linking to the `users` page ID `791534`.
 
+Each displayed session prescription group can be reactivated from its divider in the dispensing list. Switching back restores that group's status and prescriber so additional products are attached to the correct R-number.
+
 ## Existing databases
 
 For an existing database, back it up, deploy the application files, then run `migrations/20261112-090000_patient_records.sql` if it has not already been run, followed by `migrations/20261112-160000_customer_company_classification.sql` as the database owner. Then run the matching environment grant file (`schema_grant_local.sql`, `schema_grant_test.sql`, or `schema_grant_production.sql`) so the application role has access under the renamed table names. Both migrations are transactional and preserve existing customer/address/audit data; all existing companies are initially classified as pharmacies. The full `schema.sql` is for initial database creation and defines the same current structure.

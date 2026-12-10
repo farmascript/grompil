@@ -1198,6 +1198,7 @@ $arrSubst = array (
   'dispensing_prescription_keep_caregiver' => 'Arts {name} behouden voor dit voorschrift.',
   'dispensing_prescription_choose_caregiver' => 'Selecteer een arts of tandarts voor dit voorschrift.',
   'dispensing_prescription_start' => 'Nieuw voorschrift starten',
+  'dispensing_return_to_prescription' => 'Terug naar dit voorschrift',
   'dispensing_prescriber_required_title' => 'Voorschrijver kiezen',
   'dispensing_prescriber_continue' => 'Doorgaan met voorschrift',
   'dispensing_prescriber_add' => 'Voorschrijver toevoegen',

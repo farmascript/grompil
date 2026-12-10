@@ -808,6 +808,7 @@
         prescriptionKeepCaregiver: page.dataset.textPrescriptionKeepCaregiver,
         prescriptionChooseCaregiver: page.dataset.textPrescriptionChooseCaregiver,
         prescriptionStart: page.dataset.textPrescriptionStart,
+        returnToPrescription: page.dataset.textReturnToPrescription,
         productCount: page.dataset.textProductCount,
         discardConfirm: page.dataset.textDiscardConfirm,
         historyTitle: page.dataset.textHistoryTitle,
@@ -920,6 +921,17 @@
         });
         saveCaregiverDefaults();
         if (Number(partyId) === activePartyId) renderActivePartyLabel();
+    }
+
+    function caregiverForPartyGroup(partyId, groupNumber) {
+        const line = [...basket.values()].find((item) => Number(item.party_id) === Number(partyId)
+            && Number(item.session_prescription_number || 1) === Number(groupNumber)
+            && item.caregiver_code);
+        return line ? {
+            caregiver_code: String(line.caregiver_code),
+            name: String(line.caregiver_name || ''),
+            title: String(line.caregiver_title || ''),
+        } : null;
     }
 
     async function handleScannedRiziv(rizivNumber) {
@@ -1725,7 +1737,9 @@
             patientName.textContent = party.name || party.customer_code || '';
             identityGroup.append(patientName, statusLabel, prescriptionGroupLabel);
         }
-        const activeCaregiver = caregiverByParty.get(String(activePartyId));
+        const activeGroupNumber = Number(party?.session_prescription_number || 1);
+        const activeCaregiver = caregiverForPartyGroup(activePartyId, activeGroupNumber)
+            || caregiverByParty.get(String(activePartyId));
         if (activeCaregiver?.name) {
             const caregiverLabel = document.createElement('span');
             caregiverLabel.className = 'dispense-prescription-group__caregiver';
@@ -2219,6 +2233,46 @@
                 caregiverLabel.className = 'dispense-prescription-group__caregiver';
                 caregiverLabel.textContent = [groupCaregiver.name, groupCaregiver.title].filter(Boolean).join(' · ');
                 groupContent.append(caregiverLabel);
+            }
+            if (prescriptionNumber !== activePrescriptionNumber && prescriptionProducts.length > 0) {
+                const returnButton = document.createElement('button');
+                returnButton.type = 'button';
+                returnButton.className = 'btn btn-sm btn-outline-secondary ms-auto py-0 px-1';
+                returnButton.title = t.returnToPrescription || '';
+                returnButton.setAttribute('aria-label', `${t.returnToPrescription || ''} R${prescriptionNumber}`.trim());
+                returnButton.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 2a.5.5 0 0 1 .5.5V4h3A3.5 3.5 0 0 1 10 11H7.5a.5.5 0 0 1 0-1H10a2.5 2.5 0 0 0 0-5H7v1.5a.5.5 0 0 1-.854.354l-2-2a.5.5 0 0 1 0-.708l2-2A.5.5 0 0 1 6.5 2Z"/></svg>';
+                returnButton.addEventListener('click', async () => {
+                    returnButton.disabled = true;
+                    try {
+                        await sessionReady;
+                        const selected = await sessionRequest('prescription_group_select', {
+                            party_id: activePartyId,
+                            session_prescription_number: prescriptionNumber,
+                        });
+                        dispensingParties = selected.parties || dispensingParties;
+                        const selectedCaregiver = caregiverForPartyGroup(activePartyId, prescriptionNumber);
+                        const partyKey = String(activePartyId);
+                        if (selectedCaregiver) {
+                            caregiverByParty.set(partyKey, selectedCaregiver);
+                            saveCaregiverDefaults();
+                        } else {
+                            caregiverByParty.delete(partyKey);
+                            saveCaregiverDefaults();
+                        }
+                        const selectedStatus = statusForParty(dispensingParties.find((party) => Number(party.id) === activePartyId));
+                        if (dispenseStatusSelect) dispenseStatusSelect.value = selectedStatus;
+                        lastPersistedDispenseStatus = selectedStatus;
+                        applyDispenseStatus();
+                        renderPartySelector();
+                        renderBasket();
+                        input?.focus();
+                    } catch {
+                        showSessionError();
+                    } finally {
+                        if (returnButton.isConnected) returnButton.disabled = false;
+                    }
+                });
+                groupContent.append(returnButton);
             }
             groupCell.append(groupContent);
             groupRow.append(groupCell);

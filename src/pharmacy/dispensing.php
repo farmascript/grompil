@@ -1379,6 +1379,7 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     'dispense_prescription_keep_caregiver' => fn_t('dispensing_prescription_keep_caregiver'),
     'dispense_prescription_choose_caregiver' => fn_t('dispensing_prescription_choose_caregiver'),
     'dispense_prescription_start' => fn_t('dispensing_prescription_start'),
+    'dispense_return_to_prescription' => fn_t('dispensing_return_to_prescription'),
     'dispense_prescriber_required_title' => fn_t('dispensing_prescriber_required_title'),
     'dispense_prescriber_continue' => fn_t('dispensing_prescriber_continue'),
     'dispense_prescriber_add' => fn_t('dispensing_prescriber_add'),
