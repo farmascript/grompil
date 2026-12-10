@@ -948,7 +948,7 @@
                     pendingSessionCaregiver = selectedCaregiver;
                     try { sessionStorage.setItem(pendingCaregiverStorageKey(), JSON.stringify(pendingSessionCaregiver)); } catch {}
                 }
-                setPatientStatus([caregiver.name, t.caregiverSelected].filter(Boolean).join(' · '));
+                setPatientStatus([caregiver.name, caregiver.title, t.caregiverSelected].filter(Boolean).join(' · '));
                 return;
             }
 
@@ -2052,7 +2052,7 @@
                 pendingSessionCaregiver = selectedCaregiver;
                 try { sessionStorage.setItem(pendingCaregiverStorageKey(), JSON.stringify(pendingSessionCaregiver)); } catch {}
             }
-            setPatientStatus([caregiver.name, t.caregiverSelected].filter(Boolean).join(' · '));
+            setPatientStatus([caregiver.name, caregiver.title, t.caregiverSelected].filter(Boolean).join(' · '));
 
             const returnStatus = returnParameters.get('return_status') || '';
             if (returnStatus && Array.from(dispenseStatusSelect?.options || []).some((option) => option.value === returnStatus)) {
