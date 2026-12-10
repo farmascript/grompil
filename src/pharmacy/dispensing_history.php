@@ -154,6 +154,7 @@ foreach ($sessionGroups as $sessionRows) {
         . '<span><span class="text-secondary" title="' . e($firstRow['session_id']) . '">'
         . e(fn_t('dispensing_history_prescription_number')) . ':</span> '
         . ($firstRow['prescription_number'] === null ? '—' : '#' . e((string) $firstRow['prescription_number'])) . '</span>'
+        . '<span><span class="text-secondary">' . e(fn_t('dispensing_history_dispenser')) . ':</span> ' . e($firstRow['dispenser_acronym']) . '</span>'
         . ($prescriberName !== '' ? '<span><span class="text-secondary">' . e(fn_t('dispensing_prescriber_label')) . ':</span> ' . e($prescriberName) . '</span>' : '')
         . (!$showRecipientColumn ? '<span>patient: </span><strong>' . e($recipientNames[0]) . '</strong>' : '')
         . '<a class="btn btn-outline-secondary btn-sm ms-auto history-correct-trigger" href="dispense.php?history_id=' . rawurlencode((string) $firstRow['history_id']) . '" title="' . e(fn_t('dispensing_history_correct')) . '" aria-label="' . e(fn_t('dispensing_history_correct')) . '"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.854.146a.5.5 0 0 0-.707 0L10.5 1.793 14.207 5.5l1.647-1.646a.5.5 0 0 0 0-.708zM9.793 2.5 1 11.293V15h3.707L13.5 6.207z"/></svg></a>'
@@ -232,6 +233,7 @@ echo fn_templateRender('dispensing_history.html', [
     'dispensing_history_date' => fn_t('dispensing_history_date'),
     'dispensing_history_session' => fn_t('dispensing_history_session'),
     'dispensing_history_prescription_number' => fn_t('dispensing_history_prescription_number'),
+    'dispensing_history_dispenser' => fn_t('dispensing_history_dispenser'),
     'dispensing_history_correct' => fn_t('dispensing_history_correct'),
     'dispensing_history_recipient' => fn_t('dispensing_history_recipient'),
     'dispensing_history_status' => fn_t('dispensing_history_status'),

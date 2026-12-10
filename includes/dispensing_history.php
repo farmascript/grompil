@@ -146,7 +146,8 @@ function grompil_dispensing_history_fetch(
     $result = db_query_params(
         'dispensing.history_list_page',
         'WITH page_history AS (
-            SELECT history.id, history.dispensing_session_id, history.prescription_number, history.completed_at
+            SELECT history.id, history.dispensing_session_id, history.created_by_user_code,
+                   history.prescription_number, history.completed_at
             FROM st_dispensing_history history
             WHERE ' . $sessionWhere . '
             ORDER BY history.completed_at DESC, history.id DESC
@@ -154,6 +155,7 @@ function grompil_dispensing_history_fetch(
          )
          SELECT history.id AS history_id, history.dispensing_session_id::text AS session_id,
                 history.prescription_number,
+                COALESCE(NULLIF(employee.acronym, \'\'), history.created_by_user_code) AS dispenser_acronym,
                 history.completed_at, line.party_type, line.customer_code, line.party_name,
                 line.status_key, line.caregiver_name,
                 line.posology_text, line.posology_language_code,
@@ -163,6 +165,7 @@ function grompil_dispensing_history_fetch(
                 (NULLIF($3::text, \'\') IS NOT NULL AND line.cnk ILIKE \'%\' || $3::text || \'%\') AS cnk_matches_query
          FROM page_history history
          JOIN st_dispensing_history_lines line ON line.history_id = history.id
+         LEFT JOIN bt_users employee ON employee.user_code = history.created_by_user_code
          LEFT JOIN ft_dd_varia status
            ON status.list_key = \'dispensing_statuses\' AND status."key" = line.status_key
          WHERE (NULLIF($2::text, \'\') IS NOT NULL AND line.customer_code = NULLIF($2::text, \'\'))
@@ -176,6 +179,7 @@ function grompil_dispensing_history_fetch(
             'history_id' => (int) $row['history_id'],
             'session_id' => (string) $row['session_id'],
             'prescription_number' => $row['prescription_number'] === null ? null : (int) $row['prescription_number'],
+            'dispenser_acronym' => (string) $row['dispenser_acronym'],
             'completed_at' => (string) $row['completed_at'],
             'completed_at_display' => fn_formatDateDisplay((string) $row['completed_at']),
             'party_type' => (string) $row['party_type'],

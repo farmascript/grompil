@@ -91,6 +91,7 @@
             appendHighlightedText(date, String(first.completed_at_display || ''));
             header.append(date);
             addHeaderItem(header, 'prescription', first.prescription_number == null ? '—' : `#${first.prescription_number}`, String(first.session_id || ''));
+            if (first.dispenser_acronym) addHeaderItem(header, 'dispenser', first.dispenser_acronym);
             const prescriberName = sessionRows.find((item) => String(item.caregiver_name || '').trim() !== '')?.caregiver_name || '';
             if (prescriberName) addHeaderItem(header, 'prescriber', prescriberName);
             const recipientNames = [...new Set(sessionRows.map((item) => String(item.party_name || '').trim()).filter(Boolean))];
