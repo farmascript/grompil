@@ -818,7 +818,7 @@ function csrf_token(): string
  */
 function csrf_field(): string
 {
-    return '<input type="hidden" name="csrf_token" value="'
+    return '<input id=field-585285 type="hidden" name="csrf_token" value="'
         . e(csrf_token())
         . '">';
 }

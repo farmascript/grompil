@@ -487,9 +487,9 @@ $renderRows = static function (?int $parentId, int $depth) use (&$renderRows, $c
         $row = $rowsById[$rowId];
         $deleteForm = $row['is_mutable'] === 't' ? '<form method="post" action="dd-varia.php?list=' . rawurlencode((string) $row['list_key'])
             . '" class="d-inline">' . csrf_field()
-            . '<input type="hidden" name="action" value="deactivate">'
-            . '<input type="hidden" name="id" value="' . $rowId . '">'
-            . '<input type="hidden" name="list_key" value="' . e((string) $row['list_key']) . '">'
+            . '<input id=field-732235 type="hidden" name="action" value="deactivate">'
+            . '<input id=field-419239 type="hidden" name="id" value="' . $rowId . '">'
+            . '<input id=field-548993 type="hidden" name="list_key" value="' . e((string) $row['list_key']) . '">'
             . '<button class="btn btn-link btn-sm text-danger p-0" type="submit">' . e(fn_t('dd_varia_remove')) . '</button>'
             . '</form>' : '';
         $shortCodes = json_decode((string) ($row['short_codes'] ?? '{}'), true);
@@ -551,7 +551,7 @@ if ($selectedList === 'dispensing_statuses' && $formKey !== '_root') {
 }
 $mutabilityControlHtml = $selectedList === 'dispensing_statuses'
     ? '<div class="alert alert-info py-2 mb-2">' . e(fn_t('dd_varia_immutable_after_create')) . '</div>'
-    : '<div class="form-check mb-2"><input type="hidden" name="is_mutable" value="0">'
+    : '<div class="form-check mb-2"><input id=field-170878 type="hidden" name="is_mutable" value="0">'
         . '<input class="form-check-input" id="dd-varia-mutable" name="is_mutable" type="checkbox" value="1"'
         . ($formValues['is_mutable'] ? ' checked' : '') . '><label class="form-check-label" for="dd-varia-mutable">'
         . e(fn_t('dd_varia_mutable')) . '</label><div class="form-text">' . e(fn_t('dd_varia_mutability_help')) . '</div></div>';
@@ -593,7 +593,7 @@ echo fn_templateRender('dd_varia.html', [
     '_dd_varia_is_active_checked' => $formValues['is_active'] ? 'checked' : '',
     '_dd_varia_short_code_fields_html' => $shortCodeFieldsHtml,
     '_dd_varia_mutability_control_html' => $mutabilityControlHtml,
-    '_dd_varia_edit_id_html' => $editingId > 0 ? '<input type="hidden" name="id" value="' . $editingId . '">' : '',
+    '_dd_varia_edit_id_html' => $editingId > 0 ? '<input id=field-272036 type="hidden" name="id" value="' . $editingId . '">' : '',
     '_dd_varia_key_readonly' => $editingId > 0 ? 'readonly' : '',
     '_dd_varia_list_readonly' => $editingId > 0 ? 'readonly' : '',
     '_dd_varia_parent_options_html' => $parentOptionsHtml,

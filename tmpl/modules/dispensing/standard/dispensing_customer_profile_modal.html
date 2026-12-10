@@ -6,12 +6,12 @@
                 <div class="alert alert-danger d-none" role="alert" data-customer-profile-error>@customer_profile_error@</div>
                 <div class="customer-profile-fields">
                     <p class="text-secondary">@customer_profile_intro@</p>
-                    <input type="hidden" name="customer_code" value="@customer_code@">
-                    <input type="hidden" name="csrf_token" value="@csrf_token@">
+                    <input id=field-820181 type="hidden" name="customer_code" value="@customer_code@">
+                    <input id=field-246822 type="hidden" name="csrf_token" value="@csrf_token@">
                     <div class="mb-3 position-relative">
                         <label class="form-label" for="customer-profile-caregiver">@customer_profile_fixed_caregiver@</label>
                         <div class="input-group"><input class="form-control" id="customer-profile-caregiver" type="search" autocomplete="off" data-profile-caregiver-search data-manage-url="@dispense_caregiver_manage_url@" data-add-label="@dispense_caregiver_add@" placeholder="@dispense_caregiver_search@"><button class="btn btn-outline-secondary" type="button" data-profile-caregiver-clear aria-label="@customer_profile_clear_caregiver@" title="@customer_profile_clear_caregiver@">×</button></div>
-                        <input type="hidden" name="fixed_caregiver_code" data-profile-caregiver-code value="@fixed_caregiver_code@">
+                        <input id=field-144831 type="hidden" name="fixed_caregiver_code" data-profile-caregiver-code value="@fixed_caregiver_code@">
                         <div class="list-group mt-1 d-none" data-profile-caregiver-results></div>
                         <div class="form-text">@dispense_caregiver_minimum@</div>
                     </div>

@@ -19,12 +19,12 @@
     <div class="d-flex flex-wrap gap-2 mb-3">
         <form method="post" action="translations.php?language=@language@">
             @_csrf_field_html@
-            <input type="hidden" name="language" value="@language@">
+            <input id=field-504191 type="hidden" name="language" value="@language@">
             <button class="btn btn-outline-primary" name="action" value="import">@translations_import_button@</button>
         </form>
         <form method="post" action="translations.php?language=@language@">
             @_csrf_field_html@
-            <input type="hidden" name="language" value="@language@">
+            <input id=field-874637 type="hidden" name="language" value="@language@">
             <button class="btn btn-outline-secondary" name="action" value="export">@translations_export_button@</button>
         </form>
         <button class="btn btn-primary" type="submit" form="translations-form" data-translation-save disabled>@translations_save_button@</button>
@@ -65,8 +65,8 @@
 
     <form id="translations-form" method="post" action="translations.php?language=@language@" data-translation-save-form>
         @_csrf_field_html@
-        <input type="hidden" name="language" value="@language@">
-        <input type="hidden" name="action" value="save">
+        <input id=field-728929 type="hidden" name="language" value="@language@">
+        <input id=field-524129 type="hidden" name="action" value="save">
         <div class="card shadow-sm">
             <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <span>@translations_language_label@ @language_name@</span>

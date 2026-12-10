@@ -203,7 +203,7 @@ page_start(fn_t('company_settings_title'), $user);
             <p class="text-secondary"><?= e(fn_t('company_template_help')) ?></p>
             <form method="post" class="row g-3 align-items-end">
                 <?= csrf_field() ?>
-                <input type="hidden" name="action" value="save_dispensing_template">
+                <input id=field-609031 type="hidden" name="action" value="save_dispensing_template">
                 <div class="col-md-8">
                     <label class="form-label" for="dispensing-template"><?= e(fn_t('company_template_label')) ?></label>
                     <select class="form-select" id="dispensing-template" name="dispensing_template" required>
@@ -225,7 +225,7 @@ page_start(fn_t('company_settings_title'), $user);
             <p class="text-secondary"><?= e(fn_t('company_receipt_message_help')) ?></p>
             <form method="post" class="row g-3">
                 <?= csrf_field() ?>
-                <input type="hidden" name="action" value="save_dispensing_receipt_message">
+                <input id=field-712654 type="hidden" name="action" value="save_dispensing_receipt_message">
                 <div class="col-12">
                     <label class="form-label" for="dispensing-receipt-thank-you"><?= e(fn_t('company_receipt_message_label')) ?></label>
                     <textarea class="form-control" id="dispensing-receipt-thank-you" name="dispensing_receipt_thank_you" rows="3" maxlength="1000"><?= e($receiptThankYou) ?></textarea>

@@ -111,7 +111,7 @@ if ($user !== null) {
 $logoutForm = '';
 if ($user !== null) {
     $logoutForm = '<form method="post" action="logout.php" class="m-0">' . csrf_field()
-        . '<input type="hidden" name="c" value="' . e($slug) . '">'
+        . '<input id=field-826774 type="hidden" name="c" value="' . e($slug) . '">'
         . '<button class="btn btn-sm btn-outline-secondary" type="submit">' . e(fn_t('nav_logout')) . '</button></form>';
 }
 if ($user === null) {

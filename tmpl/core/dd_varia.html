@@ -23,7 +23,7 @@
         <h2 class="h5">@dd_varia_add_heading@</h2>
         <form method="post" action="dd-varia.php?list=@dd_varia_list_value@" class="row g-3">
             @_dd_varia_csrf_field_html@
-            <input type="hidden" name="action" value="@_dd_varia_action@">
+            <input id=field-987730 type="hidden" name="action" value="@_dd_varia_action@">
             @_dd_varia_edit_id_html@
             <div class="col-md-4">
                 <label class="form-label" for="dd-varia-list-key">@dd_varia_list_label@</label>
@@ -70,7 +70,7 @@
             </div>
             <div class="col-md-2 d-flex align-items-end">
                 <div class="form-check mb-2">
-                    <input type="hidden" name="is_active" value="0">
+                    <input id=field-980102 type="hidden" name="is_active" value="0">
                     <input class="form-check-input" id="dd-varia-active" name="is_active" type="checkbox" value="1" @_dd_varia_is_active_checked@>
                     <label class="form-check-label" for="dd-varia-active">@dd_varia_active_label@</label>
                 </div>

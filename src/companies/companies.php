@@ -358,8 +358,8 @@ $rows = '';
 while ($companyResult && $company = pg_fetch_assoc($companyResult)) {
     $isPublic = $company['is_public'] === 't';
     $publicForm = '<form method="post" action="companies.php" class="d-inline">' . csrf_field()
-        . '<input type="hidden" name="action" value="toggle_public"><input type="hidden" name="id" value="'
-        . (int) $company['id'] . '"><input type="hidden" name="is_public" value="' . ($isPublic ? '0' : '1') . '">'
+        . '<input id=field-496989 type="hidden" name="action" value="toggle_public"><input id=field-556600 type="hidden" name="id" value="'
+        . (int) $company['id'] . '"><input id=field-727012 type="hidden" name="is_public" value="' . ($isPublic ? '0' : '1') . '">'
         . '<button class="btn btn-sm ' . ($isPublic ? 'btn-outline-secondary' : 'btn-outline-success')
         . '" type="submit">' . e(fn_t($isPublic ? 'company_public_hide' : 'company_public_show')) . '</button></form>';
     $rows .= fn_templateRender('companies_row.html', [

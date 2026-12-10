@@ -114,9 +114,9 @@ foreach ($locks as $lock) {
     if ($isStale) {
         $clearButton = '<form method="post" action="dispensing-locks.php" class="d-inline" data-lock-clear-form'
             . ' data-confirm-message="' . e(fn_t('dispensing_locks_confirm')) . '">'
-            . '<input type="hidden" name="csrf_token" value="' . e(csrf_token()) . '">'
-            . '<input type="hidden" name="action" value="clear">'
-            . '<input type="hidden" name="session_id" value="' . e((string) $lock['id']) . '">'
+            . '<input id=field-956826 type="hidden" name="csrf_token" value="' . e(csrf_token()) . '">'
+            . '<input id=field-291711 type="hidden" name="action" value="clear">'
+            . '<input id=field-518785 type="hidden" name="session_id" value="' . e((string) $lock['id']) . '">'
             . '<button class="btn btn-sm btn-outline-danger" type="submit">'
             . e(fn_t('dispensing_locks_clear')) . '</button></form>';
     }

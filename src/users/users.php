@@ -215,12 +215,12 @@ while ($usersResult && $user = pg_fetch_assoc($usersResult)) {
     $formId = ($isPending ? 'approve-user-' : 'user-') . $userCode;
     $actionName = $isPending ? 'approve' : 'update';
     $form = $isCurrentUser ? '' : '<form id="' . e($formId) . '" method="post" action="users.php">'
-        . csrf_field() . '<input type="hidden" name="action" value="' . $actionName
-        . '"><input type="hidden" name="user_code" value="' . e($userCode) . '"></form>';
+        . csrf_field() . '<input id=field-389180 type="hidden" name="action" value="' . $actionName
+        . '"><input id=field-565757 type="hidden" name="user_code" value="' . e($userCode) . '"></form>';
 
     $roleControl = e($user['role_name']);
     if ($isPending) {
-        $roleControl = '<select form="' . e($formId) . '" class="form-select form-select-sm" name="role_id" required>'
+        $roleControl = '<select id=field-513982 form="' . e($formId) . '" class="form-select form-select-sm" name="role_id" required>'
             . '<option value="">' . e(fn_t('choose_staff_role')) . '</option>';
         foreach ($roles as $role) {
             if ((int) $role['level'] <= 100 || (int) $role['level'] >= 200) {
@@ -230,7 +230,7 @@ while ($usersResult && $user = pg_fetch_assoc($usersResult)) {
         }
         $roleControl .= '</select>';
     } elseif (!$isCurrentUser && $isApproved) {
-        $roleControl = '<select form="' . e($formId) . '" class="form-select form-select-sm" name="role_id" aria-label="'
+        $roleControl = '<select id=field-680130 form="' . e($formId) . '" class="form-select form-select-sm" name="role_id" aria-label="'
             . e(fn_t('col_role') . ' ' . $user['display_name']) . '">';
         foreach ($roles as $role) {
             $selected = (int) $user['role_id'] === (int) $role['id'] ? ' selected' : '';
@@ -244,7 +244,7 @@ while ($usersResult && $user = pg_fetch_assoc($usersResult)) {
         $action = '<button form="' . e($formId) . '" class="btn btn-sm btn-success" type="submit">'
             . e(fn_t('approve')) . '</button>';
             $action .= '<form method="post" action="users.php" class="d-inline ms-1">' . csrf_field()
-            . '<input type="hidden" name="user_code" value="' . e($userCode) . '"><input type="hidden" name="action" value="reject">'
+            . '<input id=field-798506 type="hidden" name="user_code" value="' . e($userCode) . '"><input id=field-316839 type="hidden" name="action" value="reject">'
             . '<button class="btn btn-sm btn-outline-danger" type="submit">' . e(fn_t('reject')) . '</button></form>';
     } elseif (!$isApproved) {
         $statusControl = '<span class="badge text-bg-secondary">' . e(fn_t('approval_rejected')) . '</span>';
@@ -252,7 +252,7 @@ while ($usersResult && $user = pg_fetch_assoc($usersResult)) {
     } else {
         $statusControl = $isCurrentUser
             ? '<span class="badge text-bg-success">' . e(fn_t('active')) . '</span>'
-            : '<div class="form-check"><input form="' . e($formId) . '" class="form-check-input" type="checkbox" name="is_active" value="1"'
+            : '<div class="form-check"><input id=field-803907 form="' . e($formId) . '" class="form-check-input" type="checkbox" name="is_active" value="1"'
                 . ($user['is_active'] === 't' ? ' checked' : '') . '><label class="form-check-label">' . e(fn_t('active')) . '</label></div>';
         $action = $isCurrentUser
             ? e(fn_t('you'))

@@ -119,7 +119,7 @@ while ($rolesResult && $role = pg_fetch_assoc($rolesResult)) {
     $deleteForm = '';
     if ($role['is_system'] !== 't') {
         $deleteForm = '<form method="post" action="roles.php" class="d-inline ms-2">' . csrf_field()
-            . '<input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="'
+            . '<input id=field-493223 type="hidden" name="action" value="delete"><input id=field-336861 type="hidden" name="id" value="'
             . (int) $role['id'] . '"><button class="btn btn-link btn-sm text-danger p-0" type="submit">'
             . e(fn_t('delete')) . '</button></form>';
     }

@@ -1116,6 +1116,7 @@
         } catch {}
         if (!copied) {
             const temporary = document.createElement('textarea');
+            temporary.id = 'field-190583';
             temporary.value = dispensingSessionId;
             temporary.setAttribute('readonly', '');
             temporary.style.position = 'fixed';
@@ -1566,6 +1567,7 @@
             description.className = 'fw-semibold mb-2';
             description.textContent = `${line.party_name} · ${line.product_name} · ${line.cnk} · ${line.quantity}`;
             const search = document.createElement('input');
+            search.id = `field-843627-${line.id}`;
             search.type = 'search';
             search.className = 'form-control';
             search.placeholder = t.caregiverSearch || '';
@@ -2368,6 +2370,7 @@
 
                 const quantity = document.createElement('td');
                 const quantityInput = document.createElement('input');
+                quantityInput.id = `field-427316-${product.id}`;
                 quantityInput.type = 'number';
                 quantityInput.min = '1';
                 quantityInput.max = '999';
@@ -2503,6 +2506,7 @@
             const row = document.createElement('tr');
             const codeCell = document.createElement('td');
             const codeInput = document.createElement('input');
+            codeInput.id = `field-573028-${location.id}`;
             codeInput.className = 'form-control form-control-sm';
             codeInput.maxLength = 80;
             codeInput.required = true;
@@ -2512,6 +2516,7 @@
 
             const descriptionCell = document.createElement('td');
             const descriptionInput = document.createElement('input');
+            descriptionInput.id = `field-690741-${location.id}`;
             descriptionInput.className = 'form-control form-control-sm';
             descriptionInput.maxLength = 160;
             descriptionInput.value = String(location.description || '');

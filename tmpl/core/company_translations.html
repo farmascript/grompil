@@ -19,8 +19,8 @@
     <div class="card-body">
         <form method="post" action="company_translations.php?language=@language@" class="row g-3 align-items-end">
             @_csrf_field_html@
-            <input type="hidden" name="language" value="@language@">
-            <input type="hidden" name="action" value="add">
+            <input id=field-865321 type="hidden" name="language" value="@language@">
+            <input id=field-724910 type="hidden" name="action" value="add">
             <div class="col-md-4">
                 <label class="form-label" for="translation-key">
                     @translations_key_label@
@@ -48,8 +48,8 @@
 </div>
 <form method="post" action="company_translations.php?language=@language@">
     @_csrf_field_html@
-    <input type="hidden" name="language" value="@language@">
-    <input type="hidden" name="action" value="save">
+    <input id=field-531867 type="hidden" name="language" value="@language@">
+    <input id=field-574859 type="hidden" name="action" value="save">
     <div class="card shadow-sm">
         <div class="card-header">
             @company_translations_overrides@ · @language@
@@ -66,10 +66,10 @@
                     </tr>
                     <tr>
                         <th>
-                            <input type="search" class="form-control form-control-sm" data-translation-filter="key" aria-label="@translations_key_label@" placeholder="@translations_key_label@" autocomplete="off">
+                            <input id=field-607731 type="search" class="form-control form-control-sm" data-translation-filter="key" aria-label="@translations_key_label@" placeholder="@translations_key_label@" autocomplete="off">
                         </th>
                         <th>
-                            <input type="search" class="form-control form-control-sm" data-translation-filter="text" aria-label="@translations_text_label@" placeholder="@translations_text_label@" autocomplete="off">
+                            <input id=field-779020 type="search" class="form-control form-control-sm" data-translation-filter="text" aria-label="@translations_text_label@" placeholder="@translations_text_label@" autocomplete="off">
                         </th>
                         <th></th>
                     </tr>

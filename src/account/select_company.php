@@ -560,14 +560,14 @@ if ($platformOperator) {
                     . '<dt class="col-sm-3">' . e(fn_t('company_phone')) . '</dt><dd class="col-sm-9">' . e((string) ($kboDetails['phone'] ?? '')) . '</dd>'
                     . '<dt class="col-sm-3">' . e(fn_t('company_billing_email')) . '</dt><dd class="col-sm-9">' . e((string) ($kboDetails['email'] ?? '')) . '</dd></dl>'
                     . '<form method="post" action="select-company.php?fagg_registry=1&amp;pharmacy=' . rawurlencode($selectedPermit) . '&amp;pharmacy_q=' . rawurlencode($search) . '">'
-                    . csrf_field() . '<input type="hidden" name="fagg_registry" value="1"><input type="hidden" name="pharmacy" value="' . e($selectedPermit) . '"><input type="hidden" name="pharmacy_q" value="' . e($search)
+                    . csrf_field() . '<input id=field-281218 type="hidden" name="fagg_registry" value="1"><input id=field-471373 type="hidden" name="pharmacy" value="' . e($selectedPermit) . '"><input id=field-846598 type="hidden" name="pharmacy_q" value="' . e($search)
                     . '"><div class="mb-3"><label class="form-label" for="initial-admin-email">' . e(fn_t('company_admin_email_label')) . '</label>'
                     . '<input class="form-control" id="initial-admin-email" name="initial_admin_email" type="email" maxlength="254" required value="' . e($initialAdminEmail) . '">'
                     . '<div class="form-text">' . e(fn_t('company_admin_email_help')) . '</div></div>'
                     . '<button class="btn btn-success" name="action" value="create_company">' . e(fn_t('company_create_button')) . '</button></form></div>';
             } else {
                 $directoryHtml .= '<form method="post" action="select-company.php?fagg_registry=1&amp;pharmacy=' . rawurlencode($selectedPermit) . '&amp;pharmacy_q=' . rawurlencode($search) . '">'
-                    . csrf_field() . '<input type="hidden" name="fagg_registry" value="1"><input type="hidden" name="pharmacy" value="' . e($selectedPermit) . '"><input type="hidden" name="pharmacy_q" value="' . e($search)
+                    . csrf_field() . '<input id=field-903697 type="hidden" name="fagg_registry" value="1"><input id=field-366129 type="hidden" name="pharmacy" value="' . e($selectedPermit) . '"><input id=field-960072 type="hidden" name="pharmacy_q" value="' . e($search)
                     . '"><button class="btn btn-outline-primary" name="action" value="lookup_kbo">' . e(fn_t('company_kbo_lookup')) . '</button></form>';
             }
             $directoryHtml .= '</div>';
@@ -606,8 +606,8 @@ if ($platformOperator) {
                 . '<dt class="col-sm-3">' . e(fn_t('company_kbo_status')) . '</dt><dd class="col-sm-9">' . e((string) ($kboDetails['status'] ?? '')) . '</dd>'
                 . '<dt class="col-sm-3">' . e(fn_t('company_phone')) . '</dt><dd class="col-sm-9">' . e((string) ($kboDetails['phone'] ?? '')) . '</dd>'
                 . '<dt class="col-sm-3">' . e(fn_t('company_billing_email')) . '</dt><dd class="col-sm-9">' . e((string) ($kboDetails['email'] ?? '')) . '</dd></dl>'
-                . '<form method="post" action="select-company.php"><input type="hidden" name="fagg_registry" value="0">'
-                . '<input type="hidden" name="company_q" value="' . e($search) . '"><input type="hidden" name="enterprise_number" value="' . e($selectedEnterpriseNumber) . '">'
+                . '<form method="post" action="select-company.php"><input id=field-110372 type="hidden" name="fagg_registry" value="0">'
+                . '<input id=field-118175 type="hidden" name="company_q" value="' . e($search) . '"><input id=field-913558 type="hidden" name="enterprise_number" value="' . e($selectedEnterpriseNumber) . '">'
                 . csrf_field() . '<div class="mb-3"><label class="form-label" for="initial-admin-email">' . e(fn_t('company_admin_email_label')) . '</label>'
                 . '<input class="form-control" id="initial-admin-email" name="initial_admin_email" type="email" maxlength="254" required value="' . e($initialAdminEmail) . '">'
                 . '<div class="form-text">' . e(fn_t('company_admin_email_help')) . '</div></div><button class="btn btn-success" name="action" value="create_company">'

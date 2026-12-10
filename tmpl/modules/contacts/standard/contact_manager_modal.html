@@ -11,7 +11,7 @@
             <div class="collapse @_contact_manager_add_show@" id="contact-manager-add-collapse">
                 <h3 class="fs-6">@contact_manager_add_title@</h3>
                 <form method="post" action="@contact_manager_action_url@" class="contact-manager-row">
-                    <input type="hidden" name="csrf_token" value="@csrf_token@">
+                    <input id=field-352407 type="hidden" name="csrf_token" value="@csrf_token@">
                     <div class="row g-2 align-items-end">
                         <div class="col-md-3"><label class="form-label" for="contact-manager-new-type">@contact_manager_type@</label><select class="form-select" id="contact-manager-new-type" name="contact_type_key" required>@_contact_manager_type_options_html@</select></div>
                         <div class="col-md-4"><label class="form-label" for="contact-manager-new-value">@contact_manager_value@</label><input class="form-control" id="contact-manager-new-value" name="contact_value" maxlength="1024" required></div>

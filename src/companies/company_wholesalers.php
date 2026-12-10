@@ -132,11 +132,11 @@ $rows = '';
 foreach ($relations as $relation) {
     $active = $relation['is_active'] === 't';
     $rows .= '<div class="card mb-3"><div class="card-body bg-body-tertiary"><form method="post" class="row g-3 align-items-end">'
-        . $csrf . '<input type="hidden" name="relation_id" value="' . (int) $relation['id'] . '">'
-        . '<input type="hidden" name="wholesaler_company_id" value="' . (int) $relation['wholesaler_company_id'] . '">'
-        . '<div class="col-lg-4"><label class="form-label">' . e(fn_t('company_wholesalers_company')) . '</label><input class="form-control" value="' . e($relation['name'] . ' · ' . $relation['slug']) . '" readonly></div>'
-        . '<div class="col-lg-3"><label class="form-label">' . e(fn_t('company_wholesalers_account_reference')) . '</label><input class="form-control" name="supplier_account_reference" maxlength="120" value="' . e($relation['supplier_account_reference']) . '"></div>'
-        . '<div class="col-lg-3"><label class="form-label">' . e(fn_t('company_wholesalers_order_method')) . '</label><select class="form-select" name="order_method">';
+        . $csrf . '<input id=field-139299 type="hidden" name="relation_id" value="' . (int) $relation['id'] . '">'
+        . '<input id=field-220157 type="hidden" name="wholesaler_company_id" value="' . (int) $relation['wholesaler_company_id'] . '">'
+        . '<div class="col-lg-4"><label class="form-label">' . e(fn_t('company_wholesalers_company')) . '</label><input id=field-675197 class="form-control" value="' . e($relation['name'] . ' · ' . $relation['slug']) . '" readonly></div>'
+        . '<div class="col-lg-3"><label class="form-label">' . e(fn_t('company_wholesalers_account_reference')) . '</label><input id=field-332418 class="form-control" name="supplier_account_reference" maxlength="120" value="' . e($relation['supplier_account_reference']) . '"></div>'
+        . '<div class="col-lg-3"><label class="form-label">' . e(fn_t('company_wholesalers_order_method')) . '</label><select id=field-918280 class="form-select" name="order_method">';
     foreach (['manual', 'electronic', 'other'] as $method) {
         $rows .= '<option value="' . $method . '"' . ($relation['order_method'] === $method ? ' selected' : '') . '>'
             . e(fn_t('company_wholesalers_method_' . $method)) . '</option>';

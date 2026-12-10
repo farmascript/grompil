@@ -343,7 +343,7 @@ echo '<div class="row g-3 mb-4 align-items-stretch"><div class="col-12 col-md-6"
     . '<div><strong>' . e(fn_t('release_notes_subscription_email')) . '</strong><br><span>'
     . e($email !== '' ? $email : fn_t('release_notes_no_email')) . '</span></div>'
     . '<form method="post" class="m-0">' . csrf_field()
-    . '<input type="hidden" name="action" value="' . ($subscribed ? 'unsubscribe' : 'subscribe') . '">'
+    . '<input id=field-445449 type="hidden" name="action" value="' . ($subscribed ? 'unsubscribe' : 'subscribe') . '">'
     . '<button class="btn ' . ($subscribed ? 'btn-outline-secondary' : 'btn-grompil') . '" type="submit"'
     . ($email === '' ? ' disabled' : '') . '>'
     . e(fn_t($subscribed ? 'release_notes_unsubscribe' : 'release_notes_subscribe')) . '</button></form></div></section></div>';
@@ -370,9 +370,9 @@ if ($isPublisher) {
     }
     echo '<section class="card mb-4"><div class="card-body"><h2 class="h5">' . e(fn_t($isEditing ? 'release_notes_edit_title' : 'release_notes_publish_title')) . '</h2><p class="text-secondary">'
         . e(fn_t('release_notes_publish_help')) . '</p><form method="post" id="release-note-publish-form">' . csrf_field()
-        . '<input type="hidden" name="action" value="' . ($isEditing ? 'update' : 'publish') . '">'
-        . ($isEditing ? '<input type="hidden" name="note_id" value="' . $editingNoteId . '">' : '')
-        . '<input type="hidden" name="return_to" value="' . e($returnUrl) . '">' . $languageFields
+        . '<input id=field-169917 type="hidden" name="action" value="' . ($isEditing ? 'update' : 'publish') . '">'
+        . ($isEditing ? '<input id=field-577690 type="hidden" name="note_id" value="' . $editingNoteId . '">' : '')
+        . '<input id=field-128575 type="hidden" name="return_to" value="' . e($returnUrl) . '">' . $languageFields
         . '<div class="mb-3"><label class="form-label" for="release-wiki-page">' . e(fn_t('release_notes_wiki_page_id'))
         . '</label><input class="form-control" type="text" inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12"'
         . ' id="release-wiki-page" name="wiki_page_id" value="' . e($postedWikiPageId) . '"><div class="form-text">'
@@ -415,8 +415,8 @@ if ($notes === []) {
                 . '" aria-label="' . e(fn_t('release_notes_edit')) . '"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
                 . '<path d="M12.146.854a.5.5 0 0 1 .708 0l2.292 2.292a.5.5 0 0 1 0 .708l-9.5 9.5a.5.5 0 0 1-.168.11l-4 1.5a.5.5 0 0 1-.645-.645l1.5-4a.5.5 0 0 1 .11-.168zM11.207 2.5 13.5 4.793 14.793 3.5 12.5 1.207zM12.793 5.5 10.5 3.207l-7.3 7.3-.9 2.4 2.4-.9z"/></svg></a>'
                 . '<form method="post" class="m-0" onsubmit="return confirm(' . $deleteConfirm . ');">' . csrf_field()
-                . '<input type="hidden" name="action" value="delete"><input type="hidden" name="note_id" value="' . (int) $note['id'] . '">'
-                . '<input type="hidden" name="return_to" value="' . e($returnUrl) . '">'
+                . '<input id=field-317769 type="hidden" name="action" value="delete"><input id=field-708167 type="hidden" name="note_id" value="' . (int) $note['id'] . '">'
+                . '<input id=field-747626 type="hidden" name="return_to" value="' . e($returnUrl) . '">'
                 . '<button class="btn btn-sm btn-outline-danger" type="submit" title="' . e(fn_t('release_notes_delete'))
                 . '" aria-label="' . e(fn_t('release_notes_delete')) . '"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
                 . '<path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/><path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1 0-2H5.5l.5-.5h4l.5.5h3A1 1 0 0 1 14.5 3M4 4v9a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4z"/></svg></button></form></div>';

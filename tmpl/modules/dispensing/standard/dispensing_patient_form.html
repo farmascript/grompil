@@ -1,14 +1,14 @@
 <form method="post" action="dispense.php" class="customer-edit-form">
     @_patient_form_alert_html@
-    <input type="hidden" name="csrf_token" value="@csrf_token@">
-    <input type="hidden" name="action" value="@patient_form_action@">
-    <input type="hidden" name="dispense_status" value="@dispense_status_key@">
-    <input type="hidden" name="transfer_party_id" value="@transfer_party_id@" data-transfer-party-id>
-    <input type="hidden" name="customer_code" value="@customer_code@">
-    <input type="hidden" name="location_id" value="@patient_location_id@">
-    <input type="hidden" name="add_another_address" value="@_patient_add_address_value@">
+    <input id=field-832393 type="hidden" name="csrf_token" value="@csrf_token@">
+    <input id=field-530034 type="hidden" name="action" value="@patient_form_action@">
+    <input id=field-202147 type="hidden" name="dispense_status" value="@dispense_status_key@">
+    <input id=field-287155 type="hidden" name="transfer_party_id" value="@transfer_party_id@" data-transfer-party-id>
+    <input id=field-481379 type="hidden" name="customer_code" value="@customer_code@">
+    <input id=field-139093 type="hidden" name="location_id" value="@patient_location_id@">
+    <input id=field-196693 type="hidden" name="add_another_address" value="@_patient_add_address_value@">
     <input type="hidden" id="confirm-duplicate-patient" name="confirm_duplicate_patient" value="@confirm_duplicate_patient@">
-    <input type="hidden" name="country_code" value="@patient_country_value@">
+    <input id=field-576280 type="hidden" name="country_code" value="@patient_country_value@">
     <div class="row g-3">
         @_customer_addresses_html@
         <div class="col-md-6"><label class="form-label" for="patient-last-name">@patient_last_name@</label><input class="form-control" id="patient-last-name" name="name_last" maxlength="120" required value="@patient_last_name_value@"></div>

@@ -861,12 +861,12 @@ foreach ($addressRows as $index => $addressRow) {
         . '<a class="btn btn-sm btn-outline-secondary" href="account.php?edit_address=' . (int) $addressRow['id'] . '#addresses">'
         . e(fn_t('account_address_edit')) . '</a>'
         . (!$addressRow['is_primary'] ? '<form method="post" action="account.php#addresses">' . csrf_field()
-            . '<input type="hidden" name="action" value="address_set_primary">'
-            . '<input type="hidden" name="address_id" value="' . (int) $addressRow['id'] . '">'
+            . '<input id=field-962960 type="hidden" name="action" value="address_set_primary">'
+            . '<input id=field-926377 type="hidden" name="address_id" value="' . (int) $addressRow['id'] . '">'
             . '<button class="btn btn-sm btn-outline-success" type="submit">' . e(fn_t('account_address_make_default')) . '</button></form>' : '')
         . '<form method="post" action="account.php#addresses">' . csrf_field()
-        . '<input type="hidden" name="action" value="address_deactivate">'
-        . '<input type="hidden" name="address_id" value="' . (int) $addressRow['id'] . '">'
+        . '<input id=field-874837 type="hidden" name="action" value="address_deactivate">'
+        . '<input id=field-907442 type="hidden" name="address_id" value="' . (int) $addressRow['id'] . '">'
         . '<button class="btn btn-sm btn-outline-danger" type="submit">' . e(fn_t('account_address_remove')) . '</button></form>'
         . '</div></article>';
 }
@@ -902,8 +902,8 @@ $addressModalHtml = '<div class="modal fade" id="account-address-modal" tabindex
     . e($addressFormValues['id'] > 0 ? fn_t('account_address_edit') : fn_t('account_address_add'))
     . '</summary><form method="post" action="account.php#addresses" class="mt-3">' . csrf_field()
     . '<div class="mb-3"><button class="btn btn-sm btn-grompil" type="submit">' . e(fn_t('save')) . '</button></div>'
-    . '<input type="hidden" name="action" value="address_save"><input type="hidden" name="address_id" value="' . (int) $addressFormValues['id'] . '">'
-    . '<input type="hidden" name="country_code" value="' . e((string) $addressFormValues['country_code']) . '">'
+    . '<input id=field-450624 type="hidden" name="action" value="address_save"><input id=field-496174 type="hidden" name="address_id" value="' . (int) $addressFormValues['id'] . '">'
+    . '<input id=field-887500 type="hidden" name="country_code" value="' . e((string) $addressFormValues['country_code']) . '">'
     . '<div class="row g-3 mb-3"><div class="col-md-6"><label class="form-label" for="account-address-type">'
     . e(fn_t('account_address_type')) . '</label><select class="form-select" id="account-address-type" name="address_type_key" required>'
     . $addressTypeOptionsHtml . '</select></div><div class="col-md-6"><label class="form-label" for="account-address-label">'
@@ -970,13 +970,13 @@ if ($isAuthenticatorAccount && $authenticatorEnabled && !$mustChangePassword) {
         }
         $mfaContentsHtml = $mfaResetFormMessage . $setupMarkup
             . '<p>' . e(fn_t('platform_mfa_reset_verify_new')) . '</p><form method="post" action="account.php#platform-authenticator">'
-            . csrf_field() . '<input type="hidden" name="action" value="platform_mfa_reset_confirm">'
+            . csrf_field() . '<input id=field-758600 type="hidden" name="action" value="platform_mfa_reset_confirm">'
             . '<div class="mb-3"><label class="form-label" for="new-authenticator-code">' . e(fn_t('platform_mfa_reset_new_code_label')) . '</label>'
             . '<input class="form-control" id="new-authenticator-code" type="text" name="new_authenticator_code" inputmode="numeric"'
             . ' autocomplete="one-time-code" pattern="[0-9 ]{6,8}" maxlength="8" required autofocus></div>'
             . '<button class="btn btn-grompil" type="submit">' . e(fn_t('platform_mfa_reset_confirm')) . '</button></form>'
             . '<form method="post" action="account.php#platform-authenticator" class="mt-2">' . csrf_field()
-            . '<input type="hidden" name="action" value="platform_mfa_reset_cancel"><button class="btn btn-outline-secondary" type="submit">'
+            . '<input id=field-377323 type="hidden" name="action" value="platform_mfa_reset_cancel"><button class="btn btn-outline-secondary" type="submit">'
             . e(fn_t('cancel')) . '</button></form>' . $setupScriptsMarkup;
     } else {
         if ($mfaResetFlashCodesHtml !== '') {
@@ -985,7 +985,7 @@ if ($isAuthenticatorAccount && $authenticatorEnabled && !$mustChangePassword) {
             $mfaContentsHtml = $mfaResetFormMessage
                 . '<p class="text-secondary">' . e(fn_t('platform_mfa_reset_help')) . '</p>'
                 . '<form method="post" action="account.php#platform-authenticator">' . csrf_field()
-                . '<input type="hidden" name="action" value="platform_mfa_reset_begin">'
+                . '<input id=field-589114 type="hidden" name="action" value="platform_mfa_reset_begin">'
                 . '<div class="mb-3"><label class="form-label" for="reset-current-password">' . e(fn_t('password_current_label')) . '</label>'
                 . '<input class="form-control" id="reset-current-password" type="password" name="current_password" autocomplete="current-password" required></div>'
                 . '<div class="mb-3"><label class="form-label" for="current-authenticator-code">' . e(fn_t('platform_mfa_reset_current_code_label')) . '</label>'

@@ -346,8 +346,8 @@ if ($company !== null) {
                 $pendingRoleOptions .= '<option value="' . e((string) $role['id']) . '"' . $selected . '>' . e((string) $role['name']) . '</option>';
             }
             $actions = '<form method="post" action="company_members.php?company_id=' . $companyId . '" class="d-flex flex-wrap gap-2">'
-                . csrf_field() . '<input type="hidden" name="company_id" value="' . $companyId . '"><input type="hidden" name="user_code" value="'
-                . e((string) $member['user_code']) . '"><select class="form-select form-select-sm" name="company_role_id" aria-label="'
+                . csrf_field() . '<input id=field-171894 type="hidden" name="company_id" value="' . $companyId . '"><input id=field-106986 type="hidden" name="user_code" value="'
+                . e((string) $member['user_code']) . '"><select id=field-972582 class="form-select form-select-sm" name="company_role_id" aria-label="'
                 . e(fn_t('company_members_role')) . '">' . $pendingRoleOptions . '</select><button class="btn btn-sm btn-success" name="action" value="approve">'
                 . e(fn_t('approve')) . '</button><button class="btn btn-sm btn-outline-danger" name="action" value="reject">'
                 . e(fn_t('reject')) . '</button></form>';
@@ -359,13 +359,13 @@ if ($company !== null) {
             }
             $actions = '<div class="d-flex flex-column gap-2">'
                 . '<form method="post" action="company_members.php?company_id=' . $companyId . '" class="d-flex gap-2">'
-                . csrf_field() . '<input type="hidden" name="company_id" value="' . $companyId . '"><input type="hidden" name="user_code" value="'
-                . e((string) $member['user_code']) . '"><select class="form-select form-select-sm" name="company_role_id" aria-label="'
+                . csrf_field() . '<input id=field-745389 type="hidden" name="company_id" value="' . $companyId . '"><input id=field-952419 type="hidden" name="user_code" value="'
+                . e((string) $member['user_code']) . '"><select id=field-220914 class="form-select form-select-sm" name="company_role_id" aria-label="'
                 . e(fn_t('company_members_role')) . '">' . $memberRoleOptions . '</select><button class="btn btn-sm btn-outline-primary"'
                 . ' type="submit" name="action" value="role">' . e(fn_t('save')) . '</button></form>'
                 . '<form method="post" action="company_members.php?company_id=' . $companyId . '" class="m-0">'
-                . csrf_field() . '<input type="hidden" name="company_id" value="' . $companyId . '"><input type="hidden" name="user_code" value="'
-                . e((string) $member['user_code']) . '"><input type="hidden" name="is_active" value="' . ($active ? '0' : '1') . '"><button class="btn btn-sm btn-outline-secondary"'
+                . csrf_field() . '<input id=field-147180 type="hidden" name="company_id" value="' . $companyId . '"><input id=field-800804 type="hidden" name="user_code" value="'
+                . e((string) $member['user_code']) . '"><input id=field-439923 type="hidden" name="is_active" value="' . ($active ? '0' : '1') . '"><button class="btn btn-sm btn-outline-secondary"'
                 . ' type="submit" name="action" value="status">' . e(fn_t($active ? 'company_member_deactivate' : 'company_member_activate'))
                 . '</button></form></div>';
         }

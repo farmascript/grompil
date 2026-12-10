@@ -67,6 +67,7 @@
             receivedCell.className = 'text-end';
             if (canReceive && reviewMode) {
                 const input = document.createElement('input');
+                input.id = `field-482731-${line.id}`;
                 input.className = 'form-control form-control-sm text-end ms-auto';
                 input.style.maxWidth = '7rem';
                 input.type = 'number';
@@ -196,6 +197,7 @@
         receiveQuantities.replaceChildren();
         orderLines.forEach((line) => {
             const input = document.createElement('input');
+            input.id = `field-731604-${line.id}`;
             input.type = 'hidden';
             input.name = `received_quantities[${line.id}]`;
             input.value = String(line.received_input ?? line.quantity_received ?? line.quantity ?? '0');

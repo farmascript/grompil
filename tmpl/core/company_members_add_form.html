@@ -10,8 +10,8 @@
         </p>
         <form method="post" action="company_members.php?company_id=@company_id@" class="row g-3 align-items-end" id="company-member-add-form" data-company-name="@company_name@">
             @_csrf_field_html@
-            <input type="hidden" name="company_id" value="@company_id@">
-            <input type="hidden" name="action" value="add">
+            <input id=field-880271 type="hidden" name="company_id" value="@company_id@">
+            <input id=field-976317 type="hidden" name="action" value="add">
             <div class="col-md-5">
                 <label class="form-label" for="member-user">
                     @company_members_user@

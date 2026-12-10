@@ -70,7 +70,7 @@ if ($user === null) {
     $accountNavigation = '<span class="small text-secondary">' . e(fn_t('store_signed_in_as')) . ' '
         . e($user['display_name']) . '</span>'
         . '<form method="post" action="logout.php" class="m-0">' . csrf_field()
-        . '<input type="hidden" name="c" value="' . e((string) $company['slug']) . '">'
+        . '<input id=field-660846 type="hidden" name="c" value="' . e((string) $company['slug']) . '">'
         . '<button class="btn btn-sm btn-outline-secondary" type="submit">' . e(fn_t('nav_logout')) . '</button></form>';
 }
 

@@ -89,7 +89,7 @@ $rulesHtml = '';
 foreach ($rules as $rule) {
     $rulesHtml .= '<li class="list-group-item d-flex justify-content-between align-items-center gap-3"><code>'
         . e((string) $rule['network']) . '</code><form method="post" class="m-0">' . csrf_field()
-        . '<input type="hidden" name="action" value="remove_network"><input type="hidden" name="rule_id" value="'
+        . '<input id=field-353241 type="hidden" name="action" value="remove_network"><input id=field-933110 type="hidden" name="rule_id" value="'
         . e((string) $rule['id']) . '"><button class="btn btn-sm btn-outline-danger" type="submit">'
         . e(fn_t('platform_security_remove')) . '</button></form></li>';
 }
@@ -111,7 +111,7 @@ page_start(fn_t('platform_security_title'), $user);
         <?php endif; ?>
         <form method="post" class="row g-2 align-items-end">
             <?= csrf_field() ?>
-            <input type="hidden" name="action" value="add_network">
+            <input id=field-875078 type="hidden" name="action" value="add_network">
             <div class="col-sm-8"><label class="form-label" for="platform-network"><?= e(fn_t('platform_security_network')) ?></label>
                 <input class="form-control" id="platform-network" name="network" maxlength="64" required value="<?= e($currentIp) ?>"></div>
             <div class="col-sm-4"><button class="btn btn-primary" type="submit"><?= e(fn_t('platform_security_add')) ?></button></div>

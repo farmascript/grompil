@@ -10,8 +10,8 @@
                 @_account_message_html@
                 <form method="post" action="account.php" @_profile_form_hidden@>
                     @_csrf_field_html@
-                    <input type="hidden" name="action" value="profile">
-                    <input type="hidden" name="country_code" value="@country_code_value@">
+                    <input id=field-553520 type="hidden" name="action" value="profile">
+                    <input id=field-627547 type="hidden" name="country_code" value="@country_code_value@">
                     <div class="mb-3">
                         <label class="form-label" for="acronym">@acronym@</label>
                         <input class="form-control" id="acronym" name="acronym" maxlength="80" autocomplete="username" value="@acronym_value@" @_acronym_required_attr@>
@@ -36,7 +36,7 @@
                             <p class="text-secondary">@password_section_help@</p>
                             <form method="post" action="account.php#account-password-modal">
                                 @_password_csrf_field_html@
-                                <input type="hidden" name="action" value="password_change">
+                                <input id=field-946529 type="hidden" name="action" value="password_change">
                                 @_forced_profile_fields_html@
                                 <div class="mb-3">
                                     <label class="form-label" for="current-password">@password_current_label@</label>

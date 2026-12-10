@@ -922,7 +922,7 @@ function page_start(string $title, array $user, bool $fullWidth = false): void
             . e((string) ($_SESSION['active_company_id'] ?? 0)) . '" data-target-company-id="0" data-warning="'
             . e(fn_t('platform_leave_company_warning')) . '">'
             . csrf_field()
-            . '<input type="hidden" name="action" value="leave_company_context">'
+            . '<input id=field-906901 type="hidden" name="action" value="leave_company_context">'
             . '<button class="btn btn-outline-secondary btn-sm" type="submit">'
             . e(fn_t('platform_leave_company')) . '</button></form>';
     }
@@ -940,7 +940,7 @@ function page_start(string $title, array $user, bool $fullWidth = false): void
         '_app_version' => e(fn_appVersion()),
         '_csrf_field_html' => csrf_field(),
         '_logout_company_field_html' => $company !== null
-            ? '<input type="hidden" name="c" value="' . e((string) $company['slug']) . '">'
+            ? '<input id=field-855664 type="hidden" name="c" value="' . e((string) $company['slug']) . '">'
             : '',
         '_logout_tooltip' => e(fn_t('nav_logout') . ' · ' . $userName),
         '_language_selector_html' => fn_languageSelector(),

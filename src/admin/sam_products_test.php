@@ -34,7 +34,7 @@ $statusFilterHtml = '';
 foreach ($availableStatuses as $statusValue) {
     $checked = in_array($statusValue, $statuses, true) ? ' checked' : '';
     $statusFilterHtml .= '<label class="form-check form-check-inline mb-0">'
-        . '<input class="form-check-input" type="checkbox" name="status[]" value="' . e($statusValue) . '"' . $checked . ' data-sam-status-filter>'
+        . '<input id=field-567229 class="form-check-input" type="checkbox" name="status[]" value="' . e($statusValue) . '"' . $checked . ' data-sam-status-filter>'
         . '<span class="form-check-label">' . e($statusValue) . '</span></label>';
 }
 $matches = [];

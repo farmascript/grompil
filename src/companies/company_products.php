@@ -1045,7 +1045,7 @@ if (!$orderRoll) {
         $paginationLinks .= '<li class="page-item' . ($disabled ? ' disabled' : '') . '"><a class="page-link" href="' . e($pageLink($targetPage)) . '"' . ($disabled ? ' aria-disabled="true" tabindex="-1"' : '') . '>' . e($label) . '</a></li>';
     }
     $paginationNav = '<nav aria-label="' . e(fn_t('dispensing_history_pagination')) . '"><ul class="pagination pagination-sm mb-0">' . $paginationLinks . '</ul></nav>';
-    $perPageForm = '<form method="get" action="company-products.php" class="d-flex align-items-center gap-2" data-company-products-per-page-form><input type="hidden" name="q" value="' . e($query) . '"><input type="hidden" name="page" value="1"><label class="small text-secondary text-nowrap" for="company-products-per-page-top">' . e(fn_t('dispensing_history_per_page')) . '</label><select class="form-select form-select-sm" id="company-products-per-page-top" name="per_page" data-company-products-per-page>';
+    $perPageForm = '<form method="get" action="company-products.php" class="d-flex align-items-center gap-2" data-company-products-per-page-form><input id=field-215994 type="hidden" name="q" value="' . e($query) . '"><input id=field-244199 type="hidden" name="page" value="1"><label class="small text-secondary text-nowrap" for="company-products-per-page-top">' . e(fn_t('dispensing_history_per_page')) . '</label><select class="form-select form-select-sm" id="company-products-per-page-top" name="per_page" data-company-products-per-page>';
     foreach ($perPageOptions as $option) {
         $perPageForm .= '<option value="' . $option . '"' . ($option === $perPage ? ' selected' : '') . '>' . $option . '</option>';
     }
@@ -1102,8 +1102,8 @@ foreach ($catalogMatches as $match) {
         $catalogRowsHtml .= '<span class="badge text-bg-secondary">' . e(fn_t('company_products_already_managed')) . '</span>';
     } else {
         $catalogRowsHtml .= '<form method="post" action="company-products.php?q=' . rawurlencode($query) . '">' . $csrf
-            . '<input type="hidden" name="action" value="add_product"><input type="hidden" name="cnk" value="' . e($match['cnk']) . '">'
-            . '<input type="hidden" name="description" value="' . e($match['description']) . '">'
+            . '<input id=field-558704 type="hidden" name="action" value="add_product"><input id=field-935775 type="hidden" name="cnk" value="' . e($match['cnk']) . '">'
+            . '<input id=field-155940 type="hidden" name="description" value="' . e($match['description']) . '">'
             . '<button class="btn btn-sm btn-outline-primary" type="submit">' . e(fn_t('company_products_add')) . '</button></form>';
     }
     $catalogRowsHtml .= '</td></tr>';
@@ -1112,7 +1112,7 @@ $catalogSearchHtml = '<section class="card shadow-sm mb-4"><div class="card-body
     . '<form method="get" action="company-products.php" class="row g-2 align-items-end" data-company-product-search-form data-search-url="company-products.php" data-no-results="' . e(fn_t('company_products_no_catalog_results')) . '" data-search-unavailable="' . e(fn_t('company_products_catalog_unavailable')) . '" data-add-label="' . e(fn_t('company_products_add')) . '"><div class="col-md-9 position-relative"><label class="form-label" for="company-product-query">'
     . e(fn_t('company_products_search_label')) . '</label><input class="form-control" id="company-product-query" name="q" value="' . e($query) . '" maxlength="160" placeholder="'
     . e(fn_t('company_products_search_placeholder')) . '" autocomplete="off" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="company-product-suggestions" aria-expanded="false" data-company-product-search-input><div id="company-product-suggestions" class="address-suggestions company-product-suggestions list-group d-none" role="listbox" aria-label="' . e(fn_t('company_products_search_label')) . '" data-company-product-suggestions></div></div><div class="col-md-3"><button class="btn btn-outline-primary w-100" type="submit">' . e(fn_t('company_products_search')) . '</button></div></form>'
-    . '<form method="post" action="company-products.php" class="d-none" data-company-product-add-form>' . $csrf . '<input type="hidden" name="action" value="add_product"><input type="hidden" name="cnk"><input type="hidden" name="description"><input type="hidden" name="q" value="' . e($query) . '"></form>';
+    . '<form method="post" action="company-products.php" class="d-none" data-company-product-add-form>' . $csrf . '<input id=field-134259 type="hidden" name="action" value="add_product"><input id=field-617917 type="hidden" name="cnk"><input id=field-585374 type="hidden" name="description"><input id=field-698480 type="hidden" name="q" value="' . e($query) . '"></form>';
 if ($catalogMatches !== []) {
     $catalogSearchHtml .= '<div class="table-responsive mt-3"><table class="table table-sm table-striped align-middle mb-0"><thead><tr><th>CNK</th><th>'
         . e(fn_t('company_products_description')) . '</th><th>' . e(fn_t('company_products_packaging')) . '</th><th></th></tr></thead><tbody>' . $catalogRowsHtml . '</tbody></table></div>';
@@ -1120,7 +1120,7 @@ if ($catalogMatches !== []) {
     $catalogSearchHtml .= '<p class="text-secondary mt-3 mb-0">' . e(fn_t('company_products_no_catalog_results')) . '</p>';
 }
 $catalogSearchHtml .= '<details class="mt-3"><summary>' . e(fn_t('company_products_manual_add')) . '</summary><form method="post" action="company-products.php" class="row g-2 mt-1">'
-    . $csrf . '<input type="hidden" name="action" value="add_product"><div class="col-md-3"><label class="form-label" for="manual-product-cnk">CNK</label>'
+    . $csrf . '<input id=field-619530 type="hidden" name="action" value="add_product"><div class="col-md-3"><label class="form-label" for="manual-product-cnk">CNK</label>'
     . '<input class="form-control" id="manual-product-cnk" name="cnk" inputmode="numeric" pattern="[0-9]{7}" maxlength="7" required></div><div class="col-md-7"><label class="form-label" for="manual-product-description">'
     . e(fn_t('company_products_description')) . '</label><input class="form-control" id="manual-product-description" name="description" maxlength="500" required></div><div class="col-md-2 d-flex align-items-end">'
     . '<button class="btn btn-primary w-100" type="submit">' . e(fn_t('company_products_add')) . '</button></div></form></details></div></section>';
@@ -1154,7 +1154,7 @@ if ($orderRoll) {
         . '<div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">' . e(fn_t('close')) . '</button><button type="button" class="btn btn-primary" data-order-roll-forward>' . e(fn_t('company_products_order_forward')) . '</button></div></div></div></div>';
     $detailsHtml .= '<div class="modal fade" id="orderForwardModal" tabindex="-1" aria-labelledby="orderForwardTitle" aria-hidden="true" data-order-forward-modal><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="orderForwardTitle">' . e(fn_t('company_products_order_forward')) . '</h2><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="' . e(fn_t('close')) . '"></button></div>'
         . '<div data-order-step="method"><div class="modal-body bg-body-tertiary"><p>' . e(fn_t('company_products_order_method_prompt')) . '</p><div class="d-grid gap-2"><button class="btn btn-outline-primary" type="button" data-order-method-choice="manual">' . e(fn_t('company_products_order_method_manual')) . '</button><button class="btn btn-outline-secondary" type="button" disabled aria-disabled="true">' . e(fn_t('company_products_order_method_internet')) . '</button></div></div><div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">' . e(fn_t('cancel')) . '</button></div></div>'
-        . '<div data-order-step="confirm" hidden><form method="post" action="' . e(fn_appBaseHref() . 'company-purchase-order-create.php') . '" data-order-forward-form><div class="modal-body bg-body-tertiary">' . csrf_field() . '<input type="hidden" name="wholesaler_company_id" value=""><input type="hidden" name="order_roll_scope" value="preferred"><input type="hidden" name="order_method" value="manual"><p>' . e(fn_t('company_products_order_confirm_prompt')) . '</p><strong data-order-confirm-wholesaler></strong></div><div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">' . e(fn_t('cancel')) . '</button><button class="btn btn-primary" type="submit">' . e(fn_t('company_products_order_confirm')) . '</button></div></form></div></div></div></div>'
+        . '<div data-order-step="confirm" hidden><form method="post" action="' . e(fn_appBaseHref() . 'company-purchase-order-create.php') . '" data-order-forward-form><div class="modal-body bg-body-tertiary">' . csrf_field() . '<input id=field-214108 type="hidden" name="wholesaler_company_id" value=""><input id=field-248451 type="hidden" name="order_roll_scope" value="preferred"><input id=field-990129 type="hidden" name="order_method" value="manual"><p>' . e(fn_t('company_products_order_confirm_prompt')) . '</p><strong data-order-confirm-wholesaler></strong></div><div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">' . e(fn_t('cancel')) . '</button><button class="btn btn-primary" type="submit">' . e(fn_t('company_products_order_confirm')) . '</button></div></form></div></div></div></div>'
         . '<script src="' . e(fn_appBaseHref() . 'assets/company-order-roll.js?v=' . rawurlencode(fn_appVersion())) . '" defer></script>'
         . '<script src="' . e(fn_appBaseHref() . 'assets/company-order-forward.js?v=' . rawurlencode(fn_appVersion())) . '" defer></script>';
 }
@@ -1165,7 +1165,7 @@ if ($selectedProduct && !$orderRoll) {
     ]);
     $settingsForm = '<section class="card shadow-sm mb-4"><div class="card-header fw-semibold">' . e(fn_t('company_products_stock_settings')) . '</div><div class="card-body bg-body-tertiary">'
         . '<p class="text-secondary">' . e(fn_t('company_products_stock_settings_help')) . '</p><form method="post" action="' . e($productActionUrl) . '">' . $csrf
-        . '<input type="hidden" name="action" value="save_stock_settings"><input type="hidden" name="product_id" value="' . $productId . '"><div class="row g-3">';
+        . '<input id=field-691998 type="hidden" name="action" value="save_stock_settings"><input id=field-689922 type="hidden" name="product_id" value="' . $productId . '"><div class="row g-3">';
     foreach ([
         'minimum_stock' => 'company_products_minimum_stock',
         'reorder_threshold' => 'company_products_reorder_threshold',
@@ -1180,13 +1180,13 @@ if ($selectedProduct && !$orderRoll) {
     $locationRows = '';
     while ($locationResult && $location = pg_fetch_assoc($locationResult)) {
         $locationRows .= '<tr><td><code>' . e((string) $location['location_code']) . '</code></td><td>' . e((string) $location['description']) . '</td><td class="text-end">' . e((string) $location['current_stock']) . '</td><td class="text-end"><form method="post" action="' . e($productActionUrl) . '">' . $csrf
-            . '<input type="hidden" name="action" value="remove_location"><input type="hidden" name="product_id" value="' . $productId . '"><input type="hidden" name="location_id" value="' . (int) $location['id'] . '"><button class="btn btn-sm btn-outline-danger" type="submit">' . e(fn_t('company_products_remove')) . '</button></form></td></tr>';
+            . '<input id=field-381509 type="hidden" name="action" value="remove_location"><input id=field-776408 type="hidden" name="product_id" value="' . $productId . '"><input id=field-463307 type="hidden" name="location_id" value="' . (int) $location['id'] . '"><button class="btn btn-sm btn-outline-danger" type="submit">' . e(fn_t('company_products_remove')) . '</button></form></td></tr>';
     }
     if ($locationRows === '') {
         $locationRows = '<tr><td colspan="4" class="text-secondary">' . e(fn_t('company_products_no_locations')) . '</td></tr>';
     }
     $locationsHtml = '<section class="card shadow-sm mb-4"><div class="card-header fw-semibold">' . e(fn_t('company_products_locations')) . '</div><div class="card-body bg-body-tertiary"><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>' . e(fn_t('company_products_location_code')) . '</th><th>' . e(fn_t('company_products_location_description')) . '</th><th class="text-end">' . e(fn_t('company_products_location_stock')) . '</th><th></th></tr></thead><tbody>' . $locationRows . '</tbody></table></div>'
-        . '<form method="post" action="' . e($productActionUrl) . '" class="row g-2 align-items-end">' . $csrf . '<input type="hidden" name="action" value="add_location"><input type="hidden" name="product_id" value="' . $productId . '">'
+        . '<form method="post" action="' . e($productActionUrl) . '" class="row g-2 align-items-end">' . $csrf . '<input id=field-428274 type="hidden" name="action" value="add_location"><input id=field-348442 type="hidden" name="product_id" value="' . $productId . '">'
         . '<div class="col-md-4"><label class="form-label" for="product-location-code">' . e(fn_t('company_products_location_code')) . '</label><input class="form-control" id="product-location-code" name="location_code" maxlength="80" required></div>'
         . '<div class="col-md-6"><label class="form-label" for="product-location-description">' . e(fn_t('company_products_location_description')) . '</label><input class="form-control" id="product-location-description" name="location_description" maxlength="160"></div><div class="col-md-2"><button class="btn btn-outline-primary w-100" type="submit">' . e(fn_t('company_products_location_add')) . '</button></div></form></div></section>';
 
@@ -1208,7 +1208,7 @@ if ($selectedProduct && !$orderRoll) {
         $movementRows = '<tr><td colspan="5" class="text-secondary">' . e(fn_t('company_products_no_movements')) . '</td></tr>';
     }
     $movementHtml = '<section class="card shadow-sm mb-4"><div class="card-header fw-semibold d-flex justify-content-between"><span>' . e(fn_t('company_products_stock_movements')) . '</span><span>' . e(fn_t('company_products_current_stock')) . ': <strong>' . e((string) $selectedProduct['current_stock']) . '</strong></span></div><div class="card-body bg-body-tertiary">'
-        . '<form method="post" action="' . e($productActionUrl) . '" class="row g-2 align-items-end">' . $csrf . '<input type="hidden" name="action" value="add_stock_movement"><input type="hidden" name="product_id" value="' . $productId . '">'
+        . '<form method="post" action="' . e($productActionUrl) . '" class="row g-2 align-items-end">' . $csrf . '<input id=field-141006 type="hidden" name="action" value="add_stock_movement"><input id=field-924551 type="hidden" name="product_id" value="' . $productId . '">'
         . '<div class="col-md-3"><label class="form-label" for="movement-type">' . e(fn_t('company_products_movement_type')) . '</label><select class="form-select" id="movement-type" name="movement_type">';
     foreach (['opening', 'receipt', 'dispense', 'return', 'correction'] as $movementType) {
         $movementHtml .= '<option value="' . $movementType . '">' . e(fn_t('company_products_movement_' . $movementType)) . '</option>';
@@ -1223,7 +1223,7 @@ if ($selectedProduct && !$orderRoll) {
     while ($price = $priceResult ? pg_fetch_assoc($priceResult) : false) {
         $priceRows .= '<tr><td>' . e(fn_t('company_products_price_' . $price['price_type'])) . '</td><td class="text-end"><span class="price-amount">' . e(grompil_format_price($price['amount'], (string) $price['currency_code'])) . '</span></td><td>' . e((string) $price['vat_category']) . '</td><td>' . e(fn_t('company_products_origin_' . $price['price_origin'])) . '</td><td>' . e((string) $price['supplier_name']) . '</td><td>' . e((string) $price['valid_from']) . ($price['valid_until'] ? ' – ' . e((string) $price['valid_until']) : '') . '</td><td>' . e($price['legal_restrictions']) . '</td><td>';
         if ($price['is_active'] === 't') {
-            $priceRows .= '<form method="post" action="' . e($productActionUrl) . '">' . $csrf . '<input type="hidden" name="action" value="end_price"><input type="hidden" name="product_id" value="' . $productId . '"><input type="hidden" name="price_id" value="' . (int) $price['id'] . '"><button class="btn btn-sm btn-outline-secondary" type="submit">' . e(fn_t('company_products_price_end')) . '</button></form>';
+            $priceRows .= '<form method="post" action="' . e($productActionUrl) . '">' . $csrf . '<input id=field-953088 type="hidden" name="action" value="end_price"><input id=field-608373 type="hidden" name="product_id" value="' . $productId . '"><input id=field-635016 type="hidden" name="price_id" value="' . (int) $price['id'] . '"><button class="btn btn-sm btn-outline-secondary" type="submit">' . e(fn_t('company_products_price_end')) . '</button></form>';
         } else {
             $priceRows .= e(fn_t('inactive'));
         }
@@ -1234,7 +1234,7 @@ if ($selectedProduct && !$orderRoll) {
     }
     $pricesHtml = '<section class="card shadow-sm mb-4"><div class="card-header fw-semibold">' . e(fn_t('company_products_prices')) . '</div><div class="card-body bg-body-tertiary"><p class="text-secondary">' . e(fn_t('company_products_prices_help')) . '</p>'
         . '<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>' . e(fn_t('company_products_price_type')) . '</th><th class="text-end">' . e(fn_t('company_products_amount')) . '</th><th>' . e(fn_t('company_products_vat_category')) . '</th><th>' . e(fn_t('company_products_price_origin')) . '</th><th>' . e(fn_t('company_products_supplier')) . '</th><th>' . e(fn_t('company_products_validity')) . '</th><th>' . e(fn_t('company_products_legal_restrictions')) . '</th><th></th></tr></thead><tbody>' . $priceRows . '</tbody></table></div>'
-        . '<details class="mt-3"><summary>' . e(fn_t('company_products_price_add')) . '</summary><form method="post" action="' . e($productActionUrl) . '" class="row g-3 mt-1">' . $csrf . '<input type="hidden" name="action" value="add_price"><input type="hidden" name="product_id" value="' . $productId . '">'
+        . '<details class="mt-3"><summary>' . e(fn_t('company_products_price_add')) . '</summary><form method="post" action="' . e($productActionUrl) . '" class="row g-3 mt-1">' . $csrf . '<input id=field-716446 type="hidden" name="action" value="add_price"><input id=field-204404 type="hidden" name="product_id" value="' . $productId . '">'
         . '<div class="col-md-3"><label class="form-label" for="price-type">' . e(fn_t('company_products_price_type')) . '</label><select class="form-select" id="price-type" name="price_type">';
     foreach (['base_purchase', 'public', 'public_maximum', 'other'] as $priceType) {
         $pricesHtml .= '<option value="' . $priceType . '">' . e(fn_t('company_products_price_' . $priceType)) . '</option>';

@@ -653,9 +653,9 @@ if ($returnDispenseStatus !== '') $caregiverFormQuery['return_status'] = $return
 $caregiverFormAction = 'mb_caregivers.php' . ($caregiverFormQuery !== [] ? '?' . http_build_query($caregiverFormQuery) : '');
 $identityForm = '<section class="card shadow-sm mb-4"><div class="card-header fw-semibold">' . e(fn_t($selected ? 'caregivers_edit' : 'caregivers_add')) . '</div><div class="card-body">'
     . '<form method="post" action="' . e($caregiverFormAction) . '" data-caregiver-riziv-form data-riziv-error="' . e(fn_t('caregivers_invalid_riziv')) . '">' . csrf_field()
-    . '<input type="hidden" name="action" value="save_caregiver"><input type="hidden" name="caregiver_code" value="' . e((string) ($selected['caregiver_code'] ?? '')) . '">'
-    . '<input type="hidden" name="new_for_dispense" value="' . ($canCreateCaregiverFromDispense ? '1' : '0') . '">'
-    . '<input type="hidden" name="return_to_dispense" value="' . ($returnToDispense ? '1' : '0') . '"><input type="hidden" name="return_status" value="' . e($returnDispenseStatus) . '"><input type="hidden" name="return_line_id" value="' . ($returnDispenseLineId > 0 ? (string) $returnDispenseLineId : '') . '">'
+    . '<input id=field-367034 type="hidden" name="action" value="save_caregiver"><input id=field-403137 type="hidden" name="caregiver_code" value="' . e((string) ($selected['caregiver_code'] ?? '')) . '">'
+    . '<input id=field-439754 type="hidden" name="new_for_dispense" value="' . ($canCreateCaregiverFromDispense ? '1' : '0') . '">'
+    . '<input id=field-698853 type="hidden" name="return_to_dispense" value="' . ($returnToDispense ? '1' : '0') . '"><input id=field-562870 type="hidden" name="return_status" value="' . e($returnDispenseStatus) . '"><input id=field-875749 type="hidden" name="return_line_id" value="' . ($returnDispenseLineId > 0 ? (string) $returnDispenseLineId : '') . '">'
     . '<div class="row g-3"><div class="col-md-4"><label class="form-label" for="caregiver-type">' . e(fn_t('caregivers_type')) . '</label><select class="form-select" id="caregiver-type" name="caregiver_type_key" required>' . $typeOptions . '</select></div>'
     . '<div class="col-md-4"><label class="form-label" for="caregiver-last">' . e(fn_t('patient_last_name')) . '</label><input class="form-control" id="caregiver-last" name="name_last" maxlength="160" required value="' . e((string) ($caregiverFormValues['name_last'] ?? '')) . '"' . $caregiverLastAutofocus . '></div>'
     . '<div class="col-md-4"><label class="form-label" for="caregiver-first">' . e(fn_t('patient_first_name')) . '</label><input class="form-control" id="caregiver-first" name="name_first" maxlength="120" value="' . e((string) ($caregiverFormValues['name_first'] ?? '')) . '"></div>'
@@ -672,7 +672,7 @@ $identityForm = '<section class="card shadow-sm mb-4"><div class="card-header fw
     . '</div></form></div></section>';
 if (!empty($selected) && ($selected['is_editable'] ?? 'f') === 't') {
     $identityForm = str_replace('</div></form></div></section>', '</div></form><form method="post" action="mb_caregivers.php">' . csrf_field()
-        . '<input type="hidden" name="action" value="deactivate_caregiver"><input type="hidden" name="caregiver_code" value="' . e((string) $selected['caregiver_code']) . '">'
+        . '<input id=field-243184 type="hidden" name="action" value="deactivate_caregiver"><input id=field-392947 type="hidden" name="caregiver_code" value="' . e((string) $selected['caregiver_code']) . '">'
         . '<button class="btn btn-sm btn-outline-danger mt-2" type="submit">' . e(fn_t('caregivers_deactivate')) . '</button></form></div></section>', $identityForm);
 }
 if (!empty($selected) && ($selected['is_editable'] ?? 'f') !== 't') {
@@ -706,16 +706,16 @@ if ($selected !== null) {
                 $rizivHelp = $detail['identifier_type_key'] === 'riziv'
                     ? '<div class="form-text mb-1">' . e(fn_t('caregivers_riziv_title_help')) . '</div>'
                     : '';
-                $fields = '<div class="col-md-3"><label class="form-label">' . e(fn_t('caregivers_identifier_type')) . '</label><select class="form-select" name="identifier_type_key"' . ($isShared ? ' disabled' : '') . '>' . $opts . '</select></div>'
-                    . '<div class="col-md-4">' . $rizivHelp . '<label class="form-label">' . e(fn_t('caregivers_identifier_value')) . '</label><input class="form-control" name="identifier_value" value="' . e((string) $detail['identifier_value']) . '"' . ($isShared ? ' disabled' : '') . '></div>'
-                    . '<div class="col-md-3"><label class="form-label">' . e(fn_t('caregivers_identifier_issuer')) . '</label><input class="form-control" name="issuer" value="' . e((string) $detail['issuer']) . '"' . ($isShared ? ' disabled' : '') . '></div>';
+                $fields = '<div class="col-md-3"><label class="form-label">' . e(fn_t('caregivers_identifier_type')) . '</label><select id=field-971730 class="form-select" name="identifier_type_key"' . ($isShared ? ' disabled' : '') . '>' . $opts . '</select></div>'
+                    . '<div class="col-md-4">' . $rizivHelp . '<label class="form-label">' . e(fn_t('caregivers_identifier_value')) . '</label><input id=field-688215 class="form-control" name="identifier_value" value="' . e((string) $detail['identifier_value']) . '"' . ($isShared ? ' disabled' : '') . '></div>'
+                    . '<div class="col-md-3"><label class="form-label">' . e(fn_t('caregivers_identifier_issuer')) . '</label><input id=field-816106 class="form-control" name="issuer" value="' . e((string) $detail['issuer']) . '"' . ($isShared ? ' disabled' : '') . '></div>';
             } elseif ($entity === 'contact') {
                 $opts = '';
                 foreach ($contactTypes as $key => $label) $opts .= '<option value="' . e($key) . '"' . ($detail['contact_type_key'] === $key ? ' selected' : '') . '>' . e($label) . '</option>';
-                $fields = '<div class="col-md-3"><label class="form-label">' . e(fn_t('caregivers_contact_type')) . '</label><select class="form-select" name="contact_type_key"' . ($isShared ? ' disabled' : '') . '>' . $opts . '</select></div>'
-                    . '<div class="col-md-4"><label class="form-label">' . e(fn_t('caregivers_contact_value')) . '</label><input class="form-control" name="contact_value" value="' . e((string) $detail['contact_value']) . '"' . ($isShared ? ' disabled' : '') . '></div>'
-                    . '<div class="col-md-3"><label class="form-label">' . e(fn_t('caregivers_label')) . '</label><input class="form-control" name="label" value="' . e((string) $detail['label']) . '"' . ($isShared ? ' disabled' : '') . '></div>'
-                    . '<input type="hidden" name="purpose_key" value="' . e((string) $detail['purpose_key']) . '">';
+                $fields = '<div class="col-md-3"><label class="form-label">' . e(fn_t('caregivers_contact_type')) . '</label><select id=field-742422 class="form-select" name="contact_type_key"' . ($isShared ? ' disabled' : '') . '>' . $opts . '</select></div>'
+                    . '<div class="col-md-4"><label class="form-label">' . e(fn_t('caregivers_contact_value')) . '</label><input id=field-668672 class="form-control" name="contact_value" value="' . e((string) $detail['contact_value']) . '"' . ($isShared ? ' disabled' : '') . '></div>'
+                    . '<div class="col-md-3"><label class="form-label">' . e(fn_t('caregivers_label')) . '</label><input id=field-730270 class="form-control" name="label" value="' . e((string) $detail['label']) . '"' . ($isShared ? ' disabled' : '') . '></div>'
+                    . '<input id=field-150071 type="hidden" name="purpose_key" value="' . e((string) $detail['purpose_key']) . '">';
             } else {
                 $opts = '';
                 foreach ($addressTypes as $key => $label) $opts .= '<option value="' . e($key) . '"' . ($detail['address_type_key'] === $key ? ' selected' : '') . '>' . e($label) . '</option>';
@@ -759,29 +759,29 @@ if ($selected !== null) {
                     $detail['wgs84_longitude'],
                     $mapAddress
                 );
-                $fields = '<div class="col-md-4"><label class="form-label">' . e(fn_t('caregivers_address_type')) . '</label><select class="form-select" name="address_type_key"' . ($isShared ? ' disabled' : '') . '>' . $opts . '</select></div>'
-                    . '<div class="col-md-5"><label class="form-label">' . e(fn_t('caregivers_label')) . '</label><div class="d-flex align-items-center gap-2"><input class="form-control" name="label" value="' . e((string) $detail['label']) . '"' . ($isShared ? ' disabled' : '') . '>' . $mapLink . '</div></div>'
-                    . '<input type="hidden" name="country_code" value="' . e((string) $detail['country_code']) . '">'
+                $fields = '<div class="col-md-4"><label class="form-label">' . e(fn_t('caregivers_address_type')) . '</label><select id=field-805481 class="form-select" name="address_type_key"' . ($isShared ? ' disabled' : '') . '>' . $opts . '</select></div>'
+                    . '<div class="col-md-5"><label class="form-label">' . e(fn_t('caregivers_label')) . '</label><div class="d-flex align-items-center gap-2"><input id=field-482885 class="form-control" name="label" value="' . e((string) $detail['label']) . '"' . ($isShared ? ' disabled' : '') . '>' . $mapLink . '</div></div>'
+                    . '<input id=field-859495 type="hidden" name="country_code" value="' . e((string) $detail['country_code']) . '">'
                     . ($isShared ? '<fieldset class="col-12 border-0 p-0 m-0" disabled>' . $addressFields . '</fieldset>' : $addressFields);
             }
             $identifierFormAttributes = $entity === 'identifier'
                 ? ' data-caregiver-riziv-form data-riziv-error="' . e(fn_t('caregivers_invalid_riziv')) . '"'
                 : '';
             $cards .= '<div class="border rounded p-3 mb-2"><div class="small text-secondary mb-2">' . e($scopeText) . '</div><form method="post" action="mb_caregivers.php?code=' . rawurlencode($selectedCode) . '"' . $identifierFormAttributes . '>' . csrf_field()
-                . '<input type="hidden" name="action" value="save_' . e($entity) . '"><input type="hidden" name="caregiver_code" value="' . e($selectedCode) . '"><input type="hidden" name="detail_id" value="' . (int) $detail['id'] . '">'
+                . '<input id=field-216150 type="hidden" name="action" value="save_' . e($entity) . '"><input id=field-384938 type="hidden" name="caregiver_code" value="' . e($selectedCode) . '"><input id=field-909828 type="hidden" name="detail_id" value="' . (int) $detail['id'] . '">'
                 . '<div class="row g-2 align-items-end">' . $fields . '<div class="col-md-auto">' . ($isShared ? '' : '<button class="btn btn-primary" type="submit">' . e(fn_t('save')) . '</button>') . '</div></div></form>'
                 . ($isShared ? '' : '<form method="post" action="mb_caregivers.php?code=' . rawurlencode($selectedCode) . '" class="mt-2">' . csrf_field()
-                    . '<input type="hidden" name="action" value="deactivate_' . e($entity) . '"><input type="hidden" name="caregiver_code" value="' . e($selectedCode) . '"><input type="hidden" name="detail_id" value="' . (int) $detail['id'] . '"><button class="btn btn-sm btn-outline-danger" type="submit">' . e(fn_t('caregivers_deactivate')) . '</button></form>')
+                    . '<input id=field-322033 type="hidden" name="action" value="deactivate_' . e($entity) . '"><input id=field-943466 type="hidden" name="caregiver_code" value="' . e($selectedCode) . '"><input id=field-875430 type="hidden" name="detail_id" value="' . (int) $detail['id'] . '"><button class="btn btn-sm btn-outline-danger" type="submit">' . e(fn_t('caregivers_deactivate')) . '</button></form>')
                 . '</div>';
         }
         $addFields = '';
         if ($entity === 'identifier') {
             foreach ($identifierTypes as $key => $labelKey) $addFields .= '<option value="' . e($key) . '">' . e(fn_t($labelKey)) . '</option>';
-            $addFields = '<div class="col-md-3"><label class="form-label">' . e(fn_t('caregivers_identifier_type')) . '</label><select class="form-select" name="identifier_type_key">' . $addFields . '</select></div><div class="col-md-4"><div class="form-text mb-1">' . e(fn_t('caregivers_riziv_title_help')) . '</div><label class="form-label">' . e(fn_t('caregivers_identifier_value')) . '</label><input class="form-control" name="identifier_value" required></div><div class="col-md-3"><label class="form-label">' . e(fn_t('caregivers_identifier_issuer')) . '</label><input class="form-control" name="issuer"></div>';
+            $addFields = '<div class="col-md-3"><label class="form-label">' . e(fn_t('caregivers_identifier_type')) . '</label><select id=field-983244 class="form-select" name="identifier_type_key">' . $addFields . '</select></div><div class="col-md-4"><div class="form-text mb-1">' . e(fn_t('caregivers_riziv_title_help')) . '</div><label class="form-label">' . e(fn_t('caregivers_identifier_value')) . '</label><input id=field-212938 class="form-control" name="identifier_value" required></div><div class="col-md-3"><label class="form-label">' . e(fn_t('caregivers_identifier_issuer')) . '</label><input id=field-617869 class="form-control" name="issuer"></div>';
         } elseif ($entity === 'contact') {
             $opts = '';
             foreach ($contactTypes as $key => $label) $opts .= '<option value="' . e($key) . '">' . e($label) . '</option>';
-            $addFields = '<div class="col-md-3"><label class="form-label">' . e(fn_t('caregivers_contact_type')) . '</label><select class="form-select" name="contact_type_key">' . $opts . '</select></div><div class="col-md-4"><label class="form-label">' . e(fn_t('caregivers_contact_value')) . '</label><input class="form-control" name="contact_value" required></div><div class="col-md-3"><label class="form-label">' . e(fn_t('caregivers_label')) . '</label><input class="form-control" name="label"></div><input type="hidden" name="purpose_key" value="">';
+            $addFields = '<div class="col-md-3"><label class="form-label">' . e(fn_t('caregivers_contact_type')) . '</label><select id=field-390835 class="form-select" name="contact_type_key">' . $opts . '</select></div><div class="col-md-4"><label class="form-label">' . e(fn_t('caregivers_contact_value')) . '</label><input id=field-757034 class="form-control" name="contact_value" required></div><div class="col-md-3"><label class="form-label">' . e(fn_t('caregivers_label')) . '</label><input id=field-495197 class="form-control" name="label"></div><input id=field-534924 type="hidden" name="purpose_key" value="">';
         } else {
             $opts = '';
             foreach ($addressTypes as $key => $label) $opts .= '<option value="' . e($key) . '">' . e($label) . '</option>';
@@ -816,10 +816,10 @@ if ($selected !== null) {
                 'address_box_number' => fn_t('address_box_number'),
             ]);
             $addForm = '<form method="post" action="mb_caregivers.php?code=' . rawurlencode($selectedCode) . '" class="border rounded p-3 mt-3">' . csrf_field()
-                . '<input type="hidden" name="action" value="save_location"><input type="hidden" name="caregiver_code" value="' . e($selectedCode) . '">'
-                . '<input type="hidden" name="country_code" value="BE"><div class="row g-2 align-items-end">'
-                . '<div class="col-md-4"><label class="form-label">' . e(fn_t('caregivers_address_type')) . '</label><select class="form-select" name="address_type_key">' . $opts . '</select></div>'
-                . '<div class="col-md-5"><label class="form-label">' . e(fn_t('caregivers_label')) . '</label><input class="form-control" name="label"></div></div>'
+                . '<input id=field-473357 type="hidden" name="action" value="save_location"><input id=field-471383 type="hidden" name="caregiver_code" value="' . e($selectedCode) . '">'
+                . '<input id=field-188135 type="hidden" name="country_code" value="BE"><div class="row g-2 align-items-end">'
+                . '<div class="col-md-4"><label class="form-label">' . e(fn_t('caregivers_address_type')) . '</label><select id=field-126814 class="form-select" name="address_type_key">' . $opts . '</select></div>'
+                . '<div class="col-md-5"><label class="form-label">' . e(fn_t('caregivers_label')) . '</label><input id=field-430613 class="form-control" name="label"></div></div>'
                 . '<div class="row g-2 mt-1">' . $addressFields . '</div><button class="btn btn-outline-primary mt-3" type="submit">' . e(fn_t('caregivers_add_detail')) . '</button></form>';
         }
         if ($entity !== 'location') {
@@ -827,7 +827,7 @@ if ($selected !== null) {
                 ? ' data-caregiver-riziv-form data-riziv-error="' . e(fn_t('caregivers_invalid_riziv')) . '"'
                 : '';
             $addForm = '<form method="post" action="mb_caregivers.php?code=' . rawurlencode($selectedCode) . '" class="border rounded p-3 mt-3"' . $identifierFormAttributes . '>' . csrf_field()
-                . '<input type="hidden" name="action" value="save_' . e($entity) . '"><input type="hidden" name="caregiver_code" value="' . e($selectedCode) . '"><div class="row g-2 align-items-end">'
+                . '<input id=field-522200 type="hidden" name="action" value="save_' . e($entity) . '"><input id=field-368715 type="hidden" name="caregiver_code" value="' . e($selectedCode) . '"><div class="row g-2 align-items-end">'
                 . $addFields . '<div class="col-md-auto"><button class="btn btn-outline-primary" type="submit">' . e(fn_t('caregivers_add_detail')) . '</button></div></div></form>';
             if ($entity === 'identifier') {
                 $addForm = '<div data-caregiver-add-form-group><button class="btn btn-outline-primary mt-3" type="button" data-caregiver-add-form-toggle aria-expanded="false">' . e(fn_t('caregivers_add_identifier')) . '</button>'
