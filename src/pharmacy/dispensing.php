@@ -610,15 +610,31 @@ try {
         $openPatientModal = true;
     }
     if (mb_strlen($query) >= 3) {
-        $searchPattern = $regexSearch ? $query : '%' . $query . '%';
-        $searchPredicate = $regexSearch
-            ? "(p.customer_code ~* $2 OR (p.name_first || ' ' || p.name_last) ~* $2
-                OR (p.name_last || ' ' || p.name_first) ~* $2)"
-            : "(p.customer_code = upper($2) OR lower(p.name_first || ' ' || p.name_last) LIKE lower($3)
-                OR lower(p.name_last || ' ' || p.name_first) LIKE lower($3))";
-        $searchParams = $regexSearch
-            ? [$companyId, $searchPattern]
-            : [$companyId, $query, $searchPattern];
+        $searchParams = [$companyId, $query];
+        if ($regexSearch) {
+            $searchPredicate = "(p.customer_code ~* $2 OR (p.name_first || ' ' || p.name_last) ~* $2
+                OR (p.name_last || ' ' || p.name_first) ~* $2)";
+        } else {
+            $nameTerms = preg_split('/\s+/u', $query, -1, PREG_SPLIT_NO_EMPTY) ?: [$query];
+            $namePredicates = [];
+            if (count($nameTerms) === 1) {
+                $searchParams[] = $nameTerms[0] . '%';
+                $namePredicates[] = 'lower(p.name_first) LIKE lower($3)';
+                $namePredicates[] = 'lower(p.name_last) LIKE lower($3)';
+            } else {
+                for ($splitAt = 1; $splitAt < count($nameTerms); $splitAt++) {
+                    $leftPattern = implode(' ', array_slice($nameTerms, 0, $splitAt)) . '%';
+                    $rightPattern = implode(' ', array_slice($nameTerms, $splitAt)) . '%';
+                    $searchParams[] = $leftPattern;
+                    $leftParameter = '$' . count($searchParams);
+                    $searchParams[] = $rightPattern;
+                    $rightParameter = '$' . count($searchParams);
+                    $namePredicates[] = '(lower(p.name_last) LIKE lower(' . $leftParameter . ') AND lower(p.name_first) LIKE lower(' . $rightParameter . '))';
+                    $namePredicates[] = '(lower(p.name_first) LIKE lower(' . $leftParameter . ') AND lower(p.name_last) LIKE lower(' . $rightParameter . '))';
+                }
+            }
+            $searchPredicate = '(p.customer_code = upper($2) OR ' . implode(' OR ', $namePredicates) . ')';
+        }
         $includeDeceasedParameter = count($searchParams) + 1;
         $searchParams[] = $includeDeceased ? 'true' : 'false';
         $includeDeceasedPredicate = '(p.date_of_death IS NULL OR $' . $includeDeceasedParameter . '::boolean)';
