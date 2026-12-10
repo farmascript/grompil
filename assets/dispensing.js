@@ -462,9 +462,9 @@
             },
         } : null;
     });
-    registerPatientSearchShortcut((value) => /^\d{11}$/.test(value) ? {
+    registerPatientSearchShortcut((value) => /^\d{11,13}$/.test(value) ? {
         runOnInput: true,
-        run: () => { void handleScannedRiziv(value); },
+        run: () => { void handleScannedRiziv(value.slice(0, 11)); },
     } : null);
     registerPatientSearchShortcut((value) => {
         const match = /^!(\d+)$/.exec(value);
@@ -881,10 +881,11 @@
     }
 
     async function handleScannedRiziv(rizivNumber) {
+        const canonicalRizivNumber = /^\d{11,13}$/.test(rizivNumber) ? rizivNumber.slice(0, 11) : rizivNumber;
         try {
             await sessionReady;
             const endpoint = new URL(page.dataset.caregiverEndpoint, window.location.href);
-            endpoint.searchParams.set('q', rizivNumber);
+            endpoint.searchParams.set('q', canonicalRizivNumber);
             endpoint.searchParams.set('riziv', '1');
             const response = await fetch(endpoint, {
                 credentials: 'same-origin',
@@ -913,7 +914,7 @@
             if (!patientInput?.dataset.caregiverManageUrl) throw new Error('Caregiver management unavailable');
             manageUrl.searchParams.set('return_to_dispense', '1');
             manageUrl.searchParams.set('new_for_dispense', '1');
-            manageUrl.searchParams.set('return_riziv', rizivNumber);
+            manageUrl.searchParams.set('return_riziv', canonicalRizivNumber);
             window.location.assign(manageUrl.href);
         } catch {
             setPatientStatus(page.dataset.textPatientUnavailable || '');

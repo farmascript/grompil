@@ -150,7 +150,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const hasValidRizivCheckDigits = (value) => {
-        if (!/^\d{11}$/.test(value)) return false;
+        if (!/^\d{11,13}$/.test(value)) return false;
+        value = value.slice(0, 11);
         const base = Number.parseInt(value.slice(0, 6), 10);
         const checkDigits = Number.parseInt(value.slice(6, 8), 10);
         return [97, 89, 83, 79].some((modulus) => modulus - (base % modulus) === checkDigits);
@@ -169,6 +170,9 @@ document.addEventListener('DOMContentLoaded', () => {
         type.addEventListener('change', validate);
         value.addEventListener('input', validate);
         form.addEventListener('submit', (event) => {
+            if (type.value === 'riziv' && /^\d{11,13}$/.test(value.value.trim())) {
+                value.value = value.value.trim().slice(0, 11);
+            }
             if (!validate()) {
                 event.preventDefault();
                 value.reportValidity();

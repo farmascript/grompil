@@ -17,16 +17,31 @@
 declare(strict_types=1);
 
 /**
- * Validate the RIZIV check digits against the supported official moduli.
+ * Normalize an entered or scanned RIZIV number to its canonical 11 digits.
+ * Scanners can append up to two numeric configuration artefacts.
+ *
+ * @param string $number The entered or scanned number.
+ * @return ?string The canonical 11-digit number, or null when the input is invalid.
+ */
+function grompil_caregiver_normalize_riziv_number(string $number): ?string
+{
+    $number = trim($number);
+    if (preg_match('/^[0-9]{11,13}$/D', $number) !== 1) {
+        return null;
+    }
+    return substr($number, 0, 11);
+}
+
+/**
+ * Validate the canonical RIZIV check digits against the supported official moduli.
  *
  * @param string $number The 11-digit RIZIV number.
  * @return bool
  */
 function grompil_caregiver_valid_riziv_number(string $number): bool
 {
-    if (preg_match('/^[0-9]{11}$/', $number) !== 1) {
-        return false;
-    }
+    $number = grompil_caregiver_normalize_riziv_number($number);
+    if ($number === null) return false;
     $base = (int) substr($number, 0, 6);
     $checkDigits = (int) substr($number, 6, 2);
     foreach ([97, 89, 83, 79] as $modulus) {
@@ -117,10 +132,12 @@ if (($_GET['ajax'] ?? '') === 'search') {
     $rawQuery = $_GET['q'] ?? '';
     $query = is_scalar($rawQuery) ? trim((string) $rawQuery) : '';
     if (($_GET['riziv'] ?? '') === '1') {
-        if (preg_match('/^[0-9]{11}$/', $query) !== 1) {
+        $canonicalRiziv = grompil_caregiver_normalize_riziv_number($query);
+        if ($canonicalRiziv === null) {
             echo json_encode(['results' => []], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
             exit;
         }
+        $query = $canonicalRiziv;
         try {
             $result = db_query_params(
                 'caregivers.search.riziv_exact',
@@ -223,8 +240,8 @@ if (preg_match('/^[A-Z0-9]{3}[A-Z0-9]{3}$/', $selectedCode) !== 1) {
 $queryRaw = $_GET['q'] ?? '';
 $query = is_scalar($queryRaw) ? trim((string) $queryRaw) : '';
 $returnToDispense = (string) ($_GET['return_to_dispense'] ?? $_POST['return_to_dispense'] ?? '') === '1';
-$returnRiziv = is_scalar($_GET['return_riziv'] ?? null) ? trim((string) $_GET['return_riziv']) : '';
-if (preg_match('/^[0-9]{11}$/', $returnRiziv) !== 1) $returnRiziv = '';
+$returnRizivInput = is_scalar($_GET['return_riziv'] ?? null) ? trim((string) $_GET['return_riziv']) : '';
+$returnRiziv = grompil_caregiver_normalize_riziv_number($returnRizivInput) ?? '';
 $returnDispenseStatus = is_scalar($_GET['return_status'] ?? $_POST['return_status'] ?? null)
     ? trim((string) ($_GET['return_status'] ?? $_POST['return_status'] ?? '')) : '';
 if (preg_match('/^[a-z0-9_-]{1,80}$/', $returnDispenseStatus) !== 1) {
@@ -261,6 +278,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $lastName = trim((string) ($_POST['name_last'] ?? ''));
             $identifierType = (string) ($_POST['identifier_type_key'] ?? 'riziv');
             $identifierValue = trim((string) ($_POST['identifier_value'] ?? ''));
+            if ($identifierType === 'riziv') {
+                $identifierValue = grompil_caregiver_normalize_riziv_number($identifierValue) ?? $identifierValue;
+            }
             $identifierIssuer = trim((string) ($_POST['issuer'] ?? ''));
             $hasIdentifier = $identifierValue !== '';
             $validTypes = ['physician', 'dentist', 'veterinarian', 'midwife', 'other'];
@@ -383,6 +403,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($action === 'save_identifier') {
                         $kind = (string) ($_POST['identifier_type_key'] ?? '');
                         $value = trim((string) ($_POST['identifier_value'] ?? ''));
+                        if ($kind === 'riziv') {
+                            $value = grompil_caregiver_normalize_riziv_number($value) ?? $value;
+                        }
                         $issuer = trim((string) ($_POST['issuer'] ?? ''));
                         $source = trim((string) ($_POST['source_key'] ?? 'manual')) ?: 'manual';
                         $sourceRef = trim((string) ($_POST['source_reference'] ?? ''));
