@@ -1245,6 +1245,7 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     'dispense_history_error' => fn_t('dispensing_history_unavailable'),
     'dispense_history_empty' => fn_t('dispensing_history_empty'),
     'dispense_history_date' => fn_t('dispensing_history_date'),
+    'dispense_history_dispenser' => fn_t('dispensing_history_dispenser'),
     'dispense_history_session' => fn_t('dispensing_history_session'),
     'dispense_history_status' => fn_t('dispensing_history_status'),
     'dispense_history_cnk' => fn_t('dispensing_history_cnk'),

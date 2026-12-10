@@ -817,6 +817,7 @@
         historyError: page.dataset.textHistoryError,
         historyEmpty: page.dataset.textHistoryEmpty,
         historyDate: page.dataset.textHistoryDate,
+        historyDispenser: page.dataset.textHistoryDispenser,
         historySession: page.dataset.textHistorySession,
         historyStatus: page.dataset.textHistoryStatus,
         historyCnk: page.dataset.textHistoryCnk,
@@ -999,8 +1000,8 @@
             } else {
                 const table = document.createElement('table');
                 table.className = 'table table-sm table-striped align-middle';
-                const headings = [t.historyDate, t.historySession, 'R/', 'st', t.historyCnk, t.historyProduct, '#'];
-                const fullHeadingLabels = [null, null, t.historyPrescriptionNumber, t.historyStatus, null, null, t.historyQuantity];
+                const headings = [t.historyDate, t.historyDispenser, t.historySession, 'R/', 'st', t.historyCnk, t.historyProduct, '#'];
+                const fullHeadingLabels = [null, null, null, t.historyPrescriptionNumber, t.historyStatus, null, null, t.historyQuantity];
                 const thead = table.createTHead().insertRow();
                 headings.forEach((label, index) => {
                     const th = document.createElement('th');
@@ -1014,7 +1015,7 @@
                     const tr = tbody.insertRow();
                     const product = language === 'fr' ? (row.product_name_fr || row.product_name_nl) : (row.product_name_nl || row.product_name_fr);
                     const pack = language === 'fr' ? (row.package_display_fr || row.package_display_nl) : (row.package_display_nl || row.package_display_fr);
-                    [row.completed_at_display, String(row.session_id).slice(0, 8) + '…', row.prescription_number === null ? '—' : `#${row.prescription_number}`, row.status_code, row.cnk].forEach((value) => {
+                    [row.completed_at_display, row.dispenser_acronym, String(row.session_id).slice(0, 8) + '…', row.prescription_number === null ? '—' : `#${row.prescription_number}`, row.status_code, row.cnk].forEach((value) => {
                         const cell = tr.insertCell(); cell.textContent = String(value ?? '');
                     });
                     const productCell = tr.insertCell();
