@@ -124,7 +124,7 @@ function grompil_dispensing_sync_history_stock(
 }
 
 /**
- * Format a customer's display name with a sentence-case first name and uppercase surname.
+ * Format a customer's display name using its stored first name and an uppercase surname.
  *
  * @param string $firstName The customer's first name.
  * @param string $lastName The customer's surname.
@@ -133,11 +133,7 @@ function grompil_dispensing_sync_history_stock(
  */
 function grompil_dispensing_display_name(string $firstName, string $lastName): string
 {
-    $firstName = mb_strtolower(trim($firstName), 'UTF-8');
-    if ($firstName !== '') {
-        $firstName = mb_strtoupper(mb_substr($firstName, 0, 1, 'UTF-8'), 'UTF-8')
-            . mb_substr($firstName, 1, null, 'UTF-8');
-    }
+    $firstName = trim($firstName);
     $lastName = mb_strtoupper(trim($lastName), 'UTF-8');
     return trim($firstName . ' ' . $lastName);
 }

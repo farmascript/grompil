@@ -28,6 +28,33 @@
     });
 
     const modal = document.getElementById('patientModal');
+    const firstNameInput = modal?.querySelector('#patient-first-name');
+    const titleCaseFirstName = (value) => {
+        const locale = String(page.dataset.lang || 'NL').toLowerCase();
+        const lower = value.toLocaleLowerCase(locale);
+        if (typeof Intl.Segmenter === 'function') {
+            const segmenter = new Intl.Segmenter(locale, { granularity: 'word' });
+            return Array.from(segmenter.segment(lower), ({ segment, isWordLike }) => {
+                if (!isWordLike) return segment;
+                const characters = Array.from(segment);
+                const firstLetter = characters.findIndex((character) => /\p{L}/u.test(character));
+                if (firstLetter >= 0) characters[firstLetter] = characters[firstLetter].toLocaleUpperCase(locale);
+                return characters.join('');
+            }).join('');
+        }
+        return lower.replace(/(^|\s)(\p{L})/gu, (match, boundary, letter) => boundary + letter.toLocaleUpperCase(locale));
+    };
+    const normalizeFirstNameInput = () => {
+        if (!firstNameInput) return;
+        const start = firstNameInput.selectionStart;
+        const normalized = titleCaseFirstName(firstNameInput.value);
+        if (normalized === firstNameInput.value) return;
+        const normalizedStart = start === null ? null : titleCaseFirstName(firstNameInput.value.slice(0, start)).length;
+        firstNameInput.value = normalized;
+        if (normalizedStart !== null) firstNameInput.setSelectionRange(normalizedStart, normalizedStart);
+    };
+    firstNameInput?.addEventListener('input', normalizeFirstNameInput);
+    normalizeFirstNameInput();
     const nationalNumberInput = modal?.querySelector('#patient-national-register-number');
     const birthDateInput = modal?.querySelector('#patient-dob');
     const birthDateWeekday = modal?.querySelector('[data-patient-dob-weekday]');

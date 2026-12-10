@@ -326,7 +326,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     verify_csrf();
     $action = (string) ($_POST['action'] ?? '');
     $patientCode = strtoupper(trim((string) ($_POST['customer_code'] ?? '')));
-    $firstName = trim((string) ($_POST['name_first'] ?? ''));
+    $firstName = mb_convert_case(trim((string) ($_POST['name_first'] ?? '')), MB_CASE_TITLE, 'UTF-8');
     $lastName = trim((string) ($_POST['name_last'] ?? ''));
     $nationalNumber = trim((string) ($_POST['national_register_number'] ?? ''));
     $nationalNumberData = $nationalNumber === '' ? null : grompil_parse_national_register_number($nationalNumber);
