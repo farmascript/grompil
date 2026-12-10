@@ -143,6 +143,11 @@ foreach ($sessionGroups as $sessionRows) {
             break;
         }
     }
+    $recipientNames = array_values(array_unique(array_filter(
+        array_map(static fn(array $row): string => trim((string) $row['party_name']), $sessionRows),
+        static fn(string $name): bool => $name !== ''
+    )));
+    $showRecipientColumn = count($recipientNames) !== 1;
     $groupsHtml .= '<section class="card mb-3 history-session-card">'
         . '<div class="card-header d-flex align-items-center gap-3 flex-wrap">'
         . '<strong>' . e($firstRow['completed_at_display']) . '</strong>'
@@ -150,10 +155,12 @@ foreach ($sessionGroups as $sessionRows) {
         . e(fn_t('dispensing_history_prescription_number')) . ':</span> '
         . ($firstRow['prescription_number'] === null ? '—' : '#' . e((string) $firstRow['prescription_number'])) . '</span>'
         . ($prescriberName !== '' ? '<span><span class="text-secondary">' . e(fn_t('dispensing_prescriber_label')) . ':</span> ' . e($prescriberName) . '</span>' : '')
+        . (!$showRecipientColumn ? '<strong>' . e($recipientNames[0]) . '</strong>' : '')
         . '<a class="btn btn-outline-secondary btn-sm ms-auto history-correct-trigger" href="dispense.php?history_id=' . rawurlencode((string) $firstRow['history_id']) . '" title="' . e(fn_t('dispensing_history_correct')) . '" aria-label="' . e(fn_t('dispensing_history_correct')) . '"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.854.146a.5.5 0 0 0-.707 0L10.5 1.793 14.207 5.5l1.647-1.646a.5.5 0 0 0 0-.708zM9.793 2.5 1 11.293V15h3.707L13.5 6.207z"/></svg></a>'
         . '</div><div class="table-responsive"><table class="table table-sm table-striped table-hover align-middle mb-0 dispensing-history-lines">'
-        . '<colgroup><col><col><col><col></colgroup>'
-        . '<thead class="visually-hidden"><tr><th>' . e(fn_t('dispensing_history_recipient')) . '</th>'
+        . '<colgroup>' . ($showRecipientColumn ? '<col>' : '') . '<col><col><col></colgroup>'
+        . '<thead class="visually-hidden"><tr>'
+        . ($showRecipientColumn ? '<th>' . e(fn_t('dispensing_history_recipient')) . '</th>' : '')
         . '<th>' . e(fn_t('dispensing_history_status')) . '</th>'
         . '<th>' . e(fn_t('dispensing_history_product')) . '</th>'
         . '<th class="text-end">' . e(fn_t('dispensing_history_quantity')) . '</th></tr></thead><tbody>';
@@ -164,8 +171,9 @@ foreach ($sessionGroups as $sessionRows) {
     $package = $language === 'FR'
         ? ($row['package_display_fr'] ?: $row['package_display_nl'])
         : ($row['package_display_nl'] ?: $row['package_display_fr']);
-    $groupsHtml .= '<tr><td><span' . ($row['customer_code'] !== '' ? ' title="' . e($row['customer_code']) . '"' : '') . '>'
-        . e($row['party_name']) . '</span></td><td><span class="badge text-bg-light">' . e($row['status_code']) . '</span></td>'
+    $groupsHtml .= '<tr>'
+        . ($showRecipientColumn ? '<td><span' . ($row['customer_code'] !== '' ? ' title="' . e($row['customer_code']) . '"' : '') . '>' . e($row['party_name']) . '</span></td>' : '')
+        . '<td><span class="badge text-bg-light">' . e($row['status_code']) . '</span></td>'
         . '<td><strong class="' . ($row['cnk_matches_query'] ? 'text-danger' : '') . '"'
         . ($row['cnk'] !== '' ? ' title="' . e($row['cnk']) . '"' : '') . '>' . e($productName) . '</strong>'
         . ($package !== '' ? '<span class="ms-2 fw-bold' . ($row['cnk_matches_query'] ? ' text-danger' : '') . '">' . e($package) . '</span>' : '')

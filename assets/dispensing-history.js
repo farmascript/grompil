@@ -93,6 +93,13 @@
             addHeaderItem(header, 'prescription', first.prescription_number == null ? '—' : `#${first.prescription_number}`, String(first.session_id || ''));
             const prescriberName = sessionRows.find((item) => String(item.caregiver_name || '').trim() !== '')?.caregiver_name || '';
             if (prescriberName) addHeaderItem(header, 'prescriber', prescriberName);
+            const recipientNames = [...new Set(sessionRows.map((item) => String(item.party_name || '').trim()).filter(Boolean))];
+            const showRecipientColumn = recipientNames.length !== 1;
+            if (!showRecipientColumn) {
+                const recipient = document.createElement('strong');
+                appendHighlightedText(recipient, recipientNames[0]);
+                header.append(recipient);
+            }
             const correct = document.createElement('a');
             correct.className = 'btn btn-outline-secondary btn-sm ms-auto history-correct-trigger';
             correct.href = `dispense.php?history_id=${encodeURIComponent(String(first.history_id || ''))}`;
@@ -107,14 +114,14 @@
             const table = document.createElement('table');
             table.className = 'table table-sm table-striped table-hover align-middle mb-0 dispensing-history-lines';
             const columnGroup = document.createElement('colgroup');
-            for (let index = 0; index < 4; index += 1) {
+            for (let index = 0; index < (showRecipientColumn ? 4 : 3); index += 1) {
                 columnGroup.append(document.createElement('col'));
             }
             table.append(columnGroup);
             const thead = table.createTHead();
             thead.className = 'visually-hidden';
             const headerRow = thead.insertRow();
-            ['recipient', 'status', 'product', 'quantity'].forEach((name) => {
+            (showRecipientColumn ? ['recipient', 'status', 'product', 'quantity'] : ['status', 'product', 'quantity']).forEach((name) => {
                 const cell = document.createElement('th');
                 cell.textContent = label(name);
                 if (name === 'quantity') cell.className = 'text-end';
@@ -123,13 +130,12 @@
             const tbody = table.createTBody();
             for (const item of sessionRows) {
                 const row = tbody.insertRow();
-                const recipient = row.insertCell();
-                const partyName = document.createElement('span');
-                appendHighlightedText(partyName, String(item.party_name || ''));
-                if (item.customer_code) {
-                    partyName.title = String(item.customer_code);
+                if (showRecipientColumn) {
+                    const partyName = document.createElement('span');
+                    appendHighlightedText(partyName, String(item.party_name || ''));
+                    if (item.customer_code) partyName.title = String(item.customer_code);
+                    row.insertCell().append(partyName);
                 }
-                recipient.append(partyName);
                 const status = document.createElement('span');
                 status.className = 'badge text-bg-light';
                 appendHighlightedText(status, String(item.status_code || ''));
