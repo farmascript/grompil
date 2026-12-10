@@ -722,6 +722,19 @@ if ($employeeRoleName === '') {
 }
 $nameParts = preg_split('/\s+/u', trim((string) $currentUser['display_name']), -1, PREG_SPLIT_NO_EMPTY) ?: [];
 $initials = strtoupper(mb_substr($nameParts[0] ?? '?', 0, 1) . mb_substr($nameParts[count($nameParts) - 1] ?? '', 0, 1));
+$rememberMeExpiry = filter_var($_SESSION['remember_me_expires_at'] ?? null, FILTER_VALIDATE_INT);
+$rememberMeCountdownHtml = '';
+if ($rememberMeExpiry !== false && $rememberMeExpiry > time()) {
+    $remainingSeconds = $rememberMeExpiry - time();
+    $remainingHours = intdiv($remainingSeconds, 3600);
+    $remainingMinutes = intdiv($remainingSeconds % 3600, 60);
+    $countdownTime = sprintf('%02d:%02d%s', $remainingHours, $remainingMinutes, fn_t('dispense_hour_suffix'));
+    $countdownTemplate = fn_t('dispense_session_ends_in');
+    $rememberMeCountdownHtml = '<span class="dispense-session-expiry" data-remember-me-countdown data-expires-at="'
+        . (int) $rememberMeExpiry . '" data-template="' . e($countdownTemplate) . '" data-hour-suffix="'
+        . e(fn_t('dispense_hour_suffix')) . '">'
+        . e(str_replace('{time}', $countdownTime, $countdownTemplate)) . '</span>';
+}
 
 $patientResultRows = '';
 foreach ($patientMatches as $patient) {
@@ -1382,6 +1395,7 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     'dispense_employee' => (string) $currentUser['display_name'],
     'dispense_employee_title' => $employeeTooltip,
     'dispense_employee_initials' => $initials,
+    '_dispense_remember_me_countdown_html' => $rememberMeCountdownHtml,
     'dispense_logo_url' => $companyLogo,
     'dispense_query_value' => $query,
     'dispense_product_endpoint' => fn_appBaseHref() . 'dispense.php',

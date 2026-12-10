@@ -2,6 +2,21 @@
     const page = document.querySelector('[data-dispense-page]');
     if (!page) return;
 
+    const rememberMeCountdown = document.querySelector('[data-remember-me-countdown]');
+    if (rememberMeCountdown) {
+        const expiry = Number(rememberMeCountdown.dataset.expiresAt);
+        const template = rememberMeCountdown.dataset.template || '{time}';
+        const hourSuffix = rememberMeCountdown.dataset.hourSuffix || '';
+        const updateRememberMeCountdown = () => {
+            const remainingSeconds = Math.max(0, Math.ceil(expiry - Date.now() / 1000));
+            const hours = String(Math.floor(remainingSeconds / 3600)).padStart(2, '0');
+            const minutes = String(Math.floor((remainingSeconds % 3600) / 60)).padStart(2, '0');
+            rememberMeCountdown.textContent = template.replace('{time}', `${hours}:${minutes}${hourSuffix}`);
+        };
+        updateRememberMeCountdown();
+        window.setInterval(updateRememberMeCountdown, 1000);
+    }
+
     const accountModal = document.getElementById('dispensingAccountModal');
     const accountModalFrame = accountModal?.querySelector('[data-account-modal-frame]');
     document.querySelector('[data-account-modal-trigger]')?.addEventListener('click', () => {
