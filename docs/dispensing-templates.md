@@ -15,6 +15,20 @@ list in `ft_dd_varia`. The stable key must match a folder under
 `tmpl/modules/dispensing/`; entries without a matching folder are not offered.
 The display label comes from the entry's translation token in `dd_varia`.
 
+## Keep GUI changes in sync
+
+For every GUI change to the dispensing workflow, inspect **every active template
+variant** and apply the change to each variant where it belongs. Do not assume a
+change to `standard/` is inherited by `wide/`: a variant's `dispensing.html` is
+a complete page template and may override the standard page. Reusable components
+inherit from `standard/` only when the variant does not provide its own copy.
+
+The current variants are `standard` and `wide`; treat this as a changing list.
+When a new variant is added, include it in the same review for future GUI work.
+Before finishing a GUI change, compare the affected page and component files in
+all variants, preserve the JavaScript interaction contract, and note any
+intentional difference that means a change should appear in only some variants.
+
 ## Add a design variant
 
 Create a folder such as `tmpl/modules/dispensing/<new-name>/`. Add a

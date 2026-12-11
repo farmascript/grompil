@@ -3640,6 +3640,12 @@
         }
 
         function runFunctionAction(actionKey, actionConfig = {}) {
+            // Existing company and platform overrides may still target the
+            // compounding page directly. Treat those assignments as the new
+            // guided start so patient and prescriber context is carried over.
+            if (actionKey === 'open_page:company-compounding.php') {
+                actionKey = 'start_compounding';
+            }
             if (actionKey.startsWith('open_page:')) {
                 const modulePath = actionKey.slice('open_page:'.length);
                 if (/^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*\.php$/.test(modulePath)) {

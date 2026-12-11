@@ -33,7 +33,7 @@ The pharmacy workbench is available at `dispense.php`. It requires an active com
 
 The function-key bar is shared across registered application pages. The dispensing actions and the workflow for assigning keys per page, company Shift overrides, and propagation to unassigned keys are documented in [docs/function-keys.md](function-keys.md). In this workbench, actions such as **Free sale**, **Prescription**, **Close dispensing**, and **Discard dispensing** are specific to `dispense.php`.
 
-Page layout lives in `tmpl/core/dispensing*.html`; translations live in the four `src/lang/lang_*.php` files. `src/pharmacy/dispensing.php` handles access checks, database operations, and view data. Styling and browser behavior are in `assets/dispensing.css` and `assets/dispensing.js`.
+Page layout lives in `tmpl/modules/dispensing/<variant>/`; the active template variant is selected per company. For every GUI change, inspect all active variants, including `standard` and `wide`, and update each one where the change applies. See [docs/dispensing-templates.md](dispensing-templates.md). Translations live in the four `src/lang/lang_*.php` files. `src/pharmacy/dispensing.php` handles access checks, database operations, and view data. Styling and browser behavior are in `assets/dispensing.css` and `assets/dispensing.js`.
 
 Scanned caregiver identifiers containing 11 to 13 digits are treated as RIZIV numbers. Only the first 11 digits are used for lookup and prefilled when adding a new caregiver; trailing scanner digits are ignored.
 
