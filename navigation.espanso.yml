@@ -81,6 +81,10 @@ matches:
     replace: "http://localhost:8181/grompil/mb_caregivers.php"
     label: mb_caregivers.php
 
+  - triggers: [":gp-company-compounding", ":gpmod"]
+    replace: "http://localhost:8181/grompil/company-compounding.php"
+    label: company-compounding.php
+
   - triggers: [":gp-compound-products-test", ":gpmod"]
     replace: "http://localhost:8181/grompil/compound-products-test.php"
     label: compound-products-test.php

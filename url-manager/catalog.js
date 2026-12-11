@@ -1,7 +1,7 @@
 window.GROMPIL_NAVIGATION = {
     "schemaVersion": 1,
     "application": "grompil",
-    "applicationVersion": "0.18.218",
+    "applicationVersion": "0.18.219",
     "defaultLanguage": "nl",
     "languages": [
         "nl",
@@ -691,6 +691,36 @@ window.GROMPIL_NAVIGATION = {
                 }
             },
             "sequence_number": "17.1",
+            "action": "manage"
+        },
+        {
+            "id": 79416,
+            "module": "company-compounding.php",
+            "group": "company",
+            "public_visibility": true,
+            "i18n": {
+                "nl": {
+                    "title": "Magistrale bereidingen",
+                    "description": "Voer magistralen in, werk het protocol uit en registreer de uitgevoerde wegingen.",
+                    "keywords": []
+                },
+                "fr": {
+                    "title": "Magistral preparations",
+                    "description": "Enter preparations, develop the protocol and record the actual weighings.",
+                    "keywords": []
+                },
+                "en": {
+                    "title": "Magistral preparations",
+                    "description": "Enter preparations, develop the protocol and record the actual weighings.",
+                    "keywords": []
+                },
+                "de": {
+                    "title": "Magistral preparations",
+                    "description": "Enter preparations, develop the protocol and record the actual weighings.",
+                    "keywords": []
+                }
+            },
+            "sequence_number": "17.2",
             "action": "manage"
         },
         {

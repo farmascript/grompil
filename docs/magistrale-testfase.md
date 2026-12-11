@@ -1,0 +1,43 @@
+# Magistrale bereidingen – eerste testfase
+
+## In gebruik nemen
+
+1. Maak eerst een back-up van de testdatabase.
+2. Voer `migrations/20261211_132009_compounding_foundation.sql` als databasebeheerder uit, na de bestaande migraties voor magistrale grondstoffen en aankoopontvangsten.
+3. Zet de nieuwe PHP- en vertaalbestanden samen met versie `0.18.219` op de testomgeving.
+4. Ken in het bedrijfsrollenbeheer de machtiging **Magistrale bereidingen beheren** toe aan een testrol.
+5. Stel indien nodig `GROMPIL_PRIVATE_STORAGE_DIR` in op een map buiten de publieke webroot die schrijfbaar is voor PHP. Zonder instelling wordt `grompil_private` naast de applicatiemap gebruikt. Protocol-PDF's worden niet publiek opgeslagen.
+
+Open daarna **Magistrale bereidingen** vanuit de bedrijfsnavigatie via een gebruiker met die machtiging.
+
+## Voorgestelde testvolgorde
+
+1. Voeg onder **Instellingen** een verpakking toe en wijzig de standaardwegingstolerantie.
+2. Maak onder **Bereidingen** een individueel papieren voorschrift aan. Koppel minstens één bestanddeel aan een grondstof uit de catalogus en bewaar hoeveelheid, eenheid, posologie en galenische vorm. Controleer de nieuwe M-code en de alleen-lezen detailweergave.
+3. Registreer onder **Analyseregister** een pot van die grondstof. Vul lot, vervaldatum en locatie in; test ook een omzetting of densiteit als de analysecertificaatgegevens die bevat. Druk het etiket af en controleer het serienummer en de locatiecode.
+4. Open het protocol. Wijzig de volgorde of protocolhoeveelheid, registreer de werkelijke weging en pot-ID, en bewaar. Probeer ook een verkeerde grondstof, een lege pot en een weging buiten tolerantie.
+5. Valideer een bereiding die binnen de tolerantie valt. Controleer dat de M-code behouden blijft, een afzonderlijke P-code wordt toegekend en het beveiligde PDF-protocol opent.
+6. Maak ook een voorraadbereiding, huisspecialiteit en halffabricaat aan. Controleer dat hun eigen reeksen vanaf 0 lopen en dat ze geen individuele verpakking krijgen.
+
+Gebruik voor de eerste test fictieve patiënt- en voorschrijvergegevens en niet-klinische hoeveelheden.
+
+## Wat deze eerste versie bevat
+
+- Bedrijfsspecifieke tabellen voor magistralen, protocolregels, analyseregisterpotten, wegingen, verpakkingen, toleranties, tellers en gebeurtenislog.
+- Automatisch gegenereerde M-code voor individuele bereidingen; afzonderlijke V-, H- en F-reeksen voor voorraadbereidingen, huisspecialiteiten en halffabrikaten.
+- Een protocol- en uitvoeringsscherm met aanpasbare volgorde, protocolhoeveelheden, werkelijke wegingen en koppeling aan één of meer potten.
+- Tolerantiecontrole bij afsluiten en een afzonderlijke P-code plus privé opgeslagen PDF na validatie.
+- Bedrijfsmachtiging, bedrijfsscope op de tabellen en beperkte toegang tot opgeslagen PDF's.
+
+## Bewuste grenzen van deze testfase
+
+- De start gebeurt voorlopig via de module **Magistrale bereidingen**. Er is nog geen magistrale afleverlijn in het gewone afleverscherm of de afleverhistoriek.
+- Een BEP-code/recipe-id kan als bronreferentie worden genoteerd; ophalen of verwerken van een elektronisch voorschrift is nog niet aangesloten.
+- Potten worden voorlopig in het analyseregisterscherm ingevoerd. De ontvangstcontrole van de bestelmodule maakt ze nog niet automatisch aan.
+- Galenische vormen zijn vrije tekst. De RIZIV-lijst en tarificatieberekening zijn nog niet aangesloten.
+- Een omzettingsfactor of densiteit wordt bewaard en op de weging vastgelegd, maar de voorgestelde afweeghoeveelheid wordt in deze versie nog niet automatisch berekend.
+- De instelling van de tolerantie en de verpakkingslijst zijn bedrijfsspecifiek; initiële verpakkingsitems worden niet automatisch toegevoegd.
+- Etiketten worden via de browser afgedrukt. Een lokale printer-/balansbridge en automatisch voorraad- of kostenbeheer zijn nog niet opgenomen.
+- Herhaalbereidingen, correctie-/goedkeuringsrechten per rol en de volledige voorschrijverscatalogus blijven vervolgstappen.
+
+Dit is een startpunt voor functionele tests. Laat de apotheker de protocol- en uitvoeringsstappen valideren voordat de module voor echte bereidingen wordt gebruikt.

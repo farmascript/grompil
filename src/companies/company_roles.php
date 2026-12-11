@@ -33,6 +33,7 @@ $permissionCatalog = [
     'company.products.manage' => 'company_permission_products',
     'company.translations.manage' => 'company_permission_translations',
     'pharmacy.dispense' => 'company_permission_dispense',
+    'pharmacy.compounding' => 'company_permission_compounding',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

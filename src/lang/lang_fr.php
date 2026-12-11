@@ -446,6 +446,7 @@ $arrSubst = array (
   'dd_varia_root_dispensing_templates' => 'Mises en page du module de délivrance',
   'company_permission_translations' => 'Gérer les textes de la société',
   'company_permission_dispense' => 'Utiliser le module de délivrance',
+  'company_permission_compounding' => 'Gérer les préparations magistrales',
   'company_permission_users' => 'Gérer le personnel de l’entreprise',
   'company_phone' => 'Téléphone',
   'company_postal_code' => 'Code postal',

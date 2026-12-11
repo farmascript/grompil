@@ -1,28 +1,465 @@
-1. Er moet een invoermogelijkheid komen voor magistrale bereidingen. Startpunt is het afleverscherm. Wanneer je daar een shortcut invoert 'm' of een modulecode toekent aan een functietoets opent een groot modaal dat bijna schermvullend is (niet helemaal zodat visueel vermoeden van de aflevermodule zichtbaar blijft). Het is dit scherm dat gebruikt wordt voor alle handelingen die nodig zijn. Deze modaal heeft ook een eigen functietoetsenbalk zoals elders in het programma.
+MAGISTRALE BEREIDINGEN — WERKDOCUMENT
+=====================================
 
-2. Na invoeren en de nodige handelingen kom je terug op het afleverscherm met een unieke magistrale identifcatiecode. Die code wordt gevormd door een random nummer tussen 0 en 1500000 dat omgezet wordt naar een combinatie van 4 hoofdletters en 4 cijfers in willekeurige volgorde (naar analogie met het coderen van de user_code in bt_users. Je kan daar dezelfde functie voor gebruiken met een andere lengte parameter). De reden hiervoor is dat visueel de display zal gebeuren in 2 groepjes van 2 karakters wat gemakkelijk is in gebruik. Een gevormde code van bv U8HT wordt dat getoond als U8-HT wat eenvoudig in gebruik is. De nummer die dan vanuit de magistrale module (MM) terugkomt is M-U8-HT. De prefix is onveranderlijk 'M-'
+Status: analyse en functioneel voorstel; nog geen implementatiebesluit.
+Bijgewerkt: 11-12-2026
 
-3. De MM zelf. Een magistrale bereiding is een combinatie van ingedientlijnen die bestaan uit chemicalien (producten die met een '05' CNK beginnen). De lijn zelf bestaat bv uit 'PREDNISOLONE 300 mg'. Basis is de omschrijving, de dosis en de eenheid. Er komen nog uitbreidingen op de lijn bij. De dosis kan voorafgegeaan worden door b.v.:
-	• ad (ad): "tot" — vult aan tot de opgegeven totale hoeveelheid (bijvoorbeeld ad 100 g of ad 200 ml).
-	• ana (ana partes, vaak afgekort als aa): "van elk" of "in gelijke delen" — de apotheker neemt van de genoemde bestanddelen gelijke hoeveelheden.
-	• ana ad: "in gelijke delen tot" — de genoemde bestanddelen worden in gelijke verhouding gebruikt en aangevuld tot het opgegeven totaal.
+Doel
+----
+Dit document bundelt de functionele wensen en de analyse van de invoer,
+protocolopmaak, uitvoering en aflevering van magistrale bereidingen in Grompil.
+De schermvoorstellen zijn een startpunt voor praktijktesten en zullen op basis
+van gebruiksgemak aangepast worden. Dit blijft analyse: er is nog geen
+implementatiebesluit.
 
-4. de invoer van de ingredientlijnen wordt beeindigd door een laatste lijn waar een galenische vorm toegekend wordt aan de bereiding.
+De bestaande architectuur- en gegevensnota staat in
+`docs/magistral-compounding.md`. Die nota blijft leidend voor de scheiding
+tussen brongegevens, bedrijfsgegevens en bereidingen, voor auditsporen,
+stockloten, historiek en de gefaseerde aanpak. Dit werkdocument werkt vooral
+de bediening en de twee gevraagde schermen uit.
 
-5. meer technische uitleg, codes en prijzen zijn terug te vinden in o.a. (niet limitatief):
-	https://www.riziv.fgov.be/SiteCollectionDocuments/magistrale_bereidingen_referentiebestand_preparation_magistrale_fichier_de_reference.xlsx
-	https://www.riziv.fgov.be/SiteCollectionDocuments/magistrale_bereidingen_detailregistratie_referentiebestand.pdf
+1. Functionele uitgangspunten
+-----------------------------
 
-6. Het ingebrachte magistraalg moet een exacte copij zijn van wat de arts voorschrijft en is ook wat bewaard wordt in het magistraal receptenboek.
+1.1 Start vanuit aflevermodule
 
-7. Er moet ook een werkcopij zijn ('protocol') waarin de apotheek vertrekt van het ingebrachte origineel magistraal, maar er producten, werkwijzen en/of indicaties kunnen aan toevoegd worden  die nodig zijn om de bereiding 'secundum artem' te kunnen maken. O.a. hulpstoffen enz... Het is dit protocol dat uitgevoerd wordt. Bij uitvoeringen worden de wegingen op de balans van de benodigde ingredienten vergeleken met de ingebrachte dosis van het origineel en er wordt gesignaleerd wanneer de afwijking groter is dan een bepaald percentage (in te stellen in de opties voor magistrale bereidingen, eigen aan de company met als default de instellingen hiervoor bij het platformbeheer) Het uitgevoerde protocol wordt bewaard met dezelfde identificatiecode als het magistraal ter inzage van het FAGG en ter interne controle in de apotheek. 
+Een gebruiker start een magistrale bereiding vanuit het afleverscherm, met
+behoud van de actieve patiënt, het voorschrift en de aflevercontext. De
+magistrale module opent als een groot modaal venster dat vrijwel het scherm
+vult, maar een deel van het afleverscherm zichtbaar laat. Het venster bevat
+de stappen voor voorschriftinvoer, protocol en uitvoering. Het krijgt ook een
+eigen functietoetsbalk.
 
-8. Identificatie is nodig. Je hebt een persoons id van de invoerder van het magistraal, een persoons id van de maker van het protocol en een persoons id van diegene die de bereiding uiteindelijk uitvoert en verpakt. Dat kan 3 x dezelfde persoon zijn of 3 x iemand anders.
+Start de magistrale module met één vaste functietoets op het afleverscherm.
+Zo is de handeling eenduidig en conflicteert ze niet met gewone tekstinvoer.
+De module opent met behoud van de actieve patiënt en aflevercontext.
 
-9. Op de af te leveren verpakking van het magistraal moeten 2 etiketten kunnen aangebracht worden.
-	. een etiket met de identificatie van apotheek, naam patient, naam arts, receptcode, posologie
-	. een etiket met de receptcode, samenstelling van de bereiding, afhandeldatum en vervaldatum.
+1.1.1 Soorten bereidingen en nummering
 
+De lijst is niet limitatief. In de apotheek kunnen minstens deze typen
+voorkomen:
 
+1. **Individueel voorschrift** — patiëntgebonden; gebruikt de willekeurige
+   viertekencode. De code begint als `M-` en wordt na valideren en afsluiten
+   `P-`.
+2. **Voorraadbereiding** — gebruikt een eigen oplopende seriële nummerreeks,
+   startend bij 0 en telkens verhoogd met één. `V-` is een voorbeeldprefix.
+3. **Huisspecialiteit** — is inhoudelijk ook een voorraadbereiding, met een
+   eigen nummerreeks en een ander afhandelingscircuit.
+4. **Halffabricaat** — is inhoudelijk ook een voorraadbereiding, met een
+   eigen nummerreeks en een ander afhandelingscircuit.
 
-** Deze lijst is niet limitatief en wordt beschouwd als een werkdocument dat in de toekomst kan gewijzigd en/of uitgebreid kan worden.**
+Alle typen vertrekken van hetzelfde invoerscherm voor magistrale bereidingen.
+Bij het afsluiten past het systeem de velden, validatie en vervolgstatus aan
+het gekozen type aan. De individuele bereiding gebruikt haar willekeurige
+code; voorraadbereidingen, huisspecialiteiten en halffabricaten gebruiken elk
+hun eigen teller (eerste waarde 0, daarna laatste nummer plus één) en een
+typeprefix. `V-` is het voorbeeld voor voorraadbereiding; de exacte prefixes
+voor huisspecialiteit en halffabricaat worden in praktijktesten vastgelegd.
+
+1.2 Identificatie
+
+Voor een individueel voorschrift is de viertekencode de unieke, centrale code
+voor de magistrale bereiding. Ze identificeert de bereiding en blijft dezelfde
+voor het voorschrift en het daarop gebaseerde protocol en de uitvoering.
+Voor voorraadbereidingen, huisspecialiteiten en halffabricaten geldt hun eigen
+seriële nummerreeks met typeprefix. Geen van deze codes vervangt het echte
+voorschriftnummer, een eventuele RIZIV-code of de interne primaire sleutel.
+
+Het formaat is `M-U8-HT`: een willekeurige code van vier tekens, samengesteld
+uit hoofdletters en cijfers en weergegeven in twee groepjes van twee. Er
+worden geen verwarrende tekens uitgesloten: `O` en `0`, en `L` en `I` kunnen
+allemaal voorkomen. De totale ruimte telt ongeveer 1,5 miljoen combinaties.
+Dat volstaat per apotheek; bij een botsing of een code die door een unieke
+constraint wordt geweigerd, genereert het systeem een andere code en probeert
+opnieuw. De prefix `M-` geldt tijdens de
+lopende magistrale bereiding. Bij het valideren en afsluiten van het protocol
+wordt de prefix `P-`, bijvoorbeeld `P-U8-HT`. De code blijft herkenbaar en
+bruikbaar door de volledige levenscyclus en is uniek binnen de apotheek.
+
+1.3 Voorschrift, protocol en uitvoering
+
+Een voorschrift komt binnen als papieren manueel recept of via het ophalen van
+het recept met een BEP-code (recipe-id). In beide gevallen is de magistrale
+bereiding zelf niet gestructureerd gecodeerd: de gemachtigde gebruiker typt de
+magistrale tekst en ingrediënten in, voert de bereiding uit en valoriseert
+die. Registreer wie deze handelingen uitvoert.
+
+Bewaar het voorgeschreven origineel en het daarop gebaseerde protocol als
+onderscheidbare gegevens binnen één magistrale bereiding:
+
+1. **Voorgeschreven origineel:** een getrouwe, geordende weergave van wat de
+   arts voorschreef. Een latere protocolwijziging mag dit origineel nooit
+   overschrijven.
+2. **Protocol en uitvoering:** dit zijn geen afzonderlijke magistrale
+   concepten. De apotheker vertrekt van het protocol; tijdens de bereiding
+   noteert die de werkelijk afgewogen ingrediënten en relevante uitvoerings-
+   gegevens op datzelfde protocol. Bij valideren en afsluiten krijgt de code
+   de prefix `P-`.
+
+De oorspronkelijke voorschrifttekst blijft bewaard. Correcties zijn de
+verantwoordelijkheid van de apotheker, eventueel na contact met de
+voorschrijver. Registreer correctie, reden, actor en tijdstip; overschrijf de
+oorspronkelijke invoer niet stilzwijgend. Alleen daartoe gemachtigde
+persoon/personen voeren in, bereiden uit en valoriseren. De apotheek bepaalt
+zelf via bedrijfsniveau- en rolcontrole wie welke handeling mag uitvoeren;
+alles gebeurt onder de verantwoordelijkheid van de titularis, die hierover
+beslist.
+
+1.4 Samenstelling en notatie
+
+Een voorschriftregel kan een bestanddeel, hoeveelheid en eenheid bevatten,
+zoals `PREDNISOLONE 300 mg`. De voorschriftregels blijven in hun originele
+volgorde staan. De voorgeschreven tekst en de gestructureerde interpretatie
+worden naast elkaar bewaard, zodat een catalogusmatch de oorspronkelijke
+bewoording niet vervangt.
+
+De volgende aanduidingen moeten kunnen worden vastgelegd:
+
+- `ad`: aanvullen tot de opgegeven totale hoeveelheid, bijvoorbeeld `ad 100 g`
+  of `ad 200 ml`;
+- `ana` / `aa`: gelijke delen van de genoemde bestanddelen;
+- `ana ad`: gelijke delen, aangevuld tot de opgegeven eindhoeveelheid.
+
+Dit zijn betekenisvolle instructies, geen gewone hoeveelheidsvelden. De
+software mag ze niet stilzwijgend als gewone gram- of milliliterwaarden
+behandelen. Automatische berekening is pas verantwoord nadat de interpretatie,
+eenheden, afrondingsregels en apothekerscontrole zijn afgesproken.
+
+De galenische vorm (bijvoorbeeld crème, zalf, oplossing of capsules) wordt
+apart vastgelegd. De volledige lijst is bepaald door de technische commissie
+van het RIZIV; de lijst en de bijbehorende terugbetalingen hebben beschikbare
+bronnen. Gebruik die brongegevens als beheerde catalogus met de toepasselijke
+vergoedingsinformatie, en leg de gebruikte versie/ingangsdatum vast. Een
+galenische vorm blijft conceptueel geen ingrediëntregel.
+
+Eenheden, conversies en precisies vallen onder de verantwoordelijkheid van de
+apotheker. De software toont potpotentie en een weegvoorstel alleen als voor
+de gescande pot een conversie in het analyserregister is vastgelegd. Dat kan
+bij vaste stoffen bijvoorbeeld eenheden per gewicht zijn, en bij vloeistoffen
+de densiteit. Zonder zo'n conversie toont het scherm geen conversieblok of
+automatisch weegvoorstel. Bijvoorbeeld: bij een voorschrift van
+1.500.000 eenheden en een lotpotentie van 3.650 eenheden per milligram is de
+voorgestelde af te wegen hoeveelheid ongeveer 410,96 mg. Toon de gebruikte
+lotwaarde en berekening; laat de apotheker de interpretatie en uitkomst
+controleren en bevestigen. De berekening vervangt nooit de professionele
+beoordeling.
+
+De huidige wens spreekt over ingrediënten met een `05`-CNK. Behandel dit
+voorlopig als een zoek- of classificatiehulp voor grondstoffen, niet als de
+enige bron of als bewijs van vergoedbaarheid. De bestaande gegevens omvatten
+chemische brongegevens en een RIZIV-catalogus met vergoedingsinformatie.
+Niet elk protocolbestanddeel hoeft een vergoedbare grondstof met CNK te zijn.
+De koppeling tussen vrije voorschrifttekst, canonieke grondstof, CNK en
+vergoedingsregel moet afzonderlijk zichtbaar blijven.
+
+1.5 Actoren, afwijkingen en controle
+
+Bewaar minstens wie het voorschrift invoerde, wie het protocol opstelde, wie
+de bereiding uitvoerde en wie controleerde/verpakte. Dat kunnen dezelfde of
+verschillende personen zijn. De uitvoerder, verpakker en eindcontroleur kunnen
+aparte personen zijn; het scherm mag die rollen niet stilzwijgend samenvoegen.
+
+Vergelijk de geplande hoeveelheid met de werkelijk afgewogen hoeveelheid.
+Toon de absolute en procentuele afwijking per bestanddeel. Volgens het
+functionele uitgangspunt is 10% de wettelijke bovengrens; elke apotheek kan
+een strengere tolerantie instellen van 0% tot en met 10%. Die tolerantie wordt
+beheerd in de apotheekopties en hoeft niet als instelveld of waarde op het
+afsluitscherm te staan. Het protocol- en wegingsscherm gebruiken de ingestelde
+grens: binnen tolerantie kleurt het veld voor werkelijk gewicht geel; buiten
+tolerantie wordt het rood. De apotheker beslist over correctie, eventuele
+toelichting en validatie van afwijkingen. Ook balansnauwkeurigheid,
+afronding, verlies en overmaat horen bij die professionele beoordeling.
+
+1.6 Etiketten
+
+De wens omvat twee etiketten:
+
+- **Patiëntenetiket:** apotheek, patiënt, voorschrijver, voorschrift- en
+  magistrale referentie, posologie.
+- **Bereidingsetiket:** magistrale referentie, samenstelling, bereidingsdatum,
+  vervaldatum.
+
+Voor implementatie moet de apotheker bepalen welke aanvullende gegevens nodig
+zijn, bijvoorbeeld farmaceutische vorm, hoeveelheid, toedieningsweg,
+bewaarinstructies, gebruikswaarschuwingen en uitvoerings-/lotreferentie. De
+vervaldatum mag niet automatisch worden berekend zonder een goedgekeurde,
+versiebeheerde regel. Voorzie een controleerbare herdruk.
+
+2. Voorstel invoerscherm
+------------------------
+
+Het invoerscherm is de eerste stap van hetzelfde grote modaal. Bovenaan
+blijven de gekozen bereidingstype, de bijbehorende context (patiënt en
+voorschrift, of voorraad/product) en de magistrale referentie zichtbaar.
+
+    ┌───────────────────────────────────────────────────────────────┐
+    │ Magistrale bereiding · [type] · [code] · [status]              │
+    │ Patiënt · voorschriftnummer · voorschrijver · bedrijf          │
+    │ [Voorschrift]  [Protocol / weging]             [eigen FT-balk] │
+    ├───────────────────────────────────────────────────────────────┤
+    │ SOORT BEREIDING [individueel / voorraad / huisspecialiteit /  │
+    │                  halffabricaat]                               │
+    │ VOORSCHRIFTBRON (voor individueel voorschrift)                 │
+    │ [Papieren recept invoeren] [Ophalen via BEP-code / recipe-id]  │
+    │ Bron / datum / invoerder       [origineel bewijs bekijken]     │
+    │ REGELS                                                        │
+    │ Ingrediënt/CNK | instructie | hoeveelheid | eenheid           │
+    │ [Regel toevoegen] [Regel verwijderen]                         │
+    │                                                               │
+    │ Gegenereerde exacte receptkopij (gestructureerde weergave)     │
+    │                                                               │
+    │ Galenische vorm [lijst + vrije toelichting]                    │
+    │ Posologie       [bestaande posologie kiezen/overtypen]         │
+    │                                                               │
+    │ [Concept bewaren] [Voorschrift controleren] [Annuleren]        │
+    └───────────────────────────────────────────────────────────────┘
+
+Voorstel voor gebruik:
+
+- Een voorschrift kan op papier binnenkomen als manueel recept of opgehaald
+  worden via de BEP-code (recipe-id). In beide gevallen wordt de magistrale
+  bereiding niet als gecodeerde samenstelling aangeleverd. De gemachtigde
+  gebruiker voert de regels handmatig in. De exacte receptkopij wordt daarna
+  automatisch in gestructureerde vorm opgebouwd en getoond; er is geen apart
+  vrij tekstveld voor dezelfde inhoud.
+- De ingevoerde regels behouden de voorschriftvolgorde. Op dit invoerscherm
+  zijn geen bedieningselementen om regels te verplaatsen. De protocolvolgorde
+  wordt later afzonderlijk aangepast op het protocol- en wegingsscherm.
+- Toon een bron-/catalogusmatch als suggestie naast de tekst. Laat de gebruiker
+  bevestigen of er een match is; overschrijf de voorgeschreven naam nooit
+  automatisch met een catalogusnaam.
+- Bewaar auteur en tijdstip van invoer, en leg vast wie het origineel heeft
+  gecontroleerd.
+- Laat `ad`, `ana` en `ana ad` expliciet kiezen of noteren. Toon bij interpretatie
+  zowel de oorspronkelijke instructie als de uitkomst die het protocol zal
+  gebruiken.
+- Behandel posologie zoals bij afleverlijnen voor specialiteiten: zoek of kies
+  uit bekende posologieën, met mogelijkheid om de passende instructie in te
+  voeren of aan te vullen.
+- Zet de galenische vorm apart van de ingrediënten. Toon desgewenst de vorm
+  als visuele afsluitregel in de printweergave.
+- Houd opslaan als concept mogelijk wanneer informatie ontbreekt. Blokkeer
+  alleen de overgang naar een volgende status op vooraf afgesproken, zichtbare
+  validatievoorwaarden.
+
+3. Voorstel protocolscherm
+--------------------------
+
+Het protocolscherm toont het originele voorschrift als vaste referentie en de
+werkversie als bewerkbaar paneel. Zo is zichtbaar wat ongewijzigd blijft en
+wat de apotheek toevoegt of wijzigt.
+
+    ┌───────────────────────────────────────────────────────────────┐
+    │ [typecode] · Protocol in opmaak · Auteur · Datum              │
+    │ Origineel [bekijken]       Status: protocol in opmaak          │
+    ├───────────────────────────────────────────────────────────────┤
+    │ WERKPROTOCOL                                                  │
+    │ Volgorde aanpassen met slepen of omhoog/omlaag                   │
+    │ Bestanddeel | gepland | eenheid | grondstof/lot | reden          │
+    │ ...                                                          │
+    │ Werkwijze / volgorde / relevante aanwijzingen                 │
+    │ Verschillen met voorschrift: toegevoegd / aangepast          │
+    │ Galenische vorm (afsluitlijn): Zalf                            │
+    │ Leeggoed (individueel): [Zalftube klein · publieksprijs €2]     │
+    │ Berekende terugbetaalprijs + prijs leeggoed                    │
+    │                                                               │
+    │ [Protocol bewaren] [Start uitvoering] [Terug]                  │
+    └───────────────────────────────────────────────────────────────┘
+
+Voeg bestanddelen, hulpstoffen en werkwijzen toe aan het protocol. De
+volgorde van de protocolingrediënten moet wijzigbaar zijn, zodat ze de
+uitvoeringsmodaliteiten aan de werktafel volgt. De oorspronkelijke volgorde
+van de arts blijft daarnaast ongewijzigd bewaard. Toon bij elke aangepaste
+regel wie ze wijzigde en waarom. Niveau- en rolcontrole bepalen wie het
+protocol mag wijzigen en valideren. Het protocol is ook het uitvoeringsblad:
+de werkelijke gewichten en uitvoeringsgegevens worden daarop ingevuld. Er is
+dus geen afzonderlijk protocolobject naast een aparte uitgevoerde versie.
+Bewaar correcties en gebeurtenissen in het auditspoor onder dezelfde centrale
+code; maak geen nieuw protocol- of uitvoeringsnummer aan als tweede identiteit.
+
+De galenische vorm staat ook onderaan het protocol als afsluitlijn, bijvoorbeeld
+`Zalf`. Bij een individueel voorschrift staat daaronder het veld `Leeggoed`:
+een dropdown met verpakkingsmateriaal en de bijbehorende publieksprijs. Die
+prijs wordt bij het afsluiten van het recept bij de berekende terugbetaalprijs
+opgeteld. Het veld verschijnt niet bij voorraadbereidingen, huisspecialiteiten
+of halffabricaten.
+
+Elke apotheek kan de leeggoedlijst uitbreiden of aanpassen. Een regel bevat
+een omschrijving en een aan te rekenen prijs. Voorbeelden van startwaarden:
+
+- zalftube klein — €1,00;
+- zalftube groot — €1,50;
+- fles glas 100 ml — €0,50;
+- fles glas 300 ml — €1,00;
+- knijpfles plastic 200 ml — €2,00;
+- containerpotje klein — €0,50;
+- containerpotje groot — €1,00;
+- zalfpot klein — €1,00;
+- zalfpot groot — €2,00;
+- blisterverpakking 10 stuks — €1,50.
+
+De voorbeeldmock-up gebruikt `zalftube klein` aan €2,00 als mogelijke door de
+apotheek aangepaste prijs; de prijs komt uit de gekozen apotheeklijst.
+
+4. Voorstel uitvoeringsscherm
+-----------------------------
+
+Het uitvoeringsscherm toont hetzelfde protocol in de gekozen werkvolgorde en
+laat per ingrediënt de werkelijk afgewogen hoeveelheid registreren. Protocol
+en uitvoering blijven één concept en behouden de centrale magistrale code.
+
+    ┌───────────────────────────────────────────────────────────────┐
+    │ [typecode] · In bereiding                                     │
+    │ Patiënt · vorm · eindhoeveelheid · uitvoerder · controleur     │
+    ├───────────────────────────────────────────────────────────────┤
+    │ Bestanddeel | gepland | werkelijk [geel = binnen / rood = buiten] │
+    │ Eenheid | pot-ID/lot | Δ %                                    │
+    │ ...                                                          │
+    │ [weging bewaren] [afwijking toelichten]                       │
+    │                                                               │
+    │ Werkwijze/checklist       [stap gereed]                        │
+    │ Werkelijk eindresultaat   [hoeveelheid + eenheid]              │
+    │ Verpakking / aantal recipiënten                               │
+    │ Bereid op [datum/tijd]  Vervaldatum [datum]  Basis [bron]      │
+    │ Uitgevoerd door [persoon]  Verpakt door [persoon]              │
+    │ Eindcontrole door [persoon]                                    │
+    │                                                               │
+    │ [Concept bewaren] [Bereid] [Controle en vrijgave] [Annuleren]  │
+    └───────────────────────────────────────────────────────────────┘
+
+Bij iedere weging van een ingrediënt wordt de pot-ID gescand. Dit is een
+oplopend serienummer dat bij aankomst van de pot in de apotheek wordt
+toegekend als het vorige nummer plus één. De pot-ID verwijst naar het
+analyserregister, waarin bij ontvangst na levering onder meer lotnummer,
+vervaldatum, leverancier en aankoopprijs worden vastgelegd. Als een pot leeg
+is, scant de gebruiker de pot-ID van de volgende pot en registreert die
+afzonderlijk de hoeveelheid die uit elke pot werd afgewogen. Zo blijven de
+werkelijke gewichten herleidbaar naar de ontvangen chemiepotten en hun
+analyseregistratie; dit is geen volwaardig voorraadbeheer.
+
+Bereid-, controle-, verpakkings- en validatietijdstippen plus betrokken
+personen worden vastgelegd. De verval- en bewaardatum hangen af van meerdere
+parameters, waaronder de vervaldatum van de gebruikte loten. De apotheker
+moet de toepasselijke parameters en regel bevestigen; leg gebruikte waarden
+en bron bij de bereiding vast. Printer- en balansintegratie vanuit de SaaS-
+omgeving verloopt via lokale bridges naar toestellen in de apotheek, niet via
+een rechtstreekse verbinding met lokale apparatuur.
+
+5. Voorstel workflow en aflevering
+----------------------------------
+
+Een mogelijke statusvolgorde, in lijn met de architectuurnota, voor een
+individueel voorschrift:
+
+    concept voorschrift
+      → voorschrift gecontroleerd
+      → protocol in opmaak
+      → in bereiding (wegingen toegevoegd aan protocol)
+      → protocol gevalideerd en afgesloten (`P-`-prefix)
+      → gecontroleerd en verpakt
+      → beschikbaar voor aflevering
+      → afgeleverd
+
+Voor voorraadbereidingen, huisspecialiteiten en halffabricaten gebruikt het
+invoerscherm dezelfde basis, maar kiest het bij afsluiten het bijbehorende
+voorraad- of productspecifieke afhandelingscircuit. Die routes delen de
+bereidingsgegevens; hun eigen statusstappen en afsluitvelden worden tijdens
+praktijktesten bepaald. Huisspecialiteiten en halffabricaten zijn daarbij
+voorraadbereidingen met een afwijkend circuit.
+
+Voorzie expliciete routes voor geannuleerd, mislukt, afwijking in afwachting
+van beoordeling en gecorrigeerd. Verander of verwijder geen afgesloten
+voorschrift, protocol of uitvoering stilzwijgend.
+
+Na gereedmelding komt de bereiding terug in het afleverscherm als een
+herkenbare regel met de centrale code en de patiënt-/voorschriftkoppeling.
+Bij een individueel voorschrift gebeurt tarificatie bij het afsluiten van het
+recept. De nodige RIZIV-
+gegevens komen uit de RIZIV-brondata; de toepasselijke codes en voorwaarden
+moeten op dat moment aan de concrete bereiding gekoppeld worden. Een
+catalogusmatch alleen bewijst niet dat de bereiding in het concrete geval
+vergoed wordt.
+
+Herhaalbereidingen kunnen vanuit de patiëntenhistoriek gestart worden.
+Daarnaast kunnen bereidingen als voorraadbereiding gemaakt en later aan een
+patiënt afgeleverd worden. De schermen moeten die twee routes ondersteunen;
+de relatie van een voorraadbereiding tot de uiteindelijke patiënt en
+tarificatie wordt bij aflevering vastgelegd.
+
+6. Punten die nog beslist moeten worden
+---------------------------------------
+
+1. **Codegeneratie:** vier willekeurige tekens uit hoofdletters en cijfers,
+   zonder uitsluiting van gelijkende tekens; ongeveer 1,5 miljoen combinaties.
+   `M-` verandert bij gevalideerd afsluiten in `P-`. Een botsing leidt tot
+   generatie en controle van een nieuwe code.
+2. **Voorschriftinvoer:** ondersteun papieren recepten en ophalen via de
+   BEP-code/recipe-id. In beide gevallen wordt de niet-gecodeerde magistrale
+   bereiding handmatig ingevoerd. Bepaal hoe onleesbare of onvolledige tekst
+   wordt gedocumenteerd.
+3. **Correcties:** de apotheker is verantwoordelijk en kan indien nodig de
+   voorschrijver contacteren. Bepaal welke contactgegevens, reden en
+   correctiehistoriek worden vastgelegd.
+4. **Samenstelling:** eenheden, conversies en precisies zijn de
+   verantwoordelijkheid van de apotheker. Bepaal welke lotgegevens (zoals
+   eenheden per milligram) de software mag gebruiken om een weegvoorstel te
+   berekenen en welke bevestiging vereist is.
+5. **Galenische vormen:** laad de volledige RIZIV-lijst die door de technische
+   commissie is bepaald, met de bijbehorende terugbetalingsgegevens. Bepaal
+   welke bronbestanden en actualiseringsprocedure worden gebruikt.
+6. **Rechten:** de apotheek bepaalt zelf via niveau- en rolcontrole wie mag
+   invoeren, protocolgegevens wijzigen, uitvoeren en valoriseren. Dit gebeurt
+   onder verantwoordelijkheid van de titularis, die de rechten bepaalt.
+7. **Tolerantie:** apotheekinstelling tussen 0% en 10%; leg vast hoe de grens
+   wordt getoond en hoe de apotheker een afwijking corrigeert of valideert.
+8. **Pot-ID en analyserregister:** scan bij iedere weging de oplopende pot-ID.
+   Leg vast hoe de pot-ID wordt aangemaakt bij ontvangst en hoe de gegevens
+   uit het analyserregister (lotnummer, vervaldatum, leverancier,
+   aankoopprijs en potentie) beschikbaar zijn voor weegvoorstellen en
+   traceerbaarheid.
+9. **Verval- en bewaardatum:** welke parameters naast de vervaldatum van de
+   gebruikte loten gelden per type bereiding en hoe worden ze beheerd?
+10. **Terugbetaling en prijs:** welke RIZIV-data en voorwaarden worden bij
+    het afsluiten van het recept toegepast en hoe worden honorarium,
+    recipiëntkosten en patiëntbedrag berekend?
+11. **Etiketten en apparatuur:** bepaal printermodellen, labelformaten en
+    bridge-afspraken voor lokale printers en balansen; leg de velden en
+    herdrukregistratie vast.
+12. **Nummers en voorraadcircuits:** leg de exacte prefixen voor
+    voorraadbereiding, huisspecialiteit en halffabricaat vast. Controleer in
+    praktijktesten hoe iedere eigen teller (start 0, daarna laatste + 1)
+    samenwerkt met herhaalbereidingen, voorraadbatch en latere aflevering.
+13. **Functietoets:** wijs één vaste functietoets toe die het modaal opent.
+    De gekozen toets en eventuele bestaande toewijzing moeten eenduidig zijn.
+
+7. Referenties en afbakening
+----------------------------
+
+De bestaande ontwerpnota `docs/magistral-compounding.md` beschrijft onder meer
+brondata, bedrijfsscope, stockloten, audit, statussen en implementatiefasen.
+De technische import van RIZIV-grondstof- en vergoedingsgegevens staat in
+`docs/compounding-riziv-import.md`.
+
+Het actuele RIZIV-overzicht zegt dat terugbetaling afhankelijk is van onder
+meer een artsenvoorschrift, bereiding en aflevering onder verantwoordelijkheid
+van de apotheker, opname in de vergoedbare lijst en naleving van de voorwaarden.
+Het detailreferentiebestand bevat onder andere CNK, benaming, hoofdstuk,
+vergoedingsbasis, eenheid, densiteit en restrictiecodes. Raadpleeg de actuele
+versie; leg de gebruikte ingangsdatum vast.
+
+RIZIV-overzicht:
+https://www.riziv.fgov.be/nl/thema-s/verzorging-kosten-en-terugbetaling/wat-het-ziekenfonds-terugbetaalt/geneesmiddelen/geneesmiddel-terugbetalen/magistrale-bereidingen
+
+RIZIV detailregistratie / codering:
+https://www.riziv.fgov.be/SiteCollectionDocuments/magistrale_bereidingen_detailregistratie_referentiebestand.pdf
+
+RIZIV-referentiebestand (de actuele download staat op de RIZIV-overzichtspagina).
+De rechtstreekse download-URL in de oude tekst kan verouderen.
+
+Dit document is een functioneel werkdocument, geen bereidingsinstructie,
+klinische aanbeveling, tariferingsbeslissing of juridische bevestiging. Laat
+bereidings-, kwaliteits-, vergoedings- en etiketteringsregels vóór
+implementatie beoordelen door de verantwoordelijke apotheker en bevestig waar
+nodig de actuele Belgische vereisten. Er wordt in deze fase geen code,
+databaseschema of operationeel proces aangepast.

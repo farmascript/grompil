@@ -77,6 +77,7 @@ function grompil_module_access_rules(): array
         'mb_caregivers.php' => ['company_permission' => 'company.users.manage', 'platform_without_company' => true],
         'sam-products.php' => [],
         'dispense.php' => ['company_permission' => 'pharmacy.dispense'],
+        'company-compounding.php' => ['company_permission' => 'pharmacy.compounding'],
         'dispensing-history.php' => ['company_permission' => 'pharmacy.dispense'],
         'dispensing-locks.php' => ['company_permission' => 'company.settings.manage'],
         'release-notes.php' => [],
