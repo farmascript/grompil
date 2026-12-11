@@ -3,8 +3,8 @@
 ## In gebruik nemen
 
 1. Maak eerst een back-up van de testdatabase.
-2. Voer `migrations/20261211_132009_compounding_foundation.sql` als databasebeheerder uit, na de bestaande migraties voor magistrale grondstoffen en aankoopontvangsten.
-3. Zet de nieuwe PHP- en vertaalbestanden samen met versie `0.18.219` op de testomgeving.
+2. Voer `migrations/20261211_132009_compounding_foundation.sql` en daarna `migrations/20261211_143725_compounding_galenic_form_dropdown.sql` als databasebeheerder uit, na de bestaande migraties voor magistrale grondstoffen en aankoopontvangsten.
+3. Zet de nieuwe PHP- en vertaalbestanden samen met versie `0.18.224` op de testomgeving.
 4. Ken in het bedrijfsrollenbeheer de machtiging **Magistrale bereidingen beheren** toe aan een testrol.
 5. Stel indien nodig `GROMPIL_PRIVATE_STORAGE_DIR` in op een map buiten de publieke webroot die schrijfbaar is voor PHP. Zonder instelling wordt `grompil_private` naast de applicatiemap gebruikt. Protocol-PDF's worden niet publiek opgeslagen.
 
@@ -34,9 +34,10 @@ Gebruik voor de eerste test fictieve patiënt- en voorschrijvergegevens en niet-
 - De start gebeurt voorlopig via de module **Magistrale bereidingen**. Er is nog geen magistrale afleverlijn in het gewone afleverscherm of de afleverhistoriek.
 - Een BEP-code/recipe-id kan als bronreferentie worden genoteerd; ophalen of verwerken van een elektronisch voorschrift is nog niet aangesloten.
 - Potten worden voorlopig in het analyseregisterscherm ingevoerd. De ontvangstcontrole van de bestelmodule maakt ze nog niet automatisch aan.
-- Galenische vormen zijn vrije tekst. De RIZIV-lijst en tarificatieberekening zijn nog niet aangesloten.
+- Galenische vormen worden gekozen uit de RIZIV-codelijst voor recordtype 40, zone 37. De aanvullende toelichting blijft vrije tekst; tarificatieberekening is nog niet aangesloten.
+- Verpakking wordt gekozen uit de bedrijfsspecifieke verpakkingslijst. Posologie biedt eerder opgeslagen bedrijfsteksten uit favorieten en afleverhistoriek aan, en blijft daarna aanpasbaar.
 - Een omzettingsfactor of densiteit wordt bewaard en op de weging vastgelegd, maar de voorgestelde afweeghoeveelheid wordt in deze versie nog niet automatisch berekend.
-- De instelling van de tolerantie en de verpakkingslijst zijn bedrijfsspecifiek; initiële verpakkingsitems worden niet automatisch toegevoegd.
+- De instelling van de tolerantie en de verpakkingslijst zijn bedrijfsspecifiek; de standaardverpakkingen worden door de dropdownmigratie toegevoegd en kunnen per apotheek aangepast worden.
 - Etiketten worden via de browser afgedrukt. Een lokale printer-/balansbridge en automatisch voorraad- of kostenbeheer zijn nog niet opgenomen.
 - Herhaalbereidingen, correctie-/goedkeuringsrechten per rol en de volledige voorschrijverscatalogus blijven vervolgstappen.
 

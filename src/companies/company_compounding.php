@@ -286,7 +286,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $prescriptionNumber = trim((string) ($_POST['prescription_number'] ?? ''));
             $sourceReference = trim((string) ($_POST['source_reference'] ?? ''));
             $posology = trim((string) ($_POST['posology_text'] ?? ''));
-            $galenicForm = trim((string) ($_POST['galenic_form'] ?? ''));
+            $galenicFormCode = trim((string) ($_POST['galenic_form_code'] ?? ''));
+            $galenicFormNote = trim((string) ($_POST['galenic_form_note'] ?? ''));
+            if (preg_match('/^[0-9]{2}$/D', $galenicFormCode) !== 1 || strlen($galenicFormNote) > 120) {
+                redirect($baseUrl . '?result=invalid#new-preparation');
+            }
+            $galenicForm = '';
+            $galenicFormResult = db_query_params('company_compounding.galenic_form_validate',
+                'SELECT description_nl, description_fr FROM public.xt_compounding_galenic_forms
+                 WHERE form_code=$1 AND is_active', [$galenicFormCode]);
+            $galenicFormRow = pg_fetch_assoc($galenicFormResult) ?: null;
+            if ($galenicFormRow === null) redirect($baseUrl . '?result=invalid#new-preparation');
+            $formLanguage = strtoupper((string) ($_SESSION['language'] ?? 'NL'));
+            $galenicFormLabel = $formLanguage === 'FR' && trim((string) $galenicFormRow['description_fr']) !== ''
+                ? (string) $galenicFormRow['description_fr'] : (string) $galenicFormRow['description_nl'];
+            $galenicForm = $galenicFormLabel . ($galenicFormNote !== '' ? ' · ' . $galenicFormNote : '');
             $copyLines = [];
             $rawNames = is_array($_POST['ingredient_text'] ?? null) ? $_POST['ingredient_text'] : [];
             $rawIds = is_array($_POST['raw_material_id'] ?? null) ? $_POST['raw_material_id'] : [];
@@ -326,11 +340,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             'INSERT INTO dt_company_compounding_preparations
                                 (company_id, preparation_type, status, code_body, source_type, source_reference,
                                  customer_code, patient_name_snapshot, prescriber_name_snapshot, prescription_number,
-                                 prescribed_copy, posology_text, galenic_form, preparation_notes, created_by_user_code, updated_at)
-                             VALUES ($1,$2,\'draft\',$3,$4,$5,NULLIF($6,\'\'),$7,$8,$9,$10,$11,$12,$13,$14,now())
+                                prescribed_copy, posology_text, galenic_form, galenic_form_code, preparation_notes, created_by_user_code, updated_at)
+                             VALUES ($1,$2,\'draft\',$3,$4,$5,NULLIF($6,\'\'),$7,$8,$9,$10,$11,$12,$13,$14,$15,now())
                              ON CONFLICT (company_id, m_code) DO NOTHING RETURNING id, m_code',
                             [$companyId, $type, $body, $sourceType, $sourceReference, $customerCode, $patientName, $prescriber,
-                                $prescriptionNumber, $copy, $posology, $galenicForm, trim((string) ($_POST['preparation_notes'] ?? '')), $actorCode]
+                                $prescriptionNumber, $copy, $posology, $galenicForm, $galenicFormCode !== '' ? $galenicFormCode : null,
+                                trim((string) ($_POST['preparation_notes'] ?? '')), $actorCode]
                         );
                         $created = pg_fetch_assoc($insert);
                         if ($created) {
@@ -346,11 +361,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             'INSERT INTO dt_company_compounding_preparations
                                 (company_id, preparation_type, status, serial_number, source_type, source_reference,
                                  customer_code, patient_name_snapshot, prescriber_name_snapshot, prescription_number,
-                                 prescribed_copy, posology_text, galenic_form, preparation_notes, created_by_user_code, updated_at)
-                             VALUES ($1,$2,\'draft\',$3,$4,$5,NULLIF($6,\'\'),$7,$8,$9,$10,$11,$12,$13,$14,now())
+                                prescribed_copy, posology_text, galenic_form, galenic_form_code, preparation_notes, created_by_user_code, updated_at)
+                             VALUES ($1,$2,\'draft\',$3,$4,$5,NULLIF($6,\'\'),$7,$8,$9,$10,$11,$12,$13,$14,$15,now())
                              RETURNING id, serial_number',
                             [$companyId, $type, $serial, $sourceType, $sourceReference, $customerCode, $patientName, $prescriber,
-                                $prescriptionNumber, $copy, $posology, $galenicForm, trim((string) ($_POST['preparation_notes'] ?? '')), $actorCode]
+                                $prescriptionNumber, $copy, $posology, $galenicForm, $galenicFormCode !== '' ? $galenicFormCode : null,
+                                trim((string) ($_POST['preparation_notes'] ?? '')), $actorCode]
                         );
                         $created = pg_fetch_assoc($insert);
                         $preparationId = (int) ($created['id'] ?? 0);
@@ -761,6 +777,21 @@ try {
     $settingsResult = db_query_params('company_compounding.settings_load',
         'SELECT COALESCE((SELECT tolerance_percent::TEXT FROM ct_company_compounding_settings WHERE company_id=$1),\'10.00\') AS tolerance', [$companyId]);
     $toleranceValue = (string) pg_fetch_result($settingsResult, 0, 'tolerance');
+    $galenicFormsResult = db_query_params('company_compounding.galenic_forms_list',
+        'SELECT form_code, description_nl, description_fr FROM public.xt_compounding_galenic_forms
+         WHERE is_active ORDER BY form_code');
+    $galenicForms = [];
+    while ($row = pg_fetch_assoc($galenicFormsResult)) $galenicForms[] = $row;
+    $posologyResult = db_query_params('company_compounding.posology_options',
+        'SELECT posology_text FROM (
+             SELECT posology_text FROM dt_posology_templates WHERE company_id=$1 AND is_active
+             UNION
+             SELECT posology_text FROM st_dispensing_history_lines
+              WHERE company_id=$1 AND btrim(posology_text) <> \'\'
+         ) options
+         ORDER BY lower(posology_text) LIMIT 100', [$companyId]);
+    $posologyOptions = [];
+    while ($row = pg_fetch_assoc($posologyResult)) $posologyOptions[] = (string) $row['posology_text'];
     $packagingResult = db_query_params('company_compounding.packaging_list',
         'SELECT id,description,charge_price::TEXT,is_active FROM ct_company_compounding_packaging WHERE company_id=$1 ORDER BY is_active DESC,sort_order,lower(description),id', [$companyId]);
     $packagingRows = [];
@@ -807,6 +838,17 @@ if ($isSettingsPage) {
 }
 
 if ($tab === 'preparations') {
+    $galenicFormSelect = '<select class="form-select" id="galenic-form" name="galenic_form_code" required><option value="">' . e(fn_t('compounding_form_choose')) . '</option>';
+    foreach ($galenicForms as $form) {
+        $formLanguage = strtoupper((string) ($_SESSION['language'] ?? 'NL'));
+        $formLabel = $formLanguage === 'FR' && trim((string) $form['description_fr']) !== ''
+            ? (string) $form['description_fr'] : (string) $form['description_nl'];
+        $galenicFormSelect .= '<option value="' . e((string) $form['form_code']) . '">' . e((string) $form['form_code'] . ' · ' . $formLabel) . '</option>';
+    }
+    $galenicFormSelect .= '</select>';
+    $posologySelect = '<select class="form-select mb-2" id="posology-template"><option value="">' . e(fn_t('compounding_posology_choose')) . '</option>';
+    foreach ($posologyOptions as $option) $posologySelect .= '<option value="' . e($option) . '">' . e($option) . '</option>';
+    $posologySelect .= '</select>';
     $packagingSelect = '<select class="form-select" id="preparation-packaging" name="packaging_id"><option value="">' . e(fn_t('compounding_no_packaging')) . '</option>';
     foreach ($packagingRows as $item) {
         if ($item['is_active'] !== 't') continue;
@@ -839,9 +881,9 @@ if ($tab === 'preparations') {
         . '<div class="col-12 col-md-3"><label class="form-label" for="customer-code">' . e(fn_t('compounding_patient_code')) . '</label><input id="customer-code" class="form-control" name="customer_code" maxlength="6" value="' . e($prefillCustomerCode) . '"></div>'
         . '<div class="col-12 col-md-3"><label class="form-label" for="prescription-number">' . e(fn_t('compounding_prescription_number')) . '</label><input id="prescription-number" class="form-control" name="prescription_number" maxlength="80"></div>'
         . '<div class="col-12 col-md-6"><label class="form-label" for="prescriber-name">' . e(fn_t('compounding_prescriber')) . '</label><div class="position-relative" data-compounding-entity-picker="caregivers"><input id="prescriber-name" class="form-control" name="prescriber_name" maxlength="260" value="' . e($prefillPrescriberName) . '" autocomplete="off" data-compounding-entity-search="caregivers" data-prescriber-code="' . e($prefillPrescriberCode) . '"><div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-compounding-entity-results style="z-index:6"></div></div></div>'
-        . '<div class="col-12 col-md-6"><label class="form-label" for="galenic-form">' . e(fn_t('compounding_form')) . '</label><input id="galenic-form" class="form-control" name="galenic_form" maxlength="160" placeholder="' . e(fn_t('compounding_form_example')) . '"></div>'
+        . '<div class="col-12 col-md-6"><label class="form-label" for="galenic-form">' . e(fn_t('compounding_form')) . '</label>' . $galenicFormSelect . '<input id="galenic-form-note" class="form-control mt-2" name="galenic_form_note" maxlength="120" placeholder="' . e(fn_t('compounding_form_example')) . '"></div>'
         . '<div class="col-12 col-md-6" data-individual-only><label class="form-label" for="preparation-packaging">' . e(fn_t('compounding_packaging')) . '</label>' . $packagingSelect . '</div>'
-        . '<div class="col-12"><label class="form-label" for="posology">' . e(fn_t('compounding_posology')) . '</label><input id="posology" class="form-control" name="posology_text" maxlength="1000"></div>'
+        . '<div class="col-12"><label class="form-label" for="posology-template">' . e(fn_t('compounding_posology')) . '</label>' . $posologySelect . '<input id="posology" class="form-control" name="posology_text" maxlength="1000"></div>'
         . '<div class="col-12"><div class="d-flex justify-content-between align-items-center mb-2"><h3 class="h6 mb-0">' . e(fn_t('compounding_ingredients')) . '</h3><button class="btn btn-sm btn-outline-secondary" type="button" data-add-ingredient>' . e(fn_t('compounding_add_line')) . '</button></div><div class="vstack gap-3" data-ingredient-lines>';
     $content .= '<div class="row g-2 align-items-end border rounded p-3" data-ingredient-row><div class="col-12 col-lg-5">' . $materialsWidget('material-search-1', fn_t('compounding_ingredient')) . '</div><div class="col-6 col-lg-2"><label class="form-label" for="ingredient-name-1">' . e(fn_t('compounding_prescribed_text')) . '</label><input class="form-control" id="ingredient-name-1" name="ingredient_text[]" maxlength="500" required></div><div class="col-6 col-lg-2"><label class="form-label" for="ingredient-quantity-1">' . e(fn_t('compounding_quantity')) . '</label><input class="form-control" id="ingredient-quantity-1" name="prescribed_quantity[]" inputmode="decimal"></div><div class="col-6 col-lg-1"><label class="form-label" for="ingredient-unit-1">' . e(fn_t('compounding_unit')) . '</label><input class="form-control" id="ingredient-unit-1" name="prescribed_unit[]" maxlength="32"></div><div class="col-6 col-lg-2"><label class="form-label" for="ingredient-instruction-1">' . e(fn_t('compounding_instruction')) . '</label><select class="form-select" id="ingredient-instruction-1" name="instruction_key[]"><option value="">—</option><option value="ad">ad</option><option value="ana">ana</option><option value="ana_ad">ana ad</option></select></div></div>';
     $content .= '</div></div><div class="col-12"><label class="form-label" for="preparation-notes">' . e(fn_t('compounding_notes')) . '</label><textarea class="form-control" id="preparation-notes" name="preparation_notes" rows="2"></textarea></div><div class="col-12"><button class="btn btn-primary" type="submit">' . e(fn_t('compounding_save_start')) . '</button></div></form></div></section>'
@@ -935,6 +977,7 @@ $content .= '</main><script>
   const preparationType = document.getElementById("preparation-type");
   const updatePreparationType = () => document.querySelectorAll("[data-individual-only]").forEach(element => { element.hidden = preparationType?.value !== "individual"; });
   preparationType?.addEventListener("change", updatePreparationType); updatePreparationType();
+  document.getElementById("posology-template")?.addEventListener("change", event => { const input=document.getElementById("posology"); if(input && event.target.value) input.value=event.target.value; });
   const entitySearchTimers = new WeakMap();
   document.addEventListener("input", event => {
     const entityInput = event.target.closest("[data-compounding-entity-search]");
