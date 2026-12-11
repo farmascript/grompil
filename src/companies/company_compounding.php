@@ -679,6 +679,30 @@ $prefillCustomerCode = preg_match('/^[A-Z0-9]{6}$/D', strtoupper(trim((string) (
 $prefillPatientName = is_scalar($_GET['patient_name'] ?? null) ? trim((string) $_GET['patient_name']) : '';
 $prefillPrescriberName = is_scalar($_GET['prescriber_name'] ?? null) ? trim((string) $_GET['prescriber_name']) : '';
 $prefillPrescriberCode = is_scalar($_GET['prescriber_code'] ?? null) ? strtoupper(trim((string) $_GET['prescriber_code'])) : '';
+if ($startModal && $prefillCustomerCode !== '') {
+    $patientResult = db_query_params('company_compounding.prefill_patient',
+        'SELECT name_first, name_last FROM bt_customers
+         WHERE company_id=$1 AND customer_code=$2 AND is_active',
+        [$companyId, $prefillCustomerCode]);
+    $patientRow = pg_fetch_assoc($patientResult) ?: null;
+    if ($patientRow !== null) {
+        $prefillPatientName = trim((string) $patientRow['name_first'] . ' ' . mb_strtoupper(trim((string) $patientRow['name_last']), 'UTF-8'));
+    } else {
+        $prefillCustomerCode = '';
+    }
+}
+if ($startModal && preg_match('/^[A-Z0-9]{6}$/D', $prefillPrescriberCode) === 1) {
+    $prescriberResult = db_query_params('company_compounding.prefill_prescriber',
+        'SELECT name_first, name_last FROM bt_caregivers
+         WHERE caregiver_code=$1 AND is_active AND (owner_company_id IS NULL OR owner_company_id=$2)',
+        [$prefillPrescriberCode, $companyId]);
+    $prescriberRow = pg_fetch_assoc($prescriberResult) ?: null;
+    if ($prescriberRow !== null) {
+        $prefillPrescriberName = trim((string) $prescriberRow['name_first'] . ' ' . (string) $prescriberRow['name_last']);
+    } else {
+        $prefillPrescriberCode = '';
+    }
+}
 $requestedProtocolId = filter_var($_GET['protocol'] ?? null, FILTER_VALIDATE_INT) ?: 0;
 $requestedViewId = filter_var($_GET['view'] ?? null, FILTER_VALIDATE_INT) ?: 0;
 $currentPreparation = null;

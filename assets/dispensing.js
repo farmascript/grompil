@@ -3737,6 +3737,12 @@
                             || caregiverByParty.get(String(activePartyId));
                         const url = new URL('company-compounding.php', window.location.href);
                         url.searchParams.set('start', '1');
+                        if (party?.type === 'customer' && party.customer_code) {
+                            url.searchParams.set('customer_code', party.customer_code);
+                        }
+                        if (caregiver?.caregiver_code) {
+                            url.searchParams.set('prescriber_code', caregiver.caregiver_code);
+                        }
                         try {
                             sessionStorage.setItem('grompil-compounding-prefill-v1', JSON.stringify({
                                 customer_code: party?.type === 'customer' ? (party.customer_code || '') : '',
