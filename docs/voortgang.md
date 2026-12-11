@@ -19,6 +19,8 @@
 
 ## 11 december 2026
 
+- Het invoerscherm voor magistrale bereidingen toont grondstoffen nu als opeenvolgende regels in één uitbreidende kaart. Zodra een eenheid wordt gekozen, verschijnt automatisch de volgende lege regel; galenische vorm, verpakking en posologie staan onder de grondstoffen. Het verpakkingsveld is smaller en de voorbeeldtekst bij de galenische vorm is verwijderd. Geen database-update nodig; versie verhoogd naar `0.18.228`.
+
 ### Magistrale posologieën en grondstofzoeken
 
 - `dt_posology_templates.context_key` scheidt de posologieën voor specialiteiten en magistrale bereidingen; bestaande rijen blijven bij de specialiteiten. Bestaande databases voeren `migrations/20261211_151906_posology_contexts.sql` uit.

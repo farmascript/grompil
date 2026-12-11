@@ -308,6 +308,10 @@ Ingredient entry uses one field for the selected/entered substance name and its
 prescription snapshot. Units come from the expandable `compounding_units` list
 in **dd_varia** (`gr`, `mg`, `cc`, `ml`, `kg`, `IE`, `kIE`); apply
 `migrations/20261211_153453_compounding_units.sql` to existing databases.
+In the preparation form, ingredient rows share one expanding card. Choosing a
+unit adds the next empty row automatically. Galenic form, packaging, and
+posology follow the ingredient card; the packaging control uses a narrower
+column.
 
 ## Official references to verify during implementation
 
