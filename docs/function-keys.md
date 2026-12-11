@@ -1,5 +1,7 @@
 # Functietoetsen per pagina
 
+Op `dispense.php` kan de actie **Magistrale bereiding starten** aan een functietoets worden gekoppeld. Ze opent het invoerscherm van de magistrale module; de bedrijfsgebonden toegangscontrole blijft gelden. De migratie `20261211_135804_dispensing_start_compounding.sql` voegt deze actie toe aan de toegestane databasewaarden.
+
 De functietoetsbalk staat onderaan elke geregistreerde applicatiepagina. De configuratie is per pagina: dezelfde toets kan op verschillende pagina’s een andere actie uitvoeren.
 
 ## Beheerworkflow

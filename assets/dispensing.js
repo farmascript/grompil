@@ -3723,6 +3723,9 @@
                 case 'open_patient_history':
                     void openPatientHistory();
                     break;
+                case 'start_compounding':
+                    window.location.assign(new URL('company-compounding.php#new-preparation', window.location.href).href);
+                    break;
                 default:
                     break;
             }

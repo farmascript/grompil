@@ -57,6 +57,7 @@ function fn_dispensingShortcutActions(): array
         'close_dispensing' => ['title' => 'dispensing_shortcut_close_dispensing', 'tooltip' => 'dispensing_shortcut_close_dispensing_help'],
         'discard_dispensing' => ['title' => 'dispensing_shortcut_discard_dispensing', 'tooltip' => 'dispensing_shortcut_discard_dispensing_help'],
         'open_patient_history' => ['title' => 'dispensing_shortcut_patient_history', 'tooltip' => 'dispensing_shortcut_patient_history_help'],
+        'start_compounding' => ['title' => 'dispensing_shortcut_start_compounding', 'tooltip' => 'dispensing_shortcut_start_compounding_help'],
         'open_module' => ['title' => 'dispensing_shortcut_open_module', 'tooltip' => 'dispensing_shortcut_open_module_help'],
         'open_url' => ['title' => 'dispensing_shortcut_open_url', 'tooltip' => 'dispensing_shortcut_open_url_help'],
         'open_company_website' => ['title' => 'dispensing_shortcut_company_website', 'tooltip' => 'dispensing_shortcut_company_website_help'],
