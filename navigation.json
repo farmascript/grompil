@@ -1,7 +1,7 @@
 {
     "schemaVersion": 1,
     "application": "grompil",
-    "applicationVersion": "0.18.220",
+    "applicationVersion": "0.18.221",
     "defaultLanguage": "nl",
     "languages": [
         "nl",
@@ -721,6 +721,66 @@
                 }
             },
             "sequence_number": "17.2",
+            "action": "manage"
+        },
+        {
+            "id": 98201,
+            "module": "company-compounding-analysis.php",
+            "group": "company",
+            "public_visibility": true,
+            "i18n": {
+                "nl": {
+                    "title": "Analyseregister",
+                    "description": "Bij levering krijgt iedere pot een eigen serienummer. Vul hier de analyse- en locatiegegevens in.",
+                    "keywords": []
+                },
+                "fr": {
+                    "title": "Analysis register",
+                    "description": "Each received pot gets its own serial number. Enter the analysis and location details here.",
+                    "keywords": []
+                },
+                "en": {
+                    "title": "Analysis register",
+                    "description": "Each received pot gets its own serial number. Enter the analysis and location details here.",
+                    "keywords": []
+                },
+                "de": {
+                    "title": "Analysis register",
+                    "description": "Each received pot gets its own serial number. Enter the analysis and location details here.",
+                    "keywords": []
+                }
+            },
+            "sequence_number": "17.3",
+            "action": "manage"
+        },
+        {
+            "id": 98202,
+            "module": "company-settings.php",
+            "group": "company",
+            "public_visibility": true,
+            "i18n": {
+                "nl": {
+                    "title": "Instellingen – algemeen",
+                    "description": "Beheer de algemene instellingen van dit bedrijf. Alleen bedrijfsbeheerders hebben toegang.",
+                    "keywords": []
+                },
+                "fr": {
+                    "title": "Paramètres généraux",
+                    "description": "Gérez les paramètres généraux de cette entreprise. Cette page est réservée aux administrateurs de l’entreprise.",
+                    "keywords": []
+                },
+                "en": {
+                    "title": "General settings",
+                    "description": "Manage this company’s general settings. Only company administrators can access this page.",
+                    "keywords": []
+                },
+                "de": {
+                    "title": "Allgemeine Einstellungen",
+                    "description": "Verwalten Sie die allgemeinen Einstellungen dieses Unternehmens. Diese Seite ist Unternehmensadministratoren vorbehalten.",
+                    "keywords": []
+                }
+            },
+            "sequence_number": "17.4",
             "action": "manage"
         },
         {

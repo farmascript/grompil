@@ -12,12 +12,23 @@ require_once GROMPIL_ROOT . '/includes/compounding_products.php';
 
 $user = require_login();
 $company = require_company_context($user);
-if ($company === null || !grompil_can_access_module('company-compounding.php', $user, $company)) {
+$scriptName = basename((string) ($_SERVER['SCRIPT_NAME'] ?? 'company-compounding.php'));
+$isSettingsPage = $scriptName === 'company-settings.php';
+$isAnalysisPage = $scriptName === 'company-compounding-analysis.php';
+$isCompanyAdmin = grompil_is_company_administrator($user, $company);
+$moduleForAccess = $isSettingsPage ? 'company-settings.php' : ($isAnalysisPage ? 'company-compounding-analysis.php' : 'company-compounding.php');
+if ($company === null || !grompil_can_access_module($moduleForAccess, $user, $company)
+    || (!$isSettingsPage && !grompil_can_access_module('company-compounding.php', $user, $company))) {
     grompil_show_error(403, 40152, fn_t('access_denied'), 'Geen toegang');
 }
 $companyId = (int) $company['id'];
 $actorCode = (string) $user['user_code'];
-$baseUrl = 'company-compounding.php';
+$baseUrl = $scriptName;
+if (!$isSettingsPage && !$isAnalysisPage) {
+    $legacyTab = (string) ($_GET['tab'] ?? '');
+    if ($legacyTab === 'analysis') redirect('company-compounding-analysis.php');
+    if ($legacyTab === 'settings') redirect('company-settings.php');
+}
 
 $tx = static function (string $command): void {
     db_query_raw('company_compounding.transaction', $command);
@@ -145,6 +156,71 @@ if (isset($_GET['api']) && (string) $_GET['api'] === 'materials') {
     exit;
 }
 
+if (isset($_GET['api']) && in_array((string) $_GET['api'], ['patients', 'caregivers'], true)) {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store, private');
+    $term = is_scalar($_GET['q'] ?? null) ? trim((string) $_GET['q']) : '';
+    $matches = [];
+    $length = function_exists('mb_strlen') ? mb_strlen($term, 'UTF-8') : strlen($term);
+    if ($length >= 3 && $length <= 100) {
+        try {
+            if ((string) $_GET['api'] === 'patients') {
+                $terms = preg_split('/\s+/u', $term, -1, PREG_SPLIT_NO_EMPTY) ?: [$term];
+                $params = [$companyId];
+                $predicates = [];
+                if (preg_match('/^[A-Z0-9]{6}$/iD', $term) === 1) {
+                    $params[] = strtoupper($term);
+                    $predicates[] = 'customer_code=$' . count($params);
+                }
+                if (count($terms) === 1) {
+                    $params[] = $terms[0] . '%';
+                    $p = '$' . count($params);
+                    $predicates[] = 'lower(name_first) LIKE lower(' . $p . ')';
+                    $predicates[] = 'lower(name_last) LIKE lower(' . $p . ')';
+                } else {
+                    for ($split = 1; $split < count($terms); $split++) {
+                        $left = implode(' ', array_slice($terms, 0, $split)) . '%';
+                        $right = implode(' ', array_slice($terms, $split)) . '%';
+                        $params[] = $left;
+                        $leftParam = '$' . count($params);
+                        $params[] = $right;
+                        $rightParam = '$' . count($params);
+                        $predicates[] = '(lower(name_last) LIKE lower(' . $leftParam . ') AND lower(name_first) LIKE lower(' . $rightParam . '))';
+                        $predicates[] = '(lower(name_first) LIKE lower(' . $leftParam . ') AND lower(name_last) LIKE lower(' . $rightParam . '))';
+                    }
+                }
+                $query = db_query_params('company_compounding.patient_search',
+                    'SELECT customer_code, name_first, name_last FROM bt_customers
+                     WHERE company_id=$1 AND is_active AND (' . implode(' OR ', $predicates) . ')
+                     ORDER BY lower(name_last),lower(name_first),customer_code LIMIT 12', $params);
+                while ($row = pg_fetch_assoc($query)) {
+                    $matches[] = ['code' => (string) $row['customer_code'], 'name' => trim((string) $row['name_first'] . ' ' . (string) $row['name_last'])];
+                }
+            } else {
+                $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], strtolower($term));
+                $pattern = '%' . $escaped . '%';
+                $query = db_query_params('company_compounding.caregiver_search',
+                    "SELECT caregiver_code, name_first, name_last, title FROM bt_caregivers
+                     WHERE (owner_company_id IS NULL OR owner_company_id=$1) AND is_active
+                       AND (lower(name_first) LIKE $2 OR lower(name_last) LIKE $2
+                            OR lower(name_first || ' ' || name_last) LIKE $2
+                            OR lower(name_last || ' ' || name_first) LIKE $2)
+                     ORDER BY lower(name_last),lower(name_first),caregiver_code LIMIT 12", [$companyId, $pattern]);
+                while ($row = pg_fetch_assoc($query)) {
+                    $matches[] = ['code' => (string) $row['caregiver_code'], 'name' => trim((string) $row['name_first'] . ' ' . (string) $row['name_last']), 'title' => (string) ($row['title'] ?? '')];
+                }
+            }
+            echo json_encode($matches, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        } catch (Throwable) {
+            http_response_code(503);
+            echo '[]';
+        }
+    } else {
+        echo '[]';
+    }
+    exit;
+}
+
 if (isset($_GET['pdf'])) {
     $pdfId = filter_var($_GET['pdf'], FILTER_VALIDATE_INT);
     try {
@@ -195,6 +271,9 @@ if (isset($_GET['label'])) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf('company_compounding');
     $action = (string) ($_POST['action'] ?? '');
+    if (in_array($action, ['save_settings', 'save_packaging', 'deactivate_packaging'], true) && !$isCompanyAdmin) {
+        grompil_show_error(403, 40152, fn_t('access_denied'), 'Geen toegang');
+    }
     try {
         if ($action === 'create') {
             $type = (string) ($_POST['preparation_type'] ?? 'individual');
@@ -593,8 +672,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$tab = (string) ($_GET['tab'] ?? 'preparations');
-if (!in_array($tab, ['preparations', 'analysis', 'settings'], true)) $tab = 'preparations';
+$tab = $isSettingsPage ? 'settings' : ($isAnalysisPage ? 'analysis' : 'preparations');
+$startModal = !$isSettingsPage && !$isAnalysisPage && (string) ($_GET['start'] ?? '') === '1';
+$prefillCustomerCode = preg_match('/^[A-Z0-9]{6}$/D', strtoupper(trim((string) ($_GET['customer_code'] ?? '')))) === 1
+    ? strtoupper(trim((string) $_GET['customer_code'])) : '';
+$prefillPatientName = is_scalar($_GET['patient_name'] ?? null) ? trim((string) $_GET['patient_name']) : '';
+$prefillPrescriberName = is_scalar($_GET['prescriber_name'] ?? null) ? trim((string) $_GET['prescriber_name']) : '';
+$prefillPrescriberCode = is_scalar($_GET['prescriber_code'] ?? null) ? strtoupper(trim((string) $_GET['prescriber_code'])) : '';
 $requestedProtocolId = filter_var($_GET['protocol'] ?? null, FILTER_VALIDATE_INT) ?: 0;
 $requestedViewId = filter_var($_GET['view'] ?? null, FILTER_VALIDATE_INT) ?: 0;
 $currentPreparation = null;
@@ -664,11 +748,7 @@ try {
 $alert = isset($flashMap[$flashKey])
     ? '<div class="alert alert-' . e($flashMap[$flashKey][0]) . '" role="status">' . e(fn_t($flashMap[$flashKey][1])) . '</div>'
     : '';
-$tabs = '<div class="nav nav-tabs mb-4" role="tablist">';
-foreach (['preparations' => 'compounding_preparations', 'analysis' => 'compounding_analysis_register', 'settings' => 'compounding_settings'] as $key => $translation) {
-    $tabs .= '<a class="nav-link ' . ($tab === $key ? 'active' : '') . '" href="' . e($baseUrl . '?tab=' . $key) . '">' . e(fn_t($translation)) . '</a>';
-}
-$tabs .= '</div>';
+$tabs = '';
 
 $materialsWidget = static function (string $idPrefix, string $name, string $hiddenName = 'raw_material_id[]'): string {
     return '<div class="position-relative" data-material-picker><label class="form-label" for="' . e($idPrefix) . '">' . e($name) . '</label>'
@@ -677,9 +757,30 @@ $materialsWidget = static function (string $idPrefix, string $name, string $hidd
         . '<div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-material-results style="z-index:5"></div></div>';
 };
 
+$pageTitle = $isSettingsPage ? fn_t('company_general_settings') : ($isAnalysisPage ? fn_t('compounding_analysis_register') : fn_t('compounding_title'));
+$pageIntro = $isSettingsPage ? fn_t('company_general_settings_intro') : ($isAnalysisPage ? fn_t('compounding_register_intro') : fn_t('compounding_intro'));
 $content = '<main class="container py-4"><div class="d-flex align-items-start justify-content-between gap-3 flex-wrap mb-3"><div><p class="eyebrow mb-1">'
-    . e(fn_t('workspace_label')) . '</p><h1 class="h2 mb-1">' . e(fn_t('compounding_title')) . '</h1><p class="text-secondary mb-0">' . e(fn_t('compounding_intro')) . '</p></div>'
-    . '<a class="btn btn-outline-secondary" href="dispense.php">' . e(fn_t('dispensing_history_back_to_dispensing')) . '</a></div>' . $alert . $tabs;
+    . e(fn_t('workspace_label')) . '</p><h1 class="h2 mb-1">' . e($pageTitle) . '</h1><p class="text-secondary mb-0">' . e($pageIntro) . '</p></div>'
+    . '<div class="d-flex gap-2 flex-wrap">'
+    . ($isSettingsPage || $isAnalysisPage ? '<a class="btn btn-outline-secondary" href="company-compounding.php">' . e(fn_t('compounding_title')) . '</a>' : '<a class="btn btn-outline-primary" href="company-compounding-analysis.php">' . e(fn_t('compounding_analysis_register')) . '</a>')
+    . ($isCompanyAdmin && !$isSettingsPage ? '<a class="btn btn-outline-primary" href="company-settings.php">' . e(fn_t('company_general_settings')) . '</a>' : '')
+    . '<a class="btn btn-outline-secondary" href="dispense.php">' . e(fn_t('dispensing_history_back_to_dispensing')) . '</a></div></div>' . $alert . $tabs;
+
+if ($isSettingsPage) {
+    $settingsTabs = [
+        'company-profile.php' => 'company_profile_title',
+        'company_security.php' => 'company_permission_settings',
+        'company-function-keys.php' => 'company_function_keys_title',
+    ];
+    $content .= '<ul class="nav nav-tabs mb-4" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" href="company-settings.php" role="tab" aria-selected="true">'
+        . e(fn_t('compounding_title')) . '</a></li>';
+    foreach ($settingsTabs as $settingsRoute => $labelKey) {
+        if (grompil_can_access_module($settingsRoute, $user, $company)) {
+            $content .= '<li class="nav-item" role="presentation"><a class="nav-link" href="' . e($settingsRoute) . '" role="tab">' . e(fn_t($labelKey)) . '</a></li>';
+        }
+    }
+    $content .= '</ul>';
+}
 
 if ($tab === 'preparations') {
     $packagingSelect = '<select class="form-select" id="preparation-packaging" name="packaging_id"><option value="">' . e(fn_t('compounding_no_packaging')) . '</option>';
@@ -702,21 +803,25 @@ if ($tab === 'preparations') {
         }
         $content .= '</tbody></table></div>';
     }
-    $content .= '<section class="card mt-4" id="new-preparation"><div class="card-header fw-semibold">' . e(fn_t('compounding_new')) . '</div><div class="card-body"><form method="post" class="row g-3">' . csrf_field() . '<input id="compounding-action" type="hidden" name="action" value="create">'
+    $content .= ($startModal ? '<div class="modal fade show" tabindex="-1" role="dialog" aria-modal="true" style="display:block;background:rgba(0,0,0,.58)"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content" style="background:#eef1f3"><div class="modal-header"><h2 class="modal-title h5">' . e(fn_t('compounding_new')) . '</h2><a class="btn-close" href="company-compounding.php" aria-label="' . e(fn_t('close')) . '"></a></div><div class="modal-body" style="background:#eef1f3">' : '')
+        . '<section class="card mt-4" id="new-preparation"' . ($startModal ? ' style="background:#e5e9ec;border-color:#c8d0d6"' : '') . '>'
+        . ($startModal ? '' : '<div class="card-header fw-semibold">' . e(fn_t('compounding_new')) . '</div>')
+        . '<div class="card-body"' . ($startModal ? ' style="background:#e5e9ec"' : '') . '><form method="post" class="row g-3">' . csrf_field() . '<input id="compounding-action" type="hidden" name="action" value="create">'
         . '<div class="col-12 col-md-4"><label class="form-label" for="preparation-type">' . e(fn_t('compounding_type')) . '</label><select class="form-select" id="preparation-type" name="preparation_type">'
         . '<option value="individual">' . e(fn_t('compounding_type_individual')) . '</option><option value="stock">' . e(fn_t('compounding_type_stock')) . '</option><option value="house_specialty">' . e(fn_t('compounding_type_house')) . '</option><option value="semi_finished">' . e(fn_t('compounding_type_semi')) . '</option></select></div>'
         . '<div class="col-12 col-md-4"><label class="form-label" for="source-type">' . e(fn_t('compounding_source')) . '</label><select class="form-select" id="source-type" name="source_type"><option value="paper">' . e(fn_t('compounding_source_paper')) . '</option><option value="bep">' . e(fn_t('compounding_source_bep')) . '</option><option value="internal">' . e(fn_t('compounding_source_internal')) . '</option></select></div>'
         . '<div class="col-12 col-md-4"><label class="form-label" for="source-reference">' . e(fn_t('compounding_source_reference')) . '</label><input id="source-reference" class="form-control" name="source_reference" maxlength="120"></div>'
-        . '<div class="col-12 col-md-6"><label class="form-label" for="patient-name">' . e(fn_t('compounding_patient')) . '</label><input id="patient-name" class="form-control" name="patient_name" maxlength="260"></div>'
-        . '<div class="col-12 col-md-3"><label class="form-label" for="customer-code">' . e(fn_t('compounding_patient_code')) . '</label><input id="customer-code" class="form-control" name="customer_code" maxlength="6"></div>'
+        . '<div class="col-12 col-md-6"><label class="form-label" for="patient-name">' . e(fn_t('compounding_patient')) . '</label><div class="position-relative" data-compounding-entity-picker="patients"><input id="patient-name" class="form-control" name="patient_name" maxlength="260" value="' . e($prefillPatientName) . '" autocomplete="off" data-compounding-entity-search="patients"><div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-compounding-entity-results style="z-index:6"></div></div></div>'
+        . '<div class="col-12 col-md-3"><label class="form-label" for="customer-code">' . e(fn_t('compounding_patient_code')) . '</label><input id="customer-code" class="form-control" name="customer_code" maxlength="6" value="' . e($prefillCustomerCode) . '"></div>'
         . '<div class="col-12 col-md-3"><label class="form-label" for="prescription-number">' . e(fn_t('compounding_prescription_number')) . '</label><input id="prescription-number" class="form-control" name="prescription_number" maxlength="80"></div>'
-        . '<div class="col-12 col-md-6"><label class="form-label" for="prescriber-name">' . e(fn_t('compounding_prescriber')) . '</label><input id="prescriber-name" class="form-control" name="prescriber_name" maxlength="260"></div>'
+        . '<div class="col-12 col-md-6"><label class="form-label" for="prescriber-name">' . e(fn_t('compounding_prescriber')) . '</label><div class="position-relative" data-compounding-entity-picker="caregivers"><input id="prescriber-name" class="form-control" name="prescriber_name" maxlength="260" value="' . e($prefillPrescriberName) . '" autocomplete="off" data-compounding-entity-search="caregivers" data-prescriber-code="' . e($prefillPrescriberCode) . '"><div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-compounding-entity-results style="z-index:6"></div></div></div>'
         . '<div class="col-12 col-md-6"><label class="form-label" for="galenic-form">' . e(fn_t('compounding_form')) . '</label><input id="galenic-form" class="form-control" name="galenic_form" maxlength="160" placeholder="' . e(fn_t('compounding_form_example')) . '"></div>'
         . '<div class="col-12 col-md-6" data-individual-only><label class="form-label" for="preparation-packaging">' . e(fn_t('compounding_packaging')) . '</label>' . $packagingSelect . '</div>'
         . '<div class="col-12"><label class="form-label" for="posology">' . e(fn_t('compounding_posology')) . '</label><input id="posology" class="form-control" name="posology_text" maxlength="1000"></div>'
         . '<div class="col-12"><div class="d-flex justify-content-between align-items-center mb-2"><h3 class="h6 mb-0">' . e(fn_t('compounding_ingredients')) . '</h3><button class="btn btn-sm btn-outline-secondary" type="button" data-add-ingredient>' . e(fn_t('compounding_add_line')) . '</button></div><div class="vstack gap-3" data-ingredient-lines>';
     $content .= '<div class="row g-2 align-items-end border rounded p-3" data-ingredient-row><div class="col-12 col-lg-5">' . $materialsWidget('material-search-1', fn_t('compounding_ingredient')) . '</div><div class="col-6 col-lg-2"><label class="form-label" for="ingredient-name-1">' . e(fn_t('compounding_prescribed_text')) . '</label><input class="form-control" id="ingredient-name-1" name="ingredient_text[]" maxlength="500" required></div><div class="col-6 col-lg-2"><label class="form-label" for="ingredient-quantity-1">' . e(fn_t('compounding_quantity')) . '</label><input class="form-control" id="ingredient-quantity-1" name="prescribed_quantity[]" inputmode="decimal"></div><div class="col-6 col-lg-1"><label class="form-label" for="ingredient-unit-1">' . e(fn_t('compounding_unit')) . '</label><input class="form-control" id="ingredient-unit-1" name="prescribed_unit[]" maxlength="32"></div><div class="col-6 col-lg-2"><label class="form-label" for="ingredient-instruction-1">' . e(fn_t('compounding_instruction')) . '</label><select class="form-select" id="ingredient-instruction-1" name="instruction_key[]"><option value="">—</option><option value="ad">ad</option><option value="ana">ana</option><option value="ana_ad">ana ad</option></select></div></div>';
-    $content .= '</div></div><div class="col-12"><label class="form-label" for="preparation-notes">' . e(fn_t('compounding_notes')) . '</label><textarea class="form-control" id="preparation-notes" name="preparation_notes" rows="2"></textarea></div><div class="col-12"><button class="btn btn-primary" type="submit">' . e(fn_t('compounding_save_start')) . '</button></div></form></div></section>';
+    $content .= '</div></div><div class="col-12"><label class="form-label" for="preparation-notes">' . e(fn_t('compounding_notes')) . '</label><textarea class="form-control" id="preparation-notes" name="preparation_notes" rows="2"></textarea></div><div class="col-12"><button class="btn btn-primary" type="submit">' . e(fn_t('compounding_save_start')) . '</button></div></form></div></section>'
+        . ($startModal ? '</div></div></div></div>' : '');
 }
 
 if ($tab === 'analysis') {
@@ -791,6 +896,9 @@ if ($requestedViewId > 0 && $currentPreparation !== null) {
 $content .= '</main><script>
 (() => {
   const searchUrl = ' . json_encode($baseUrl . '?api=materials&q=', JSON_UNESCAPED_SLASHES) . ';
+  const entitySearchUrl = ' . json_encode($baseUrl . '?api=', JSON_UNESCAPED_SLASHES) . ';
+  const startModal = ' . ($startModal ? 'true' : 'false') . ';
+  if(startModal){try{const saved=JSON.parse(sessionStorage.getItem("grompil-compounding-prefill-v1")||"null");sessionStorage.removeItem("grompil-compounding-prefill-v1");if(saved){const patient=document.getElementById("patient-name"),code=document.getElementById("customer-code"),prescriber=document.getElementById("prescriber-name");if(patient&&saved.patient_name)patient.value=saved.patient_name;if(code&&saved.customer_code)code.value=saved.customer_code;if(prescriber&&saved.prescriber_name){prescriber.value=saved.prescriber_name;prescriber.dataset.prescriberCode=saved.prescriber_code||"";}}}catch{}}
   const labels = ' . json_encode([
       'material' => fn_t('compounding_material'),
       'ingredient' => fn_t('compounding_prescribed_text'),
@@ -803,7 +911,28 @@ $content .= '</main><script>
   const preparationType = document.getElementById("preparation-type");
   const updatePreparationType = () => document.querySelectorAll("[data-individual-only]").forEach(element => { element.hidden = preparationType?.value !== "individual"; });
   preparationType?.addEventListener("change", updatePreparationType); updatePreparationType();
-  document.addEventListener("input", async event => {
+  const entitySearchTimers = new WeakMap();
+  document.addEventListener("input", event => {
+    const entityInput = event.target.closest("[data-compounding-entity-search]");
+    if (entityInput) {
+      const kind=entityInput.dataset.compoundingEntitySearch, picker=entityInput.closest("[data-compounding-entity-picker]"), box=picker?.querySelector("[data-compounding-entity-results]"), term=entityInput.value.trim();
+      if (kind === "patients") { const code=document.getElementById("customer-code"); if(code) code.value=""; }
+      if (kind === "caregivers") entityInput.dataset.prescriberCode="";
+      clearTimeout(entitySearchTimers.get(entityInput));
+      if (!box || term.length < 3) { if(box){box.replaceChildren();box.classList.add("d-none");} }
+      else {
+        entitySearchTimers.set(entityInput, window.setTimeout(async () => {
+          try {
+            const response=await fetch(entitySearchUrl+encodeURIComponent(kind)+"&q="+encodeURIComponent(term),{credentials:"same-origin",headers:{"Accept":"application/json"},cache:"no-store"});
+            if(!response.ok) throw new Error("search"); const items=await response.json();
+            if(entityInput.value.trim()!==term)return; box.replaceChildren();
+            for(const item of items){const option=document.createElement("button");option.type="button";option.className="list-group-item list-group-item-action";option.textContent=item.name+(item.title?" · "+item.title:"");option.addEventListener("click",()=>{entityInput.value=item.name;entityInput.dataset.prescriberCode=kind==="caregivers"?item.code:"";if(kind==="patients"){const code=document.getElementById("customer-code");if(code)code.value=item.code;}box.classList.add("d-none");});box.append(option);}
+            box.classList.toggle("d-none",items.length===0);
+          } catch { box.replaceChildren();box.classList.add("d-none"); }
+        },500));
+      }
+      return;
+    }
     const input = event.target.closest("[data-material-search]"); if (!input) return;
     const picker = input.closest("[data-material-picker]"), box = picker.querySelector("[data-material-results]"), hidden = picker.querySelector("[data-material-id]");
     hidden.value = ""; const term = input.value.trim(); if (term.length < 2) { box.classList.add("d-none"); box.replaceChildren(); return; }
@@ -813,6 +942,8 @@ $content .= '</main><script>
     } catch { box.classList.add("d-none"); }
   });
   document.addEventListener("click", event => { if (!event.target.closest("[data-material-picker]")) document.querySelectorAll("[data-material-results]").forEach(box=>box.classList.add("d-none")); });
+  document.addEventListener("click", event => { if (!event.target.closest("[data-compounding-entity-picker]")) document.querySelectorAll("[data-compounding-entity-results]").forEach(box=>box.classList.add("d-none")); });
+  if(document.querySelector("[aria-modal=true]")) document.getElementById("patient-name")?.focus();
   document.querySelector("[data-add-ingredient]")?.addEventListener("click", () => {
     const host=document.querySelector("[data-ingredient-lines]"), i=host.children.length+1, row=document.createElement("div"); row.className="row g-2 align-items-end border rounded p-3"; row.dataset.ingredientRow="";
     row.innerHTML=`<div class="col-12 col-lg-5 position-relative" data-material-picker><label class="form-label" for="material-search-${i}">${labels.material}</label><input class="form-control" id="material-search-${i}" type="search" autocomplete="off" data-material-search><input id="material-search-${i}-id" type="hidden" name="raw_material_id[]" data-material-id><div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-material-results style="z-index:5"></div></div><div class="col-6 col-lg-2"><label class="form-label" for="ingredient-name-${i}">${labels.ingredient}</label><input class="form-control" id="ingredient-name-${i}" name="ingredient_text[]" maxlength="500" required></div><div class="col-6 col-lg-2"><label class="form-label" for="ingredient-quantity-${i}">${labels.quantity}</label><input class="form-control" id="ingredient-quantity-${i}" name="prescribed_quantity[]" inputmode="decimal"></div><div class="col-6 col-lg-1"><label class="form-label" for="ingredient-unit-${i}">${labels.unit}</label><input class="form-control" id="ingredient-unit-${i}" name="prescribed_unit[]" maxlength="32"></div><div class="col-6 col-lg-2"><label class="form-label" for="ingredient-instruction-${i}">${labels.instruction}</label><select class="form-select" id="ingredient-instruction-${i}" name="instruction_key[]"><option value="">—</option><option value="ad">ad</option><option value="ana">ana</option><option value="ana_ad">ana ad</option></select></div>`;
@@ -825,6 +956,6 @@ $content .= '</main><script>
   }));
 })();
 </script>';
-page_start(fn_t('compounding_title'), $user);
+page_start($pageTitle, $user);
 echo $content;
 page_end();

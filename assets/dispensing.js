@@ -3724,7 +3724,24 @@
                     void openPatientHistory();
                     break;
                 case 'start_compounding':
-                    window.location.assign(new URL('company-compounding.php#new-preparation', window.location.href).href);
+                    {
+                        const party = dispensingParties.find((item) => Number(item.id) === activePartyId);
+                        const groupNumber = Number(party?.session_prescription_number || 1);
+                        const caregiver = caregiverForPartyGroup(activePartyId, groupNumber)
+                            || caregiverByParty.get(String(activePartyId));
+                        const url = new URL('company-compounding.php', window.location.href);
+                        url.searchParams.set('start', '1');
+                        try {
+                            sessionStorage.setItem('grompil-compounding-prefill-v1', JSON.stringify({
+                                customer_code: party?.type === 'customer' ? (party.customer_code || '') : '',
+                                patient_name: party?.type === 'customer' ? (party.name || party.customer_code || '') : '',
+                                prescriber_name: caregiver?.name || '',
+                                prescriber_code: caregiver?.caregiver_code || '',
+                            }));
+                        } catch {}
+                        url.hash = 'new-preparation';
+                        window.location.assign(url.href);
+                    }
                     break;
                 default:
                     break;

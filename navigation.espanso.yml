@@ -85,6 +85,14 @@ matches:
     replace: "http://localhost:8181/grompil/company-compounding.php"
     label: company-compounding.php
 
+  - triggers: [":gp-company-compounding-analysis", ":gpmod"]
+    replace: "http://localhost:8181/grompil/company-compounding-analysis.php"
+    label: company-compounding-analysis.php
+
+  - triggers: [":gp-company-settings", ":gpmod"]
+    replace: "http://localhost:8181/grompil/company-settings.php"
+    label: company-settings.php
+
   - triggers: [":gp-compound-products-test", ":gpmod"]
     replace: "http://localhost:8181/grompil/compound-products-test.php"
     label: compound-products-test.php

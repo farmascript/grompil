@@ -78,6 +78,8 @@ function grompil_module_access_rules(): array
         'sam-products.php' => [],
         'dispense.php' => ['company_permission' => 'pharmacy.dispense'],
         'company-compounding.php' => ['company_permission' => 'pharmacy.compounding'],
+        'company-compounding-analysis.php' => ['company_permission' => 'pharmacy.compounding'],
+        'company-settings.php' => ['company_admin_only' => true],
         'dispensing-history.php' => ['company_permission' => 'pharmacy.dispense'],
         'dispensing-locks.php' => ['company_permission' => 'company.settings.manage'],
         'release-notes.php' => [],
@@ -148,6 +150,7 @@ function grompil_can_access_module(string $module, ?array $user, ?array $company
     if (($user['must_change_password'] ?? 'f') === 't' && $module !== 'account.php') return false;
     if (isset($rule['level_range']) && !has_level($rule['level_range'][0], $rule['level_range'][1], $user)) return false;
     if (isset($rule['permission']) && !has_permission($rule['permission'], $user)) return false;
+    if (($rule['company_admin_only'] ?? false) && !grompil_is_company_administrator($user, $company)) return false;
     if (($rule['platform_operator_only'] ?? false)
         && (($user['company_id'] ?? null) !== null || !is_platform_operator($user))) return false;
     if (isset($rule['company_permission'])) {
