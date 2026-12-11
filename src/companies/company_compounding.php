@@ -144,7 +144,11 @@ if (isset($_GET['api']) && (string) $_GET['api'] === 'materials') {
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store, private');
     try {
-        $term = is_scalar($_GET['q'] ?? null) ? trim((string) $_GET['q']) : '';
+        $rawTerm = is_scalar($_GET['q'] ?? null) ? (string) $_GET['q'] : '';
+        $anywhereSearch = preg_match('/^\s/u', $rawTerm) === 1;
+        $term = trim($rawTerm);
+        $searchWords = preg_split('/\s+/u', $term, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $likePattern = $anywhereSearch ? '%' . implode('%', $searchWords) : $term . '%';
         $compactCode = preg_replace('/[ .-]/', '', $term) ?? '';
         $isCnk = preg_match('/^05[0-9]{5}$/D', $compactCode) === 1;
         $termLength = function_exists('mb_strlen') ? mb_strlen($term, 'UTF-8') : strlen($term);
@@ -164,7 +168,7 @@ if (isset($_GET['api']) && (string) $_GET['api'] === 'materials') {
                 FROM public.xt_chem chemical
                 WHERE chemical.taalcode IN (\'N\', \'F\')
                   AND (($1 <> \'\' AND chemical.cnk = $1)
-                    OR ($1 = \'\' AND strpos(lower(chemical.omschr), lower($2)) > 0))
+                    OR ($1 = \'\' AND lower(chemical.omschr) LIKE lower($2)))
                 GROUP BY chemical.cnk
                 ORDER BY CASE WHEN chemical.cnk = $1 AND $1 <> \'\' THEN 0 ELSE 1 END,
                          lower(COALESCE(MAX(chemical.omschr) FILTER (WHERE chemical.standaard = \'Y\'), MAX(chemical.omschr))),
@@ -189,7 +193,7 @@ if (isset($_GET['api']) && (string) $_GET['api'] === 'materials') {
             ) linked ON TRUE
             ORDER BY CASE WHEN matches.cnk = $1 AND $1 <> \'\' THEN 0 ELSE 1 END,
                      lower(matches.name), matches.cnk',
-            [$isCnk ? $compactCode : '', $isCnk ? '' : $term]
+            [$isCnk ? $compactCode : '', $isCnk ? '' : $likePattern]
         );
         $items = [];
         while ($row = pg_fetch_assoc($chemicals)) {
@@ -1082,16 +1086,16 @@ $content .= '</main><script>
     const input = event.target.closest("[data-material-search]"); if (!input) return;
     const picker = input.closest("[data-material-picker]"), box = picker.querySelector("[data-material-results]"), hidden = picker.querySelector("[data-material-id]");
     hidden.value = "";
-    const term = input.value.trim(), compactCode = term.replace(/[ .-]/g, ""), isCnk = /^05[0-9]{5}$/.test(compactCode);
-    const isNumeric = /^[0-9 .-]+$/.test(term);
+    const term = input.value.replace(/\s+$/, ""), searchText = term.trim(), compactCode = searchText.replace(/[ .-]/g, ""), isCnk = /^05[0-9]{5}$/.test(compactCode);
+    const isNumeric = /^[0-9 .-]+$/.test(searchText);
     clearTimeout(materialSearchTimers.get(input));
-    if ((!isCnk && (term.length < 3 || isNumeric))) { box.classList.add("d-none"); box.replaceChildren(); return; }
+    if ((!isCnk && (searchText.length < 3 || isNumeric))) { box.classList.add("d-none"); box.replaceChildren(); return; }
     materialSearchTimers.set(input, window.setTimeout(async () => {
       try {
         const response = await fetch(searchUrl + encodeURIComponent(term), {credentials:"same-origin", headers:{"Accept":"application/json"}, cache:"no-store"});
         if (!response.ok) throw new Error("search");
         const items = await response.json();
-        if (input.value.trim() !== term) return;
+        if (input.value.replace(/\s+$/, "") !== term) return;
         box.replaceChildren();
         for (const item of items) {
           const option = document.createElement("button"); option.type="button"; option.className="list-group-item list-group-item-action";

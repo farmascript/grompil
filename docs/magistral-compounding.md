@@ -312,6 +312,10 @@ In the preparation form, ingredient rows share one expanding card. Choosing a
 unit adds the next empty row automatically. Galenic form, packaging, and
 posology follow the ingredient card; the packaging control uses a narrower
 column.
+Chemical lookup uses a prefix search by default. If the query starts with a
+space, each remaining word is matched in sequence anywhere in the chemical
+description; repeated spaces are treated as one separator. Exact CNK lookup is
+unchanged.
 
 ## Official references to verify during implementation
 

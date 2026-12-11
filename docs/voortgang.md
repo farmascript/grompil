@@ -23,6 +23,7 @@
 
 ### Magistrale posologieën en grondstofzoeken
 
+- Grondstofzoeken voor magistrale bereidingen gebruikt nu een prefixmatch (predn%) bij normale invoer. Begint de invoer met een spatie, dan worden de resterende woorden in volgorde als deelmatches gezocht (%predn%succ); meerdere spaties gelden als één scheiding. Exact zoeken op een grondstof-CNK blijft werken. Geen database-update nodig; versie verhoogd naar 0.18.229.
 - `dt_posology_templates.context_key` scheidt de posologieën voor specialiteiten en magistrale bereidingen; bestaande rijen blijven bij de specialiteiten. Bestaande databases voeren `migrations/20261211_151906_posology_contexts.sql` uit.
 - Bij het starten van een magistrale bereiding kan de ingevoerde posologie afzonderlijk als magistrale favoriet worden bewaard.
 - Bestanddeelzoeken gebruikt `xt_chem`: tekstzoeken start vanaf drie tekens en een volledige CNK uit de 05-reeks wordt exact opgezocht. De gekozen CNK wordt getoond; als er een canonieke grondstofkoppeling bestaat, wordt die ook gekoppeld.
