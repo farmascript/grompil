@@ -1538,6 +1538,7 @@ $arrSubst = array (
   'compounding_source_reference' => 'Source reference',
   'compounding_posology' => 'Posology',
   'compounding_posology_choose' => 'Choose a saved posology or edit it below',
+  'compounding_posology_save_favorite' => 'Save this posology with the magistral posologies',
   'compounding_ingredients' => 'Prescribed ingredients',
   'compounding_add_line' => 'Add line',
   'compounding_ingredient' => 'Ingredient',

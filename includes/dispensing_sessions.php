@@ -1257,7 +1257,8 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                 $cnkResult = db_query_params(
                     'dispensing.posology_cnk_get',
                     'SELECT posology_text, language_code FROM dt_posology_templates
-                     WHERE company_id = $1 AND cnk = $2 AND language_code = $3 AND is_active',
+                     WHERE company_id = $1 AND cnk = $2 AND language_code = $3
+                       AND context_key = \'specialty\' AND is_active',
                     [$companyId, $cnk, $languageCode]
                 );
                 if ($cnkRow = pg_fetch_assoc($cnkResult)) {
@@ -1267,7 +1268,8 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             $favoritesResult = db_query_params(
                 'dispensing.posology_templates_list',
                 'SELECT id, posology_text FROM dt_posology_templates
-                 WHERE company_id = $1 AND language_code = $2 AND is_active AND cnk IS NULL
+                 WHERE company_id = $1 AND language_code = $2 AND context_key = \'specialty\'
+                   AND is_active AND cnk IS NULL
                  ORDER BY id DESC LIMIT 100',
                 [$companyId, $languageCode]
             );
@@ -1309,9 +1311,9 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             $saved = db_query_params(
                 'dispensing.posology_cnk_save',
                 'INSERT INTO dt_posology_templates (
-                    company_id, cnk, language_code, posology_text, created_by_user_code
-                 ) VALUES ($1, $2, $3, $4, $5)
-                 ON CONFLICT (company_id, cnk, language_code) WHERE cnk IS NOT NULL DO UPDATE SET
+                    company_id, context_key, cnk, language_code, posology_text, created_by_user_code
+                 ) VALUES ($1, \'specialty\', $2, $3, $4, $5)
+                 ON CONFLICT (company_id, context_key, cnk, language_code) WHERE cnk IS NOT NULL DO UPDATE SET
                     posology_text = EXCLUDED.posology_text,
                     is_active = TRUE
                  RETURNING cnk, language_code, posology_text',
@@ -1335,9 +1337,9 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             }
             $saved = db_query_params(
                 'dispensing.posology_template_save',
-                'INSERT INTO dt_posology_templates (company_id, language_code, posology_text, created_by_user_code)
-                 VALUES ($1, $2, $3, $4)
-                 ON CONFLICT (company_id, language_code, posology_text) WHERE cnk IS NULL
+                'INSERT INTO dt_posology_templates (company_id, context_key, language_code, posology_text, created_by_user_code)
+                 VALUES ($1, \'specialty\', $2, $3, $4)
+                 ON CONFLICT (company_id, context_key, language_code, posology_text) WHERE cnk IS NULL
                  DO UPDATE SET is_active = TRUE
                  RETURNING id, posology_text',
                 [$companyId, $languageCode, $posologyText, $actorCode]
@@ -1354,7 +1356,8 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             $deleted = db_query_params(
                 'dispensing.posology_template_delete',
                 'UPDATE dt_posology_templates SET is_active = FALSE
-                 WHERE id = $1 AND company_id = $2 AND is_active AND cnk IS NULL RETURNING id',
+                 WHERE id = $1 AND company_id = $2 AND context_key = \'specialty\'
+                   AND is_active AND cnk IS NULL RETURNING id',
                 [$templateId, $companyId]
             );
             $respond(['deleted' => pg_affected_rows($deleted) === 1]);

@@ -827,16 +827,23 @@ CREATE INDEX IF NOT EXISTS st_dispensing_history_lines_customer_idx
 CREATE TABLE IF NOT EXISTS dt_posology_templates (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     company_id BIGINT NOT NULL REFERENCES bt_companies(id) ON DELETE CASCADE,
+    context_key VARCHAR(16) NOT NULL DEFAULT 'specialty' CHECK (context_key IN ('specialty', 'compounding')),
+    cnk VARCHAR(7) CHECK (cnk IS NULL OR cnk ~ '^[0-9]{7}$'),
     language_code VARCHAR(2) NOT NULL CHECK (language_code IN ('NL', 'FR', 'EN', 'DE')),
     posology_text VARCHAR(1000) NOT NULL CHECK (btrim(posology_text) <> ''),
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_by_user_code VARCHAR(6) NOT NULL REFERENCES bt_users(user_code) ON DELETE RESTRICT,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (company_id, language_code, posology_text)
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS dt_posology_templates_company_language_idx
-    ON dt_posology_templates (company_id, language_code, id DESC)
+    ON dt_posology_templates (company_id, context_key, language_code, id DESC)
     WHERE is_active;
+CREATE UNIQUE INDEX IF NOT EXISTS dt_posology_templates_favorite_uidx
+    ON dt_posology_templates (company_id, context_key, language_code, posology_text)
+    WHERE cnk IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS dt_posology_templates_cnk_language_uidx
+    ON dt_posology_templates (company_id, context_key, cnk, language_code)
+    WHERE cnk IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS st_customer_audit_log (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

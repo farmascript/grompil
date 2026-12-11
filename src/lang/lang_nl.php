@@ -1538,6 +1538,7 @@ $arrSubst = array (
   'compounding_source_reference' => 'Bronreferentie',
   'compounding_posology' => 'Posologie',
   'compounding_posology_choose' => 'Kies een bekende posologie of vul hieronder aan',
+  'compounding_posology_save_favorite' => 'Bewaar deze posologie bij de magistrale posologieën',
   'compounding_ingredients' => 'Voorgeschreven bestanddelen',
   'compounding_add_line' => 'Regel toevoegen',
   'compounding_ingredient' => 'Bestanddeel',

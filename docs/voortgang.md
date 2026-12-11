@@ -17,6 +17,15 @@
 
 # Voortgang Grompil
 
+## 11 december 2026
+
+### Magistrale posologieën en grondstofzoeken
+
+- `dt_posology_templates.context_key` scheidt de posologieën voor specialiteiten en magistrale bereidingen; bestaande rijen blijven bij de specialiteiten. Bestaande databases voeren `migrations/20261211_151906_posology_contexts.sql` uit.
+- Bij het starten van een magistrale bereiding kan de ingevoerde posologie afzonderlijk als magistrale favoriet worden bewaard.
+- Bestanddeelzoeken gebruikt `xt_chem`: tekstzoeken start vanaf drie tekens en een volledige CNK uit de 05-reeks wordt exact opgezocht. De gekozen CNK wordt getoond; als er een canonieke grondstofkoppeling bestaat, wordt die ook gekoppeld.
+- Softwareversie verhoogd naar `0.18.226`.
+
 ## 2 december 2026
 
 ### Hele aantallen voor voorraadinstellingen

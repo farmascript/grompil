@@ -145,10 +145,58 @@ if (isset($_GET['api']) && (string) $_GET['api'] === 'materials') {
     header('Cache-Control: no-store, private');
     try {
         $term = is_scalar($_GET['q'] ?? null) ? trim((string) $_GET['q']) : '';
-        $materials = grompil_compounding_product_search($term, 12);
-        echo json_encode(array_map(static fn(array $row): array => [
-            'id' => (int) $row['id'], 'name' => (string) $row['preferred_name_nl'],
-        ], $materials), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        $compactCode = preg_replace('/[ .-]/', '', $term) ?? '';
+        $isCnk = preg_match('/^05[0-9]{5}$/D', $compactCode) === 1;
+        $termLength = function_exists('mb_strlen') ? mb_strlen($term, 'UTF-8') : strlen($term);
+        if (!$isCnk && ($termLength < 3 || preg_match('/^[0-9 .-]+$/D', $term) === 1)) {
+            echo '[]';
+            exit;
+        }
+        $chemicals = db_query_params(
+            'company_compounding.chemical_search',
+            'WITH matches AS (
+                SELECT chemical.cnk,
+                       COALESCE(
+                           NULLIF(MAX(chemical.omschr) FILTER (WHERE chemical.standaard = \'Y\' AND chemical.taalcode = \'N\'), \'\'),
+                           NULLIF(MAX(chemical.omschr) FILTER (WHERE chemical.standaard = \'Y\' AND chemical.taalcode = \'F\'), \'\'),
+                           MAX(chemical.omschr)
+                       ) AS name
+                FROM public.xt_chem chemical
+                WHERE chemical.taalcode IN (\'N\', \'F\')
+                  AND (($1 <> \'\' AND chemical.cnk = $1)
+                    OR ($1 = \'\' AND strpos(lower(chemical.omschr), lower($2)) > 0))
+                GROUP BY chemical.cnk
+                ORDER BY CASE WHEN chemical.cnk = $1 AND $1 <> \'\' THEN 0 ELSE 1 END,
+                         lower(COALESCE(MAX(chemical.omschr) FILTER (WHERE chemical.standaard = \'Y\'), MAX(chemical.omschr))),
+                         chemical.cnk
+                LIMIT 12
+            )
+            SELECT matches.cnk, matches.name, linked.raw_material_id
+            FROM matches
+            LEFT JOIN LATERAL (
+                SELECT source.raw_material_id
+                FROM (
+                    SELECT reimbursement.raw_material_id, 1 AS priority, reimbursement.valid_from AS effective_date
+                    FROM public.xt_compounding_reimbursement_codes reimbursement
+                    WHERE reimbursement.reimbursement_code = matches.cnk
+                    UNION ALL
+                    SELECT catalog_source.raw_material_id, 2 AS priority, catalog_source.valid_from AS effective_date
+                    FROM public.xt_compounding_raw_material_sources catalog_source
+                    WHERE catalog_source.external_id = matches.cnk
+                ) source
+                ORDER BY source.priority, source.effective_date DESC NULLS LAST
+                LIMIT 1
+            ) linked ON TRUE
+            ORDER BY CASE WHEN matches.cnk = $1 AND $1 <> \'\' THEN 0 ELSE 1 END,
+                     lower(matches.name), matches.cnk',
+            [$isCnk ? $compactCode : '', $isCnk ? '' : $term]
+        );
+        $items = [];
+        while ($row = pg_fetch_assoc($chemicals)) {
+            $items[] = ['id' => $row['raw_material_id'] !== null ? (int) $row['raw_material_id'] : null,
+                'cnk' => (string) $row['cnk'], 'name' => (string) $row['name']];
+        }
+        echo json_encode($items, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     } catch (Throwable) {
         http_response_code(503);
         echo '[]';
@@ -286,6 +334,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $prescriptionNumber = trim((string) ($_POST['prescription_number'] ?? ''));
             $sourceReference = trim((string) ($_POST['source_reference'] ?? ''));
             $posology = trim((string) ($_POST['posology_text'] ?? ''));
+            $savePosologyTemplate = isset($_POST['save_posology_template']) && $posology !== '';
             $galenicFormCode = trim((string) ($_POST['galenic_form_code'] ?? ''));
             $galenicFormNote = trim((string) ($_POST['galenic_form_note'] ?? ''));
             if (preg_match('/^[0-9]{2}$/D', $galenicFormCode) !== 1 || strlen($galenicFormNote) > 120) {
@@ -384,6 +433,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                              protocol_quantity, protocol_unit, created_at, updated_at)
                          VALUES ($1,$2,$3,$3,\'ingredient\',TRUE,$4,$5,$6,$7::NUMERIC,$8,$7::NUMERIC,$8,now(),now())',
                         [$companyId, $preparationId, $index + 1, $line['material_id'], $line['name'], $line['instruction'], $line['quantity'], $line['unit']]
+                    );
+                }
+                if ($savePosologyTemplate) {
+                    $posologyLanguage = strtoupper(trim((string) ($_SESSION['language'] ?? 'NL')));
+                    if (!in_array($posologyLanguage, ['NL', 'FR', 'EN', 'DE'], true)) $posologyLanguage = 'NL';
+                    db_query_params(
+                        'company_compounding.posology_template_save',
+                        'INSERT INTO dt_posology_templates (
+                            company_id, context_key, language_code, posology_text, created_by_user_code
+                         ) VALUES ($1, \'compounding\', $2, $3, $4)
+                         ON CONFLICT (company_id, context_key, language_code, posology_text) WHERE cnk IS NULL
+                         DO UPDATE SET is_active = TRUE',
+                        [$companyId, $posologyLanguage, $posology, $actorCode]
                     );
                 }
                 $packagingId = filter_var($_POST['packaging_id'] ?? null, FILTER_VALIDATE_INT);
@@ -783,13 +845,8 @@ try {
     $galenicForms = [];
     while ($row = pg_fetch_assoc($galenicFormsResult)) $galenicForms[] = $row;
     $posologyResult = db_query_params('company_compounding.posology_options',
-        'SELECT posology_text FROM (
-             SELECT posology_text FROM dt_posology_templates WHERE company_id=$1 AND is_active
-             UNION
-             SELECT line.posology_text FROM st_dispensing_history_lines line
-             JOIN st_dispensing_history history ON history.id = line.history_id
-              WHERE history.company_id=$1 AND btrim(line.posology_text) <> \'\'
-         ) options
+        'SELECT posology_text FROM dt_posology_templates
+         WHERE company_id=$1 AND context_key=\'compounding\' AND cnk IS NULL AND is_active
          ORDER BY lower(posology_text) LIMIT 100', [$companyId]);
     $posologyOptions = [];
     while ($row = pg_fetch_assoc($posologyResult)) $posologyOptions[] = (string) $row['posology_text'];
@@ -884,7 +941,7 @@ if ($tab === 'preparations') {
         . '<div class="col-12 col-md-6"><label class="form-label" for="prescriber-name">' . e(fn_t('compounding_prescriber')) . '</label><div class="position-relative" data-compounding-entity-picker="caregivers"><input id="prescriber-name" class="form-control" name="prescriber_name" maxlength="260" value="' . e($prefillPrescriberName) . '" autocomplete="off" data-compounding-entity-search="caregivers" data-prescriber-code="' . e($prefillPrescriberCode) . '"><div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-compounding-entity-results style="z-index:6"></div></div></div>'
         . '<div class="col-12 col-md-6"><label class="form-label" for="galenic-form">' . e(fn_t('compounding_form')) . '</label>' . $galenicFormSelect . '<input id="galenic-form-note" class="form-control mt-2" name="galenic_form_note" maxlength="120" placeholder="' . e(fn_t('compounding_form_example')) . '"></div>'
         . '<div class="col-12 col-md-6" data-individual-only><label class="form-label" for="preparation-packaging">' . e(fn_t('compounding_packaging')) . '</label>' . $packagingSelect . '</div>'
-        . '<div class="col-12"><label class="form-label" for="posology-template">' . e(fn_t('compounding_posology')) . '</label>' . $posologySelect . '<input id="posology" class="form-control" name="posology_text" maxlength="1000"></div>'
+        . '<div class="col-12"><label class="form-label" for="posology-template">' . e(fn_t('compounding_posology')) . '</label>' . $posologySelect . '<input id="posology" class="form-control" name="posology_text" maxlength="1000"><div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="save-posology-template" name="save_posology_template" value="1"><label class="form-check-label" for="save-posology-template">' . e(fn_t('compounding_posology_save_favorite')) . '</label></div></div>'
         . '<div class="col-12"><div class="d-flex justify-content-between align-items-center mb-2"><h3 class="h6 mb-0">' . e(fn_t('compounding_ingredients')) . '</h3><button class="btn btn-sm btn-outline-secondary" type="button" data-add-ingredient>' . e(fn_t('compounding_add_line')) . '</button></div><div class="vstack gap-3" data-ingredient-lines>';
     $content .= '<div class="row g-2 align-items-end border rounded p-3" data-ingredient-row><div class="col-12 col-lg-5">' . $materialsWidget('material-search-1', fn_t('compounding_ingredient')) . '</div><div class="col-6 col-lg-2"><label class="form-label" for="ingredient-name-1">' . e(fn_t('compounding_prescribed_text')) . '</label><input class="form-control" id="ingredient-name-1" name="ingredient_text[]" maxlength="500" required></div><div class="col-6 col-lg-2"><label class="form-label" for="ingredient-quantity-1">' . e(fn_t('compounding_quantity')) . '</label><input class="form-control" id="ingredient-quantity-1" name="prescribed_quantity[]" inputmode="decimal"></div><div class="col-6 col-lg-1"><label class="form-label" for="ingredient-unit-1">' . e(fn_t('compounding_unit')) . '</label><input class="form-control" id="ingredient-unit-1" name="prescribed_unit[]" maxlength="32"></div><div class="col-6 col-lg-2"><label class="form-label" for="ingredient-instruction-1">' . e(fn_t('compounding_instruction')) . '</label><select class="form-select" id="ingredient-instruction-1" name="instruction_key[]"><option value="">—</option><option value="ad">ad</option><option value="ana">ana</option><option value="ana_ad">ana ad</option></select></div></div>';
     $content .= '</div></div><div class="col-12"><label class="form-label" for="preparation-notes">' . e(fn_t('compounding_notes')) . '</label><textarea class="form-control" id="preparation-notes" name="preparation_notes" rows="2"></textarea></div><div class="col-12"><button class="btn btn-primary" type="submit">' . e(fn_t('compounding_save_start')) . '</button></div></form></div></section>'
@@ -980,7 +1037,8 @@ $content .= '</main><script>
   preparationType?.addEventListener("change", updatePreparationType); updatePreparationType();
   document.getElementById("posology-template")?.addEventListener("change", event => { const input=document.getElementById("posology"); if(input && event.target.value) input.value=event.target.value; });
   const entitySearchTimers = new WeakMap();
-  document.addEventListener("input", event => {
+  const materialSearchTimers = new WeakMap();
+  document.addEventListener("input", async event => {
     const entityInput = event.target.closest("[data-compounding-entity-search]");
     if (entityInput) {
       const kind=entityInput.dataset.compoundingEntitySearch, picker=entityInput.closest("[data-compounding-entity-picker]"), box=picker?.querySelector("[data-compounding-entity-results]"), term=entityInput.value.trim();
@@ -1003,11 +1061,31 @@ $content .= '</main><script>
     }
     const input = event.target.closest("[data-material-search]"); if (!input) return;
     const picker = input.closest("[data-material-picker]"), box = picker.querySelector("[data-material-results]"), hidden = picker.querySelector("[data-material-id]");
-    hidden.value = ""; const term = input.value.trim(); if (term.length < 2) { box.classList.add("d-none"); box.replaceChildren(); return; }
-    try { const response = await fetch(searchUrl + encodeURIComponent(term), {credentials:"same-origin", headers:{"Accept":"application/json"}}); const items = await response.json(); box.replaceChildren();
-      for (const item of items) { const option = document.createElement("button"); option.type="button"; option.className="list-group-item list-group-item-action"; option.textContent=item.name; option.dataset.id=item.id; option.addEventListener("click", () => { input.value=item.name; hidden.value=item.id; box.classList.add("d-none"); }); box.append(option); }
-      box.classList.toggle("d-none", items.length === 0);
-    } catch { box.classList.add("d-none"); }
+    hidden.value = "";
+    const term = input.value.trim(), compactCode = term.replace(/[ .-]/g, ""), isCnk = /^05[0-9]{5}$/.test(compactCode);
+    const isNumeric = /^[0-9 .-]+$/.test(term);
+    clearTimeout(materialSearchTimers.get(input));
+    if ((!isCnk && (term.length < 3 || isNumeric))) { box.classList.add("d-none"); box.replaceChildren(); return; }
+    materialSearchTimers.set(input, window.setTimeout(async () => {
+      try {
+        const response = await fetch(searchUrl + encodeURIComponent(term), {credentials:"same-origin", headers:{"Accept":"application/json"}, cache:"no-store"});
+        if (!response.ok) throw new Error("search");
+        const items = await response.json();
+        if (input.value.trim() !== term) return;
+        box.replaceChildren();
+        for (const item of items) {
+          const option = document.createElement("button"); option.type="button"; option.className="list-group-item list-group-item-action";
+          option.textContent=(item.cnk ? item.cnk + " · " : "") + item.name; option.dataset.id=item.id;
+          option.addEventListener("click", () => {
+            input.value=item.name; hidden.value=item.id || "";
+            const ingredientInput=picker.closest("[data-ingredient-row]")?.querySelector('[name="ingredient_text[]"]');
+            if(ingredientInput) ingredientInput.value=item.name;
+            box.classList.add("d-none");
+          }); box.append(option);
+        }
+        box.classList.toggle("d-none", items.length === 0);
+      } catch { box.classList.add("d-none"); }
+    }, isCnk ? 100 : 250));
   });
   document.addEventListener("click", event => { if (!event.target.closest("[data-material-picker]")) document.querySelectorAll("[data-material-results]").forEach(box=>box.classList.add("d-none")); });
   document.addEventListener("click", event => { if (!event.target.closest("[data-compounding-entity-picker]")) document.querySelectorAll("[data-compounding-entity-results]").forEach(box=>box.classList.add("d-none")); });

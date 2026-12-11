@@ -1,6 +1,6 @@
 # Magistral compounding: principles and workflow
 
-**Status:** caregiver registry foundation implemented; magistral preparation workflow and operational tables remain future work.
+**Status:** first test-phase screens and operational tables are implemented; continue updating this document as workflows are tested.
 
 This document records the design principles and implementation sequence for
 magistral preparations in Grompil. Keep it current as decisions are made and
@@ -294,6 +294,16 @@ Each phase should define its data contract, permission matrix, status model,
 translations, template/UI behavior, migration and rollback approach before
 implementation. Do not begin the next phase until the current data flow has
 been exercised with representative source and company records.
+
+### Current test-phase behavior
+
+Reusable posologies share `dt_posology_templates` with speciality dispensing,
+but `context_key` keeps those lists separate (`specialty` and `compounding`).
+When creating a preparation, a user can save the entered posology to the
+magistral list. Chemical lookup suggestions start after three text characters;
+a complete seven-digit CNK starting with `05` is looked up exactly and shown
+with the suggestion. Existing databases need
+`migrations/20261211_151906_posology_contexts.sql` before deploying this version.
 
 ## Official references to verify during implementation
 
