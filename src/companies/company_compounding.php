@@ -1078,7 +1078,8 @@ $content .= '</main><script>
           option.textContent=(item.cnk ? item.cnk + " · " : "") + item.name; option.dataset.id=item.id;
           option.addEventListener("click", () => {
             input.value=item.name; hidden.value=item.id || "";
-            const ingredientInput=picker.closest("[data-ingredient-row]")?.querySelector('[name="ingredient_text[]"]');
+            const ingredientRow=picker.closest("[data-ingredient-row]");
+            const ingredientInput=ingredientRow ? Array.from(ingredientRow.querySelectorAll("input")).find(field => field.name === "ingredient_text[]") : null;
             if(ingredientInput) ingredientInput.value=item.name;
             box.classList.add("d-none");
           }); box.append(option);
