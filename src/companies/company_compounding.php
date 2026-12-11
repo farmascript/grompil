@@ -136,6 +136,7 @@ $flashMap = [
     'out_of_tolerance' => ['danger', 'compounding_out_of_tolerance'],
     'missing_pot' => ['danger', 'compounding_missing_pot'],
     'pot_empty' => ['danger', 'compounding_pot_empty'],
+    'wrong_pot' => ['danger', 'compounding_wrong_pot'],
     'storage_error' => ['danger', 'compounding_storage_error'],
     'error' => ['danger', 'compounding_save_failed'],
 ];
@@ -204,6 +205,38 @@ if (isset($_GET['api']) && (string) $_GET['api'] === 'materials') {
     } catch (Throwable) {
         http_response_code(503);
         echo '[]';
+    }
+    exit;
+}
+
+if (isset($_GET['api']) && (string) $_GET['api'] === 'analysis-pot') {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store, private');
+    $lineId = filter_var($_GET['line_id'] ?? null, FILTER_VALIDATE_INT);
+    $serial = filter_var($_GET['serial'] ?? null, FILTER_VALIDATE_INT);
+    if (!$lineId || $lineId < 1 || !$serial || $serial < 1) {
+        echo json_encode(['found' => false]);
+        exit;
+    }
+    try {
+        $potCheck = db_query_params(
+            'company_compounding.analysis_pot_check',
+            'SELECT line.raw_material_id AS expected_material_id, pot.raw_material_id AS scanned_material_id
+             FROM dt_company_compounding_preparation_lines line
+             JOIN dt_company_compounding_analysis_register pot
+               ON pot.company_id=line.company_id AND pot.serial_number=$4
+             WHERE line.company_id=$1 AND line.preparation_id=$2 AND line.id=$3',
+            [$companyId, (int) ($_GET['preparation_id'] ?? 0), $lineId, $serial]
+        );
+        $match = pg_fetch_assoc($potCheck) ?: null;
+        echo json_encode([
+            'found' => $match !== null,
+            'matches' => $match !== null && ($match['expected_material_id'] === null
+                || (int) $match['expected_material_id'] === (int) $match['scanned_material_id']),
+        ]);
+    } catch (Throwable) {
+        http_response_code(503);
+        echo json_encode(['found' => false]);
     }
     exit;
 }
@@ -628,8 +661,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             [$companyId, $preparationId, $lineId]);
                         $line = pg_fetch_assoc($lineResult) ?: null;
                         if ($pot !== null && $pot['is_empty'] === 't') throw new DomainException('pot_empty');
-                        if ($pot === null || $line === null || ($line['raw_material_id'] !== null && (int) $line['raw_material_id'] !== (int) $pot['raw_material_id'])) {
+                        if ($pot === null || $line === null) {
                             throw new DomainException('pot');
+                        }
+                        if ($line['raw_material_id'] !== null && (int) $line['raw_material_id'] !== (int) $pot['raw_material_id']) {
+                            throw new DomainException('wrong_pot');
                         }
                         $unit = trim((string) ($record['unit'] ?? $line['protocol_unit'] ?? ''));
                         db_query_params('company_compounding.weighing_insert',
@@ -660,7 +696,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $tx('COMMIT');
             } catch (Throwable $error) {
                 try { $tx('ROLLBACK'); } catch (Throwable) {}
-                if ($error instanceof DomainException) redirect($baseUrl . '?protocol=' . $preparationId . '&result=' . ($error->getMessage() === 'pot_empty' ? 'pot_empty' : 'missing_pot'));
+                if ($error instanceof DomainException) {
+                    $errorResult = in_array($error->getMessage(), ['pot_empty', 'wrong_pot'], true) ? $error->getMessage() : 'missing_pot';
+                    redirect($baseUrl . '?protocol=' . $preparationId . '&result=' . $errorResult);
+                }
                 throw $error;
             }
             if ($action === 'save_protocol') redirect($baseUrl . '?protocol=' . $preparationId . '&result=saved');
@@ -929,7 +968,7 @@ if ($tab === 'preparations') {
         $packagingSelect .= '<option value="' . (int) $item['id'] . '">' . e((string) $item['description'] . ' · ' . $item['charge_price'] . ' €') . '</option>';
     }
     $packagingSelect .= '</select>';
-    $content .= '<div class="d-flex justify-content-between align-items-center mb-3"><h2 class="h5 mb-0">' . e(fn_t('compounding_recent')) . '</h2><a class="btn btn-primary" href="#new-preparation">' . e(fn_t('compounding_new')) . '</a></div>';
+    $content .= '<div class="d-flex justify-content-between align-items-center mb-3"><h2 class="h5 mb-0">' . e(fn_t('compounding_recent')) . '</h2>' . ($requestedProtocolId === 0 ? '<a class="btn btn-primary" href="#new-preparation">' . e(fn_t('compounding_new')) . '</a>' : '') . '</div>';
     if ($preparations === []) {
         $content .= '<div class="alert alert-light border">' . e(fn_t('compounding_no_preparations')) . '</div>';
     } else {
@@ -943,6 +982,7 @@ if ($tab === 'preparations') {
         }
         $content .= '</tbody></table></div>';
     }
+    if ($requestedProtocolId === 0) {
     $content .= ($startModal ? '<div class="modal fade show" tabindex="-1" role="dialog" aria-modal="true" style="display:block;background:rgba(0,0,0,.58)"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content" style="background:#eef1f3"><div class="modal-header"><h2 class="modal-title h5">' . e(fn_t('compounding_new')) . '</h2><a class="btn-close" href="company-compounding.php" aria-label="' . e(fn_t('close')) . '"></a></div><div class="modal-body" style="background:#eef1f3">' : '')
         . '<section class="card mt-4" id="new-preparation"' . ($startModal ? ' style="background:#e5e9ec;border-color:#c8d0d6"' : '') . '>'
         . ($startModal ? '' : '<div class="card-header fw-semibold">' . e(fn_t('compounding_new')) . '</div>')
@@ -967,6 +1007,7 @@ if ($tab === 'preparations') {
         . '<div class="col-12"><label class="form-label" for="posology-template">' . e(fn_t('compounding_posology')) . '</label>' . $posologySelect . '<input id="posology" class="form-control" name="posology_text" maxlength="1000"><div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="save-posology-template" name="save_posology_template" value="1"><label class="form-check-label" for="save-posology-template">' . e(fn_t('compounding_posology_save_favorite')) . '</label></div></div>'
         . '<div class="col-12"><label class="form-label" for="preparation-notes">' . e(fn_t('compounding_notes')) . '</label><textarea class="form-control" id="preparation-notes" name="preparation_notes" rows="2"></textarea></div><div class="col-12"><button class="btn btn-primary" type="submit">' . e(fn_t('compounding_save_start')) . '</button></div></form></div></section>'
         . ($startModal ? '</div></div></div></div>' : '');
+    }
 }
 
 if ($tab === 'analysis') {
@@ -1004,22 +1045,26 @@ if ($tab === 'settings') {
 if ($requestedProtocolId > 0 && $currentPreparation !== null) {
     $isFinal = $currentPreparation['status'] === 'validated';
     $currentCode = (string) ($currentPreparation['m_code'] ?: ($typeCode((string) $currentPreparation['preparation_type']) . '-' . $currentPreparation['serial_number']));
+    $formatQuantity = static function (mixed $value): string {
+        if (!is_numeric($value)) return '';
+        return rtrim(rtrim(number_format((float) $value, 3, '.', ''), '0'), '.');
+    };
     $content .= '<div class="card mt-4" id="protocol"><div class="card-header d-flex justify-content-between gap-2 flex-wrap"><strong>' . e(fn_t('compounding_protocol_title')) . ' · ' . e($currentCode) . '</strong>'
         . ($isFinal ? '<a class="btn btn-sm btn-outline-primary" href="' . e($baseUrl . '?pdf=' . $requestedProtocolId) . '" target="_blank" rel="noopener">' . e(fn_t('compounding_pdf_open')) . ' · ' . e((string) $currentPreparation['p_code']) . '</a>' : '') . '</div><div class="card-body">'
         . '<div class="row g-3 mb-3"><div class="col-md-4"><strong>' . e(fn_t('compounding_patient')) . ':</strong> ' . e((string) ($currentPreparation['patient_name_snapshot'] ?: '—')) . '</div><div class="col-md-4"><strong>' . e(fn_t('compounding_prescriber')) . ':</strong> ' . e((string) ($currentPreparation['prescriber_name_snapshot'] ?: '—')) . '</div><div class="col-md-4"><strong>' . e(fn_t('compounding_form')) . ':</strong> ' . e((string) ($currentPreparation['galenic_form'] ?: '—')) . '</div></div>'
         . '<div class="alert alert-light border"><strong>' . e(fn_t('compounding_prescribed_copy')) . '</strong><pre class="mb-0 mt-2 text-wrap">' . e((string) $currentPreparation['prescribed_copy']) . '</pre></div>';
     if (!$isFinal) {
-        $content .= '<form method="post" class="table-responsive"><input id="protocol-id" type="hidden" name="preparation_id" value="' . $requestedProtocolId . '">' . csrf_field() . '<table class="table table-bordered align-middle"><thead><tr><th>' . e(fn_t('compounding_ingredient')) . '</th><th>' . e(fn_t('compounding_planned')) . '</th><th>' . e(fn_t('compounding_protocol_quantity')) . '</th><th>' . e(fn_t('compounding_actual')) . '</th><th>' . e(fn_t('compounding_pot_id')) . '</th></tr></thead><tbody>';
+        $content .= '<form method="post" class="table-responsive"><input id="protocol-id" type="hidden" name="preparation_id" value="' . $requestedProtocolId . '">' . csrf_field() . '<table class="table table-bordered align-middle"><thead><tr><th>' . e(fn_t('compounding_ingredient')) . '</th><th>' . e(fn_t('compounding_planned')) . '</th><th>' . e(fn_t('compounding_protocol_quantity')) . '</th><th>' . e(fn_t('compounding_pot_id')) . '</th><th>' . e(fn_t('compounding_actual')) . '</th></tr></thead><tbody>';
         foreach ($preparationLines as $index => $line) {
             $planned = is_numeric($line['protocol_quantity']) ? (float) $line['protocol_quantity'] : 0.0;
             $actual = is_numeric($line['actual_quantity']) ? (float) $line['actual_quantity'] : 0.0;
             $unitsMatch = in_array(strtolower((string) $line['units_match']), ['t','true','1'], true);
             $within = $planned > 0 && $actual > 0 && $unitsMatch && abs($actual-$planned)/$planned*100 <= (float) $toleranceValue;
             $color = $actual > 0 ? ($within ? '#fff3cd' : '#f8d7da') : '';
-            $content .= '<tr><td><input id="line-id-' . (int) $line['id'] . '" type="hidden" name="line_id[]" value="' . (int) $line['id'] . '"><input id="line-order-' . (int) $line['id'] . '" type="number" class="form-control form-control-sm mb-1" name="protocol_sort_order[]" value="' . (int) $line['protocol_sort_order'] . '" aria-label="' . e(fn_t('compounding_order')) . '"><strong>' . e((string) $line['ingredient_text']) . '</strong>' . (!empty($line['catalog_name']) ? '<div class="small text-secondary">' . e((string) $line['catalog_name']) . '</div>' : '') . '</td>'
-                . '<td>' . e(trim((string) ($line['prescribed_quantity'] ?? '—') . ' ' . (string) $line['prescribed_unit'])) . '</td><td><div class="input-group input-group-sm"><input id="protocol-quantity-' . (int) $line['id'] . '" class="form-control" name="protocol_quantity[]" value="' . e((string) ($line['protocol_quantity'] ?? '')) . '" inputmode="decimal">' . $unitSelect('protocol-unit-' . (int) $line['id'], 'protocol_unit[]', (string) $line['protocol_unit']) . '</div></td>'
-                . '<td><div class="d-flex gap-2 flex-wrap" data-weighing-list><div class="input-group input-group-sm"><input id="weigh-amount-' . (int) $line['id'] . '" class="form-control" name="weighings[' . (int) $line['id'] . '][0][amount]" value="" inputmode="decimal" style="background:' . e($color) . '" placeholder="' . e(fn_t('compounding_actual')) . '">' . $unitSelect('weigh-unit-' . (int) $line['id'], 'weighings[' . (int) $line['id'] . '][0][unit]', (string) $line['protocol_unit']) . '</div></div><div class="small mt-1">' . ($actual > 0 ? e(fn_t($within ? 'compounding_within_tolerance' : 'compounding_outside_tolerance')) . ' · ' . e((string) $line['actual_quantity'] . ' ' . (string) $line['actual_unit']) : '') . '</div></td>'
-                . '<td><div class="input-group input-group-sm"><span class="input-group-text">#</span><input id="weigh-pot-' . (int) $line['id'] . '" class="form-control" name="weighings[' . (int) $line['id'] . '][0][pot]" value="" inputmode="numeric" placeholder="' . e(fn_t('compounding_pot_id')) . '"></div>' . ($line['pot_serial'] !== '' ? '<div class="small text-secondary mt-1">' . e(fn_t('compounding_saved_pot_ids')) . ': ' . e((string) $line['pot_serial']) . '</div>' : '') . '<button class="btn btn-link btn-sm p-0 mt-1" type="button" data-add-weighing="' . (int) $line['id'] . '">' . e(fn_t('compounding_add_pot_weighing')) . '</button></td></tr>';
+            $content .= '<tr><td><input id="line-id-' . (int) $line['id'] . '" type="hidden" name="line_id[]" value="' . (int) $line['id'] . '"><input id="line-order-' . (int) $line['id'] . '" type="number" class="form-control form-control-sm mb-1" name="protocol_sort_order[]" value="' . (int) $line['protocol_sort_order'] . '" aria-label="' . e(fn_t('compounding_order')) . '"><strong>' . e((string) $line['ingredient_text']) . '</strong></td>'
+                . '<td>' . e(trim(($formatQuantity($line['prescribed_quantity'] ?? null) ?: '—') . ' ' . (string) $line['prescribed_unit'])) . '</td><td><div class="input-group input-group-sm"><input type="number" step="0.001" id="protocol-quantity-' . (int) $line['id'] . '" class="form-control" name="protocol_quantity[]" value="' . e($formatQuantity($line['protocol_quantity'] ?? null)) . '" inputmode="decimal">' . $unitSelect('protocol-unit-' . (int) $line['id'], 'protocol_unit[]', (string) $line['protocol_unit']) . '</div></td>'
+                . '<td><div class="input-group input-group-sm"><span class="input-group-text">#</span><input id="weigh-pot-' . (int) $line['id'] . '" class="form-control" name="weighings[' . (int) $line['id'] . '][0][pot]" value="" inputmode="numeric" data-pot-check data-line-id="' . (int) $line['id'] . '" data-preparation-id="' . $requestedProtocolId . '" placeholder="' . e(fn_t('compounding_pot_id')) . '"></div>' . ($line['pot_serial'] !== '' ? '<div class="small text-secondary mt-1">' . e(fn_t('compounding_saved_pot_ids')) . ': ' . e((string) $line['pot_serial']) . '</div>' : '') . '<button class="btn btn-link btn-sm p-0 mt-1" type="button" data-add-weighing="' . (int) $line['id'] . '">' . e(fn_t('compounding_add_pot_weighing')) . '</button></td>'
+                . '<td><div class="d-flex gap-2 flex-wrap" data-weighing-list><div class="input-group input-group-sm"><input type="number" step="0.001" id="weigh-amount-' . (int) $line['id'] . '" class="form-control" name="weighings[' . (int) $line['id'] . '][0][amount]" value="" inputmode="decimal" style="background:' . e($color) . '" placeholder="' . e(fn_t('compounding_actual')) . '">' . $unitSelect('weigh-unit-' . (int) $line['id'], 'weighings[' . (int) $line['id'] . '][0][unit]', (string) $line['protocol_unit']) . '</div></div><div class="small mt-1">' . ($actual > 0 ? e(fn_t($within ? 'compounding_within_tolerance' : 'compounding_outside_tolerance')) . ' · ' . e($formatQuantity($line['actual_quantity']) . ' ' . (string) $line['actual_unit']) : '') . '</div></td></tr>';
         }
         $content .= '</tbody></table><div class="row g-2 align-items-end border rounded p-3 mx-0 mb-3"><div class="col-md-6"><label class="form-label" for="new-line-name">' . e(fn_t('compounding_add_excipient')) . '</label><input id="new-line-name" class="form-control" name="new_line_name"></div><div class="col-md-3"><label class="form-label" for="new-line-quantity">' . e(fn_t('compounding_protocol_quantity')) . '</label><input id="new-line-quantity" class="form-control" name="new_line_quantity" inputmode="decimal"></div><div class="col-md-3"><label class="form-label" for="new-line-unit">' . e(fn_t('compounding_unit')) . '</label>' . $unitSelect('new-line-unit', 'new_line_unit') . '</div></div><div class="d-flex gap-2 flex-wrap"><button class="btn btn-outline-primary" name="action" value="save_protocol">' . e(fn_t('compounding_save_protocol')) . '</button><button class="btn btn-primary" name="action" value="finalize">' . e(fn_t('compounding_validate_finalize')) . '</button></div></form>';
     } else {
@@ -1052,6 +1097,7 @@ $content .= '</main><script>
       'instruction' => fn_t('compounding_instruction'),
       'actual' => fn_t('compounding_actual'),
       'pot' => fn_t('compounding_pot_id'),
+      'wrongPot' => fn_t('compounding_wrong_pot'),
   ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
   const unitOptions = ' . json_encode($unitValues, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
   const escapeHtml = value => String(value).replace(/[&<>"]/g, character => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[character])).replaceAll(String.fromCharCode(39), "&#39;");
@@ -1111,6 +1157,30 @@ $content .= '</main><script>
   });
   document.addEventListener("click", event => { if (!event.target.closest("[data-material-picker]")) document.querySelectorAll("[data-material-results]").forEach(box=>box.classList.add("d-none")); });
   document.addEventListener("click", event => { if (!event.target.closest("[data-compounding-entity-picker]")) document.querySelectorAll("[data-compounding-entity-results]").forEach(box=>box.classList.add("d-none")); });
+  document.addEventListener("click", event => {
+    const button=event.target.closest("[data-add-weighing]"); if(!button) return;
+    const row=button.closest("tr"), fields=row?.querySelectorAll("input[inputmode=numeric]"), pot=fields?.[fields.length-1];
+    if(pot){pot.dataset.potCheck="";pot.dataset.lineId=button.dataset.addWeighing;pot.dataset.preparationId=document.getElementById("protocol-id")?.value||"";pot.focus();}
+    const amounts=Array.from(row?.querySelectorAll("input[name]")||[]).filter(field=>field.name.endsWith("[amount]"));
+    const amount=amounts[amounts.length-1]; if(amount){amount.type="number";amount.step="0.001";}
+  });
+  document.addEventListener("keydown", event => {
+    if(event.key==="Enter" && event.target.matches("[data-pot-check]")){event.preventDefault();event.target.blur();}
+  });
+  document.addEventListener("focusout", async event => {
+    const pot=event.target.closest("[data-pot-check]"), serial=pot?.value.trim();
+    if(!pot || !serial || !/^[0-9]+$/.test(serial)) return;
+    try {
+      const params=new URLSearchParams({line_id:pot.dataset.lineId,preparation_id:pot.dataset.preparationId,serial});
+      const response=await fetch(entitySearchUrl+"analysis-pot&"+params.toString(),{credentials:"same-origin",headers:{"Accept":"application/json"},cache:"no-store"});
+      if(!response.ok) throw new Error("pot lookup");
+      const result=await response.json();
+      if(pot.value.trim()!==serial) return;
+      pot.classList.remove("is-valid","is-invalid");
+      if(!result.found || !result.matches){pot.value="";pot.classList.add("is-invalid");window.alert(labels.wrongPot);pot.focus();}
+      else pot.classList.add("is-valid");
+    } catch {}
+  });
   if(document.querySelector("[aria-modal=true]")) document.getElementById("patient-name")?.focus();
   const appendIngredientRow = () => {
     const host=document.querySelector("[data-ingredient-lines]"); if(!host) return;
@@ -1126,7 +1196,7 @@ $content .= '</main><script>
   ingredientLines?.addEventListener("change", addNextIngredientIfReady);
   ingredientLines?.addEventListener("focusout", addNextIngredientIfReady);
   document.querySelectorAll("[data-add-weighing]").forEach(button => button.addEventListener("click", () => {
-    const line=button.dataset.addWeighing, list=button.closest("td").querySelector("[data-weighing-list]"), i=list.children.length;
+    const line=button.dataset.addWeighing, list=button.closest("tr").querySelector("[data-weighing-list]"), i=list.children.length;
     const protocolUnit=Array.from(button.closest("tr").querySelectorAll("select")).find(field=>field.name==="protocol_unit[]")?.value||"";
     const wrap=document.createElement("div"); wrap.className="input-group input-group-sm"; wrap.innerHTML=`<input id="weigh-amount-${line}-${i}" class="form-control" name="weighings[${line}][${i}][amount]" inputmode="decimal" placeholder="${labels.actual}">${unitSelectMarkup(`weigh-unit-${line}-${i}`, `weighings[${line}][${i}][unit]`, protocolUnit)}`;
     list.append(wrap); const pot=document.createElement("input"); pot.id=`weigh-pot-${line}-${i}`;pot.className="form-control form-control-sm mt-1";pot.name=`weighings[${line}][${i}][pot]`;pot.inputMode="numeric";pot.placeholder=labels.pot;button.before(pot);

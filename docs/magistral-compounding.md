@@ -316,6 +316,10 @@ Chemical lookup uses a prefix search by default. If the query starts with a
 space, each remaining word is matched in sequence anywhere in the chemical
 description; repeated spaces are treated as one separator. Exact CNK lookup is
 unchanged.
+The protocol screen displays quantities to at most three decimal places. Pot
+IDs are checked against the ingredient when scanned, and the scan field comes
+before the actual-weight field. Selecting “Pot is leeg” adds another pot and
+weight pair for that ingredient.
 
 ## Official references to verify during implementation
 
