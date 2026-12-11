@@ -4,7 +4,7 @@
 
 1. Maak eerst een back-up van de testdatabase.
 2. Voer `migrations/20261211_132009_compounding_foundation.sql` en daarna `migrations/20261211_143725_compounding_galenic_form_dropdown.sql` als databasebeheerder uit, na de bestaande migraties voor magistrale grondstoffen en aankoopontvangsten.
-3. Zet de nieuwe PHP- en vertaalbestanden samen met versie `0.18.224` op de testomgeving.
+3. Zet de nieuwe PHP- en vertaalbestanden samen met versie `0.18.225` op de testomgeving.
 4. Ken in het bedrijfsrollenbeheer de machtiging **Magistrale bereidingen beheren** toe aan een testrol.
 5. Stel indien nodig `GROMPIL_PRIVATE_STORAGE_DIR` in op een map buiten de publieke webroot die schrijfbaar is voor PHP. Zonder instelling wordt `grompil_private` naast de applicatiemap gebruikt. Protocol-PDF's worden niet publiek opgeslagen.
 

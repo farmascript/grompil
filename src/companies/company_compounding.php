@@ -786,8 +786,9 @@ try {
         'SELECT posology_text FROM (
              SELECT posology_text FROM dt_posology_templates WHERE company_id=$1 AND is_active
              UNION
-             SELECT posology_text FROM st_dispensing_history_lines
-              WHERE company_id=$1 AND btrim(posology_text) <> \'\'
+             SELECT line.posology_text FROM st_dispensing_history_lines line
+             JOIN st_dispensing_history history ON history.id = line.history_id
+              WHERE history.company_id=$1 AND btrim(line.posology_text) <> \'\'
          ) options
          ORDER BY lower(posology_text) LIMIT 100', [$companyId]);
     $posologyOptions = [];
