@@ -800,7 +800,7 @@ try {
         if ($currentPreparation !== null) {
             $lineResult = db_query_params('company_compounding.preparation_lines_load',
                 'SELECT line.*, material.preferred_name_nl AS catalog_name,
-                        COALESCE(weighing.actual_quantity,0)::TEXT AS actual_quantity,
+                        COALESCE(weighing.actual_quantity,\'0\') AS actual_quantity,
                         COALESCE(weighing.actual_unit, line.protocol_unit) AS actual_unit,
                         COALESCE(weighing.units_match,FALSE) AS units_match,
                         COALESCE(weighing.pot_serial,\'\') AS pot_serial
