@@ -149,7 +149,9 @@ if (isset($_GET['api']) && (string) $_GET['api'] === 'materials') {
         $anywhereSearch = preg_match('/^\s/u', $rawTerm) === 1;
         $term = trim($rawTerm);
         $searchWords = preg_split('/\s+/u', $term, -1, PREG_SPLIT_NO_EMPTY) ?: [];
-        $likePattern = $anywhereSearch ? '%' . implode('%', $searchWords) : $term . '%';
+        $likePattern = $anywhereSearch
+            ? '%' . implode('%', $searchWords) . '%'
+            : implode('%', $searchWords) . '%';
         $compactCode = preg_replace('/[ .-]/', '', $term) ?? '';
         $isCnk = preg_match('/^05[0-9]{5}$/D', $compactCode) === 1;
         $termLength = function_exists('mb_strlen') ? mb_strlen($term, 'UTF-8') : strlen($term);
@@ -165,7 +167,8 @@ if (isset($_GET['api']) && (string) $_GET['api'] === 'materials') {
                            NULLIF(MAX(chemical.omschr) FILTER (WHERE chemical.standaard = \'Y\' AND chemical.taalcode = \'N\'), \'\'),
                            NULLIF(MAX(chemical.omschr) FILTER (WHERE chemical.standaard = \'Y\' AND chemical.taalcode = \'F\'), \'\'),
                            MAX(chemical.omschr)
-                       ) AS name
+                       ) AS name,
+                       count(*) OVER () AS total_count
                 FROM public.xt_chem chemical
                 WHERE chemical.taalcode IN (\'N\', \'F\')
                   AND (($1 <> \'\' AND chemical.cnk = $1)
@@ -176,7 +179,7 @@ if (isset($_GET['api']) && (string) $_GET['api'] === 'materials') {
                          chemical.cnk
                 LIMIT 12
             )
-            SELECT matches.cnk, matches.name, linked.raw_material_id
+            SELECT matches.cnk, matches.name, matches.total_count, linked.raw_material_id
             FROM matches
             LEFT JOIN LATERAL (
                 SELECT source.raw_material_id
@@ -199,6 +202,7 @@ if (isset($_GET['api']) && (string) $_GET['api'] === 'materials') {
         $items = [];
         while ($row = pg_fetch_assoc($chemicals)) {
             $items[] = ['id' => $row['raw_material_id'] !== null ? (int) $row['raw_material_id'] : null,
+                'total_count' => (int) $row['total_count'],
                 'cnk' => (string) $row['cnk'], 'name' => (string) $row['name']];
         }
         echo json_encode($items, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
@@ -819,7 +823,7 @@ if ($startModal && preg_match('/^[A-Z0-9]{6}$/D', $prefillPrescriberCode) === 1)
         [$prefillPrescriberCode, $companyId]);
     $prescriberRow = pg_fetch_assoc($prescriberResult) ?: null;
     if ($prescriberRow !== null) {
-        $prefillPrescriberName = trim((string) $prescriberRow['name_first'] . ' ' . (string) $prescriberRow['name_last']);
+        $prefillPrescriberName = trim((string) $prescriberRow['name_first'] . ' ' . mb_strtoupper(trim((string) $prescriberRow['name_last']), 'UTF-8'));
     } else {
         $prefillPrescriberCode = '';
     }
@@ -987,14 +991,21 @@ if ($tab === 'preparations') {
         . '<section class="card mt-4" id="new-preparation"' . ($startModal ? ' style="background:#e5e9ec;border-color:#c8d0d6"' : '') . '>'
         . ($startModal ? '' : '<div class="card-header fw-semibold">' . e(fn_t('compounding_new')) . '</div>')
         . '<div class="card-body"' . ($startModal ? ' style="background:#e5e9ec"' : '') . '><form method="post" class="row g-3">' . csrf_field() . '<input id="compounding-action" type="hidden" name="action" value="create">'
+        . ($startModal
+            ? '<div class="col-12"><p class="mb-0"><span>' . e(fn_t('compounding_patient')) . ':</span> <span data-prefill-patient>' . e($prefillPatientName ?: '—') . '</span>, <span>' . e(fn_t('compounding_doctor_label')) . ':</span> <span data-prefill-prescriber>' . e($prefillPrescriberName ?: '—') . '</span></p><input id="patient-name" type="hidden" name="patient_name" value="' . e($prefillPatientName) . '"><input id="customer-code" type="hidden" name="customer_code" value="' . e($prefillCustomerCode) . '"><input id="prescriber-name" type="hidden" name="prescriber_name" value="' . e($prefillPrescriberName) . '" data-prescriber-code="' . e($prefillPrescriberCode) . '"></div>'
+            : '')
         . '<div class="col-12 col-md-4"><label class="form-label" for="preparation-type">' . e(fn_t('compounding_type')) . '</label><select class="form-select" id="preparation-type" name="preparation_type">'
         . '<option value="individual">' . e(fn_t('compounding_type_individual')) . '</option><option value="stock">' . e(fn_t('compounding_type_stock')) . '</option><option value="house_specialty">' . e(fn_t('compounding_type_house')) . '</option><option value="semi_finished">' . e(fn_t('compounding_type_semi')) . '</option></select></div>'
         . '<div class="col-12 col-md-4"><label class="form-label" for="source-type">' . e(fn_t('compounding_source')) . '</label><select class="form-select" id="source-type" name="source_type"><option value="paper">' . e(fn_t('compounding_source_paper')) . '</option><option value="bep">' . e(fn_t('compounding_source_bep')) . '</option><option value="internal">' . e(fn_t('compounding_source_internal')) . '</option></select></div>'
         . '<div class="col-12 col-md-4"><label class="form-label" for="source-reference">' . e(fn_t('compounding_source_reference')) . '</label><input id="source-reference" class="form-control" name="source_reference" maxlength="120"></div>'
-        . '<div class="col-12 col-md-6"><label class="form-label" for="patient-name">' . e(fn_t('compounding_patient')) . '</label><div class="position-relative" data-compounding-entity-picker="patients"><input id="patient-name" class="form-control" name="patient_name" maxlength="260" value="' . e($prefillPatientName) . '" autocomplete="off" data-compounding-entity-search="patients"><div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-compounding-entity-results style="z-index:6"></div></div></div>'
-        . '<div class="col-12 col-md-3"><label class="form-label" for="customer-code">' . e(fn_t('compounding_patient_code')) . '</label><input id="customer-code" class="form-control" name="customer_code" maxlength="6" value="' . e($prefillCustomerCode) . '"></div>'
+        . ($startModal
+            ? ''
+            : '<div class="col-12 col-md-6"><label class="form-label" for="patient-name">' . e(fn_t('compounding_patient')) . '</label><div class="position-relative" data-compounding-entity-picker="patients"><input id="patient-name" class="form-control" name="patient_name" maxlength="260" value="' . e($prefillPatientName) . '" autocomplete="off" data-compounding-entity-search="patients"><div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-compounding-entity-results style="z-index:6"></div></div></div>'
+            . '<div class="col-12 col-md-3"><label class="form-label" for="customer-code">' . e(fn_t('compounding_patient_code')) . '</label><input id="customer-code" class="form-control" name="customer_code" maxlength="6" value="' . e($prefillCustomerCode) . '"></div>')
         . '<div class="col-12 col-md-3"><label class="form-label" for="prescription-number">' . e(fn_t('compounding_prescription_number')) . '</label><input id="prescription-number" class="form-control" name="prescription_number" maxlength="80"></div>'
-        . '<div class="col-12 col-md-6"><label class="form-label" for="prescriber-name">' . e(fn_t('compounding_prescriber')) . '</label><div class="position-relative" data-compounding-entity-picker="caregivers"><input id="prescriber-name" class="form-control" name="prescriber_name" maxlength="260" value="' . e($prefillPrescriberName) . '" autocomplete="off" data-compounding-entity-search="caregivers" data-prescriber-code="' . e($prefillPrescriberCode) . '"><div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-compounding-entity-results style="z-index:6"></div></div></div>'
+        . ($startModal
+            ? ''
+            : '<div class="col-12 col-md-6"><label class="form-label" for="prescriber-name">' . e(fn_t('compounding_prescriber')) . '</label><div class="position-relative" data-compounding-entity-picker="caregivers"><input id="prescriber-name" class="form-control" name="prescriber_name" maxlength="260" value="' . e($prefillPrescriberName) . '" autocomplete="off" data-compounding-entity-search="caregivers" data-prescriber-code="' . e($prefillPrescriberCode) . '"><div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-compounding-entity-results style="z-index:6"></div></div></div>')
         . '<div class="col-12"><section class="card" data-ingredient-card><div class="card-header fw-semibold">' . e(fn_t('compounding_ingredients')) . '</div><div class="card-body py-2"><div class="vstack gap-0" data-ingredient-lines>';
     $content .= '<div class="row g-2 align-items-center py-2 border-bottom" data-ingredient-row><div class="col-12 col-lg-7">'
         . $materialsWidget('material-search-1', fn_t('compounding_ingredient'), 'raw_material_id[]', 'ingredient_text[]')
@@ -1089,6 +1100,7 @@ $content .= '</main><script>
   const entitySearchUrl = ' . json_encode($baseUrl . '?api=', JSON_UNESCAPED_SLASHES) . ';
   const startModal = ' . ($startModal ? 'true' : 'false') . ';
   if(startModal){try{const saved=JSON.parse(sessionStorage.getItem("grompil-compounding-prefill-v1")||"null");sessionStorage.removeItem("grompil-compounding-prefill-v1");if(saved){const patient=document.getElementById("patient-name"),code=document.getElementById("customer-code"),prescriber=document.getElementById("prescriber-name");if(patient&&saved.patient_name)patient.value=saved.patient_name;if(code&&saved.customer_code)code.value=saved.customer_code;if(prescriber&&saved.prescriber_name){prescriber.value=saved.prescriber_name;prescriber.dataset.prescriberCode=saved.prescriber_code||"";}}}catch{}}
+  if(startModal){const patient=document.getElementById("patient-name"),prescriber=document.getElementById("prescriber-name");const patientLabel=document.querySelector("[data-prefill-patient]"),prescriberLabel=document.querySelector("[data-prefill-prescriber]");if(patientLabel)patientLabel.textContent=patient?.value||"—";if(prescriberLabel)prescriberLabel.textContent=prescriber?.value||"—";}
   const labels = ' . json_encode([
       'ingredient' => fn_t('compounding_ingredient'),
       'materialSearch' => fn_t('compounding_material_search'),
@@ -1098,10 +1110,27 @@ $content .= '</main><script>
       'actual' => fn_t('compounding_actual'),
       'pot' => fn_t('compounding_pot_id'),
       'wrongPot' => fn_t('compounding_wrong_pot'),
+      'productsFoundNarrow' => fn_t('compounding_products_found_narrow'),
   ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
   const unitOptions = ' . json_encode($unitValues, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
   const escapeHtml = value => String(value).replace(/[&<>"]/g, character => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[character])).replaceAll(String.fromCharCode(39), "&#39;");
   const unitSelectMarkup = (id, name, selected = "") => `<select id="${id}" class="form-select" name="${name}" aria-label="${escapeHtml(labels.unit)}"><option value="">—</option>${unitOptions.map(unit => `<option value="${escapeHtml(unit)}"${unit === selected ? " selected" : ""}>${escapeHtml(unit)}</option>`).join("")}</select>`;
+  document.addEventListener("keydown", event => {
+    if(!["ArrowDown","ArrowUp","Enter","Escape"].includes(event.key)) return;
+    const material=event.target.closest("[data-material-search]"), entity=event.target.closest("[data-compounding-entity-search]");
+    const input=material||entity; if(!input) return;
+    const picker=input.closest(material?"[data-material-picker]":"[data-compounding-entity-picker]"), box=picker?.querySelector(material?"[data-material-results]":"[data-compounding-entity-results]");
+    if(!box||box.classList.contains("d-none")) return;
+    if(event.key==="Escape"){box.classList.add("d-none");box.dataset.activeIndex="-1";return;}
+    const options=Array.from(box.querySelectorAll("button.list-group-item-action")); if(!options.length) return;
+    if(event.key==="Enter"){const active=Number(box.dataset.activeIndex||"-1");if(active>=0&&options[active]){event.preventDefault();options[active].click();}return;}
+    event.preventDefault();
+    const current=Number(box.dataset.activeIndex||"-1");
+    const next=event.key==="ArrowDown"?(current+1)%options.length:(current<=0?options.length-1:current-1);
+    box.dataset.activeIndex=String(next);
+    options.forEach((option,index)=>option.classList.toggle("active",index===next));
+    options[next].scrollIntoView({block:"nearest"});
+  });
   const preparationType = document.getElementById("preparation-type");
   const updatePreparationType = () => document.querySelectorAll("[data-individual-only]").forEach(element => { element.hidden = preparationType?.value !== "individual"; });
   preparationType?.addEventListener("change", updatePreparationType); updatePreparationType();
@@ -1121,7 +1150,7 @@ $content .= '</main><script>
           try {
             const response=await fetch(entitySearchUrl+encodeURIComponent(kind)+"&q="+encodeURIComponent(term),{credentials:"same-origin",headers:{"Accept":"application/json"},cache:"no-store"});
             if(!response.ok) throw new Error("search"); const items=await response.json();
-            if(entityInput.value.trim()!==term)return; box.replaceChildren();
+            if(entityInput.value.trim()!==term)return; box.replaceChildren();box.dataset.activeIndex="-1";
             for(const item of items){const option=document.createElement("button");option.type="button";option.className="list-group-item list-group-item-action";option.textContent=item.name+(item.title?" · "+item.title:"");option.addEventListener("click",()=>{entityInput.value=item.name;entityInput.dataset.prescriberCode=kind==="caregivers"?item.code:"";if(kind==="patients"){const code=document.getElementById("customer-code");if(code)code.value=item.code;}box.classList.add("d-none");});box.append(option);}
             box.classList.toggle("d-none",items.length===0);
           } catch { box.replaceChildren();box.classList.add("d-none"); }
@@ -1142,7 +1171,10 @@ $content .= '</main><script>
         if (!response.ok) throw new Error("search");
         const items = await response.json();
         if (input.value.replace(/\s+$/, "") !== term) return;
-        box.replaceChildren();
+        box.replaceChildren();box.dataset.activeIndex="-1";
+        if(items.length && Number(items[0].total_count)>items.length){
+          const notice=document.createElement("div");notice.className="list-group-item text-secondary";notice.textContent=Number(items[0].total_count)+" "+labels.productsFoundNarrow;box.append(notice);box.classList.remove("d-none");return;
+        }
         for (const item of items) {
           const option = document.createElement("button"); option.type="button"; option.className="list-group-item list-group-item-action";
           option.textContent=(item.cnk ? item.cnk + " · " : "") + item.name; option.dataset.id=item.id;

@@ -316,6 +316,13 @@ Chemical lookup uses a prefix search by default. If the query starts with a
 space, each remaining word is matched in sequence anywhere in the chemical
 description; repeated spaces are treated as one separator. Exact CNK lookup is
 unchanged.
+When a preparation is opened from dispensing, patient and prescriber are shown
+as a fixed summary at the top of the form; the patient code remains hidden and
+the values are submitted as snapshots. Ingredient lookup turns spaces between
+terms into `%` wildcards and retains the leading-space behavior for searching
+inside descriptions. If more than 12 chemicals match, the suggestion list
+shows the total match count and asks the user to narrow the search. Patient,
+prescriber and ingredient suggestions support Up/Down, Enter and Escape keys.
 The protocol screen displays quantities to at most three decimal places. Pot
 IDs are checked against the ingredient when scanned, and the scan field comes
 before the actual-weight field. Selecting “Pot is leeg” adds another pot and

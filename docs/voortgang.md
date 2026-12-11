@@ -864,6 +864,7 @@
 - Bij het openen van de modal ‘Patiënt toevoegen’ staat de focus nu op het veld ‘Voornaam’. Bij patiëntbewerking wordt de focus niet verplaatst. Versie verhoogd naar `0.18.55`.
 - Een overleden patiënt toont in de afleverbalk de overlijdensdatum en leeftijd, plus de melding ‘Geen aflevering mogelijk’. Zoeken en toevoegen van afleverregels voor deze patiënt wordt in de interface geblokkeerd; de API controleert dit ook serverzijdig. De melding is vertaald in NL, FR, EN en DE. Geen database-update nodig; versie verhoogd naar `0.18.56`.
 - Na ‘Aflevering wissen’ worden queryparameters die patiënt-, bewerk- of contactmodals automatisch openen verwijderd voordat de lege afleverpagina wordt geladen. Zo opent bijvoorbeeld de patiëntmodal niet opnieuw wanneer wissen vanuit `?new_patient=1` gebeurt. Versie verhoogd naar `0.18.57`.
+- Bij een magistrale bereiding gestart vanuit het afleverscherm staan patiënt en arts vast en worden ze bovenaan als informatie getoond; de patiëntcode blijft verborgen. Suggestielijsten ondersteunen pijltjestoetsen, Enter en Escape. Bij meer dan 12 ingrediëntmatches verschijnt het aantal resultaten met het verzoek de zoekopdracht te verfijnen. Spaties worden als `%`-wildcards verwerkt; een voorloopspatie zoekt ook binnen omschrijvingen. Geen databasemigratie nodig; versie verhoogd naar `0.18.234`.
 
 ### Volgende stap
 
