@@ -161,7 +161,9 @@ foreach ($rows as $row) {
             }
         } elseif (in_array($column, ['created_at', 'updated_at'], true)) {
             try {
-                $display = (new DateTimeImmutable((string) $value))->format('Y-m-d H:i:s');
+                $display = (new DateTimeImmutable((string) $value))
+                    ->setTimezone(new DateTimeZone(date_default_timezone_get()))
+                    ->format('Y-m-d H:i:s');
             } catch (Throwable) {
                 $display = (string) $value;
             }

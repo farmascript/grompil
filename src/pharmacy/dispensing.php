@@ -1327,7 +1327,6 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     'dispense_status' => fn_t('dispense_status'),
     'dispense_current_items' => fn_t('dispense_current_items'),
     'dispense_parties_label' => fn_t('dispense_parties_label'),
-    'dispense_add_party' => fn_t('dispense_add_party'),
     'dispense_party_link_title' => fn_t('dispense_party_link_title'),
     'dispense_party_link_help' => fn_t('dispense_party_link_help'),
     'dispense_party_link_new_patient' => $customerText('patient_add'),

@@ -1134,7 +1134,6 @@ $arrSubst = array (
   'dispense_walkin_customer_help' => 'This sale is not linked to a customer record. Select a customer for a customer-linked transaction.',
   'dispense_current_items' => 'Current dispensing',
   'dispense_parties_label' => 'Names in this dispensing',
-  'dispense_add_party' => 'Add a name',
   'dispense_party_link_title' => 'Link product lines to a name',
   'dispense_party_link_help' => 'Choose the name to which these existing product lines will be linked.',
   'dispense_party_link_empty' => 'There is no other name in this dispensing yet.',

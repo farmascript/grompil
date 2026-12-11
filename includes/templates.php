@@ -351,7 +351,7 @@ function fn_tForLanguage(string $key, string $language): string
 
 /**
  * Format a date or timestamp for compact, localized display in the GUI.
- * Timestamp offsets are kept as supplied; the function does not convert time zones.
+ * Timestamps are converted to the configured application time zone before display.
  *
  * @param ?string $value A database date or timestamp.
  * @return string
@@ -364,7 +364,8 @@ function fn_formatDateDisplay(?string $value): string
     }
 
     try {
-        $date = new DateTimeImmutable($value);
+        $date = (new DateTimeImmutable($value))
+            ->setTimezone(new DateTimeZone(date_default_timezone_get()));
     } catch (Throwable $exception) {
         return $value;
     }

@@ -1134,7 +1134,6 @@ $arrSubst = array (
   'dispense_walkin_customer_help' => 'Dieser Verkauf ist keiner Kundenakte zugeordnet. Wählen Sie einen Kunden für eine kundengebundene Transaktion aus.',
   'dispense_current_items' => 'Aktuelle Abgabe',
   'dispense_parties_label' => 'Namen in dieser Abgabe',
-  'dispense_add_party' => 'Namen hinzufügen',
   'dispense_party_link_title' => 'Produktzeilen einem Namen zuordnen',
   'dispense_party_link_help' => 'Wählen Sie den Namen, dem diese vorhandenen Produktzeilen zugeordnet werden sollen.',
   'dispense_party_link_empty' => 'Es gibt noch keinen anderen Namen in dieser Abgabe.',

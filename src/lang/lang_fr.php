@@ -1134,7 +1134,6 @@ $arrSubst = array (
   'dispense_walkin_customer_help' => 'Cette vente n’est liée à aucun dossier client. Sélectionnez un client pour une transaction liée à un client.',
   'dispense_current_items' => 'Délivrance en cours',
   'dispense_parties_label' => 'Noms dans cette délivrance',
-  'dispense_add_party' => 'Ajouter un nom',
   'dispense_party_link_title' => 'Associer les lignes de produits à un nom',
   'dispense_party_link_help' => 'Choisissez le nom auquel ces lignes de produits existantes seront associées.',
   'dispense_party_link_empty' => 'Aucun autre nom dans cette délivrance pour le moment.',

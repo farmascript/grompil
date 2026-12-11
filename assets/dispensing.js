@@ -1764,12 +1764,6 @@
             caregiverLabel.textContent = [activeCaregiver.name, activeCaregiver.title].filter(Boolean).join(' · ');
             identityGroup.append(caregiverLabel);
         }
-        const addPartyButton = document.createElement('button');
-        addPartyButton.type = 'button';
-        addPartyButton.className = 'btn btn-sm btn-outline-success';
-        addPartyButton.textContent = page.dataset.textAddParty || '';
-        addPartyButton.addEventListener('click', () => patientInput?.focus());
-        actionsGroup.append(addPartyButton);
         const addCaregiverButton = document.createElement('button');
         addCaregiverButton.type = 'button';
         addCaregiverButton.className = 'btn btn-sm btn-outline-secondary';

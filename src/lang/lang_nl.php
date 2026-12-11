@@ -1134,7 +1134,6 @@ $arrSubst = array (
   'dispense_walkin_customer_help' => 'Deze verkoop wordt niet aan een klantdossier gekoppeld. Selecteer een klant voor een klantgebonden transactie.',
   'dispense_current_items' => 'Huidige aflevering',
   'dispense_parties_label' => 'Namen in deze aflevering',
-  'dispense_add_party' => 'Naam toevoegen',
   'dispense_party_link_title' => 'Productlijnen koppelen aan een naam',
   'dispense_party_link_help' => 'Kies de naam waaraan deze bestaande productlijnen worden gekoppeld.',
   'dispense_party_link_empty' => 'Er is nog geen andere naam in deze aflevering.',
