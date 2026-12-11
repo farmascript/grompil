@@ -24,7 +24,8 @@
 - `dt_posology_templates.context_key` scheidt de posologieën voor specialiteiten en magistrale bereidingen; bestaande rijen blijven bij de specialiteiten. Bestaande databases voeren `migrations/20261211_151906_posology_contexts.sql` uit.
 - Bij het starten van een magistrale bereiding kan de ingevoerde posologie afzonderlijk als magistrale favoriet worden bewaard.
 - Bestanddeelzoeken gebruikt `xt_chem`: tekstzoeken start vanaf drie tekens en een volledige CNK uit de 05-reeks wordt exact opgezocht. De gekozen CNK wordt getoond; als er een canonieke grondstofkoppeling bestaat, wordt die ook gekoppeld.
-- Softwareversie verhoogd naar `0.18.226`.
+- Het invoerscherm gebruikt één tekstveld per bestanddeel; de geselecteerde cataloguskoppeling blijft apart verborgen opgeslagen. Instructie staat vóór de hoeveelheid en is half zo breed. Eenheden komen uit de uitbreidbare `compounding_units`-lijst van **dd_varia**: `gr`, `mg`, `cc`, `ml`, `kg`, `IE`, `kIE`. Bestaande databases voeren `migrations/20261211_153453_compounding_units.sql` uit.
+- Softwareversie verhoogd naar `0.18.227`.
 
 ## 2 december 2026
 

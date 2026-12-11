@@ -786,6 +786,7 @@ $requestedViewId = filter_var($_GET['view'] ?? null, FILTER_VALIDATE_INT) ?: 0;
 $currentPreparation = null;
 $preparationLines = [];
 $weighingsByLine = [];
+$unitValues = [];
 try {
     if ($requestedProtocolId > 0 || $requestedViewId > 0) {
         $targetId = $requestedProtocolId ?: $requestedViewId;
@@ -850,6 +851,8 @@ try {
          ORDER BY lower(posology_text) LIMIT 100', [$companyId]);
     $posologyOptions = [];
     while ($row = pg_fetch_assoc($posologyResult)) $posologyOptions[] = (string) $row['posology_text'];
+    $unitRows = dd_varia_get_options('compounding_units');
+    $unitValues = array_values(array_map(static fn(array $row): string => (string) $row['label'], $unitRows));
     $packagingResult = db_query_params('company_compounding.packaging_list',
         'SELECT id,description,charge_price::TEXT,is_active FROM ct_company_compounding_packaging WHERE company_id=$1 ORDER BY is_active DESC,sort_order,lower(description),id', [$companyId]);
     $packagingRows = [];
@@ -863,11 +866,20 @@ $alert = isset($flashMap[$flashKey])
     : '';
 $tabs = '';
 
-$materialsWidget = static function (string $idPrefix, string $name, string $hiddenName = 'raw_material_id[]'): string {
+$materialsWidget = static function (string $idPrefix, string $name, string $hiddenName = 'raw_material_id[]', ?string $textFieldName = null): string {
     return '<div class="position-relative" data-material-picker><label class="form-label" for="' . e($idPrefix) . '">' . e($name) . '</label>'
-        . '<input class="form-control" id="' . e($idPrefix) . '" type="search" autocomplete="off" data-material-search placeholder="' . e(fn_t('compounding_material_search')) . '">'
+        . '<input class="form-control" id="' . e($idPrefix) . '" type="search" autocomplete="off" data-material-search'
+        . ($textFieldName !== null ? ' name="' . e($textFieldName) . '" maxlength="500" required' : '')
+        . ' placeholder="' . e(fn_t('compounding_material_search')) . '">'
         . '<input id="' . e($idPrefix . '-id') . '" type="hidden" name="' . e($hiddenName) . '" data-material-id>'
         . '<div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-material-results style="z-index:5"></div></div>';
+};
+$unitSelect = static function (string $id, string $name, string $selected = '') use ($unitValues): string {
+    $html = '<select class="form-select" id="' . e($id) . '" name="' . e($name) . '" aria-label="' . e(fn_t('compounding_unit')) . '"><option value="">—</option>';
+    foreach ($unitValues as $unit) {
+        $html .= '<option value="' . e($unit) . '"' . ($selected === $unit ? ' selected' : '') . '>' . e($unit) . '</option>';
+    }
+    return $html . '</select>';
 };
 
 $pageTitle = $isSettingsPage ? fn_t('company_general_settings') : ($isAnalysisPage ? fn_t('compounding_analysis_register') : fn_t('compounding_title'));
@@ -943,7 +955,11 @@ if ($tab === 'preparations') {
         . '<div class="col-12 col-md-6" data-individual-only><label class="form-label" for="preparation-packaging">' . e(fn_t('compounding_packaging')) . '</label>' . $packagingSelect . '</div>'
         . '<div class="col-12"><label class="form-label" for="posology-template">' . e(fn_t('compounding_posology')) . '</label>' . $posologySelect . '<input id="posology" class="form-control" name="posology_text" maxlength="1000"><div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="save-posology-template" name="save_posology_template" value="1"><label class="form-check-label" for="save-posology-template">' . e(fn_t('compounding_posology_save_favorite')) . '</label></div></div>'
         . '<div class="col-12"><div class="d-flex justify-content-between align-items-center mb-2"><h3 class="h6 mb-0">' . e(fn_t('compounding_ingredients')) . '</h3><button class="btn btn-sm btn-outline-secondary" type="button" data-add-ingredient>' . e(fn_t('compounding_add_line')) . '</button></div><div class="vstack gap-3" data-ingredient-lines>';
-    $content .= '<div class="row g-2 align-items-end border rounded p-3" data-ingredient-row><div class="col-12 col-lg-5">' . $materialsWidget('material-search-1', fn_t('compounding_ingredient')) . '</div><div class="col-6 col-lg-2"><label class="form-label" for="ingredient-name-1">' . e(fn_t('compounding_prescribed_text')) . '</label><input class="form-control" id="ingredient-name-1" name="ingredient_text[]" maxlength="500" required></div><div class="col-6 col-lg-2"><label class="form-label" for="ingredient-quantity-1">' . e(fn_t('compounding_quantity')) . '</label><input class="form-control" id="ingredient-quantity-1" name="prescribed_quantity[]" inputmode="decimal"></div><div class="col-6 col-lg-1"><label class="form-label" for="ingredient-unit-1">' . e(fn_t('compounding_unit')) . '</label><input class="form-control" id="ingredient-unit-1" name="prescribed_unit[]" maxlength="32"></div><div class="col-6 col-lg-2"><label class="form-label" for="ingredient-instruction-1">' . e(fn_t('compounding_instruction')) . '</label><select class="form-select" id="ingredient-instruction-1" name="instruction_key[]"><option value="">—</option><option value="ad">ad</option><option value="ana">ana</option><option value="ana_ad">ana ad</option></select></div></div>';
+    $content .= '<div class="row g-2 align-items-end border rounded p-3" data-ingredient-row><div class="col-12 col-lg-7">'
+        . $materialsWidget('material-search-1', fn_t('compounding_ingredient'), 'raw_material_id[]', 'ingredient_text[]')
+        . '</div><div class="col-6 col-lg-1"><label class="form-label" for="ingredient-instruction-1">' . e(fn_t('compounding_instruction')) . '</label><select class="form-select" id="ingredient-instruction-1" name="instruction_key[]"><option value="">—</option><option value="ad">ad</option><option value="ana">ana</option><option value="ana_ad">ana ad</option></select></div>'
+        . '<div class="col-6 col-lg-2"><label class="form-label" for="ingredient-quantity-1">' . e(fn_t('compounding_quantity')) . '</label><input class="form-control" id="ingredient-quantity-1" name="prescribed_quantity[]" inputmode="decimal"></div>'
+        . '<div class="col-6 col-lg-2"><label class="form-label" for="ingredient-unit-1">' . e(fn_t('compounding_unit')) . '</label>' . $unitSelect('ingredient-unit-1', 'prescribed_unit[]') . '</div></div>';
     $content .= '</div></div><div class="col-12"><label class="form-label" for="preparation-notes">' . e(fn_t('compounding_notes')) . '</label><textarea class="form-control" id="preparation-notes" name="preparation_notes" rows="2"></textarea></div><div class="col-12"><button class="btn btn-primary" type="submit">' . e(fn_t('compounding_save_start')) . '</button></div></form></div></section>'
         . ($startModal ? '</div></div></div></div>' : '');
 }
@@ -996,11 +1012,11 @@ if ($requestedProtocolId > 0 && $currentPreparation !== null) {
             $within = $planned > 0 && $actual > 0 && $unitsMatch && abs($actual-$planned)/$planned*100 <= (float) $toleranceValue;
             $color = $actual > 0 ? ($within ? '#fff3cd' : '#f8d7da') : '';
             $content .= '<tr><td><input id="line-id-' . (int) $line['id'] . '" type="hidden" name="line_id[]" value="' . (int) $line['id'] . '"><input id="line-order-' . (int) $line['id'] . '" type="number" class="form-control form-control-sm mb-1" name="protocol_sort_order[]" value="' . (int) $line['protocol_sort_order'] . '" aria-label="' . e(fn_t('compounding_order')) . '"><strong>' . e((string) $line['ingredient_text']) . '</strong>' . (!empty($line['catalog_name']) ? '<div class="small text-secondary">' . e((string) $line['catalog_name']) . '</div>' : '') . '</td>'
-                . '<td>' . e(trim((string) ($line['prescribed_quantity'] ?? '—') . ' ' . (string) $line['prescribed_unit'])) . '</td><td><div class="input-group input-group-sm"><input id="protocol-quantity-' . (int) $line['id'] . '" class="form-control" name="protocol_quantity[]" value="' . e((string) ($line['protocol_quantity'] ?? '')) . '" inputmode="decimal"><input id="protocol-unit-' . (int) $line['id'] . '" class="form-control" name="protocol_unit[]" value="' . e((string) $line['protocol_unit']) . '" aria-label="' . e(fn_t('compounding_unit')) . '"></div></td>'
-                . '<td><div class="d-flex gap-2 flex-wrap" data-weighing-list><div class="input-group input-group-sm"><input id="weigh-amount-' . (int) $line['id'] . '" class="form-control" name="weighings[' . (int) $line['id'] . '][0][amount]" value="" inputmode="decimal" style="background:' . e($color) . '" placeholder="' . e(fn_t('compounding_actual')) . '"><input id="weigh-unit-' . (int) $line['id'] . '" class="form-control" name="weighings[' . (int) $line['id'] . '][0][unit]" value="' . e((string) $line['protocol_unit']) . '" aria-label="' . e(fn_t('compounding_unit')) . '"></div></div><div class="small mt-1">' . ($actual > 0 ? e(fn_t($within ? 'compounding_within_tolerance' : 'compounding_outside_tolerance')) . ' · ' . e((string) $line['actual_quantity'] . ' ' . (string) $line['actual_unit']) : '') . '</div></td>'
+                . '<td>' . e(trim((string) ($line['prescribed_quantity'] ?? '—') . ' ' . (string) $line['prescribed_unit'])) . '</td><td><div class="input-group input-group-sm"><input id="protocol-quantity-' . (int) $line['id'] . '" class="form-control" name="protocol_quantity[]" value="' . e((string) ($line['protocol_quantity'] ?? '')) . '" inputmode="decimal">' . $unitSelect('protocol-unit-' . (int) $line['id'], 'protocol_unit[]', (string) $line['protocol_unit']) . '</div></td>'
+                . '<td><div class="d-flex gap-2 flex-wrap" data-weighing-list><div class="input-group input-group-sm"><input id="weigh-amount-' . (int) $line['id'] . '" class="form-control" name="weighings[' . (int) $line['id'] . '][0][amount]" value="" inputmode="decimal" style="background:' . e($color) . '" placeholder="' . e(fn_t('compounding_actual')) . '">' . $unitSelect('weigh-unit-' . (int) $line['id'], 'weighings[' . (int) $line['id'] . '][0][unit]', (string) $line['protocol_unit']) . '</div></div><div class="small mt-1">' . ($actual > 0 ? e(fn_t($within ? 'compounding_within_tolerance' : 'compounding_outside_tolerance')) . ' · ' . e((string) $line['actual_quantity'] . ' ' . (string) $line['actual_unit']) : '') . '</div></td>'
                 . '<td><div class="input-group input-group-sm"><span class="input-group-text">#</span><input id="weigh-pot-' . (int) $line['id'] . '" class="form-control" name="weighings[' . (int) $line['id'] . '][0][pot]" value="" inputmode="numeric" placeholder="' . e(fn_t('compounding_pot_id')) . '"></div>' . ($line['pot_serial'] !== '' ? '<div class="small text-secondary mt-1">' . e(fn_t('compounding_saved_pot_ids')) . ': ' . e((string) $line['pot_serial']) . '</div>' : '') . '<button class="btn btn-link btn-sm p-0 mt-1" type="button" data-add-weighing="' . (int) $line['id'] . '">' . e(fn_t('compounding_add_pot_weighing')) . '</button></td></tr>';
         }
-        $content .= '</tbody></table><div class="row g-2 align-items-end border rounded p-3 mx-0 mb-3"><div class="col-md-6"><label class="form-label" for="new-line-name">' . e(fn_t('compounding_add_excipient')) . '</label><input id="new-line-name" class="form-control" name="new_line_name"></div><div class="col-md-3"><label class="form-label" for="new-line-quantity">' . e(fn_t('compounding_protocol_quantity')) . '</label><input id="new-line-quantity" class="form-control" name="new_line_quantity" inputmode="decimal"></div><div class="col-md-3"><label class="form-label" for="new-line-unit">' . e(fn_t('compounding_unit')) . '</label><input id="new-line-unit" class="form-control" name="new_line_unit"></div></div><div class="d-flex gap-2 flex-wrap"><button class="btn btn-outline-primary" name="action" value="save_protocol">' . e(fn_t('compounding_save_protocol')) . '</button><button class="btn btn-primary" name="action" value="finalize">' . e(fn_t('compounding_validate_finalize')) . '</button></div></form>';
+        $content .= '</tbody></table><div class="row g-2 align-items-end border rounded p-3 mx-0 mb-3"><div class="col-md-6"><label class="form-label" for="new-line-name">' . e(fn_t('compounding_add_excipient')) . '</label><input id="new-line-name" class="form-control" name="new_line_name"></div><div class="col-md-3"><label class="form-label" for="new-line-quantity">' . e(fn_t('compounding_protocol_quantity')) . '</label><input id="new-line-quantity" class="form-control" name="new_line_quantity" inputmode="decimal"></div><div class="col-md-3"><label class="form-label" for="new-line-unit">' . e(fn_t('compounding_unit')) . '</label>' . $unitSelect('new-line-unit', 'new_line_unit') . '</div></div><div class="d-flex gap-2 flex-wrap"><button class="btn btn-outline-primary" name="action" value="save_protocol">' . e(fn_t('compounding_save_protocol')) . '</button><button class="btn btn-primary" name="action" value="finalize">' . e(fn_t('compounding_validate_finalize')) . '</button></div></form>';
     } else {
         $content .= '<div class="alert alert-success">' . e(fn_t('compounding_finalized_notice')) . '</div>';
     }
@@ -1024,14 +1040,17 @@ $content .= '</main><script>
   const startModal = ' . ($startModal ? 'true' : 'false') . ';
   if(startModal){try{const saved=JSON.parse(sessionStorage.getItem("grompil-compounding-prefill-v1")||"null");sessionStorage.removeItem("grompil-compounding-prefill-v1");if(saved){const patient=document.getElementById("patient-name"),code=document.getElementById("customer-code"),prescriber=document.getElementById("prescriber-name");if(patient&&saved.patient_name)patient.value=saved.patient_name;if(code&&saved.customer_code)code.value=saved.customer_code;if(prescriber&&saved.prescriber_name){prescriber.value=saved.prescriber_name;prescriber.dataset.prescriberCode=saved.prescriber_code||"";}}}catch{}}
   const labels = ' . json_encode([
-      'material' => fn_t('compounding_material'),
-      'ingredient' => fn_t('compounding_prescribed_text'),
+      'ingredient' => fn_t('compounding_ingredient'),
+      'materialSearch' => fn_t('compounding_material_search'),
       'quantity' => fn_t('compounding_quantity'),
       'unit' => fn_t('compounding_unit'),
       'instruction' => fn_t('compounding_instruction'),
       'actual' => fn_t('compounding_actual'),
       'pot' => fn_t('compounding_pot_id'),
   ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
+  const unitOptions = ' . json_encode($unitValues, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
+  const escapeHtml = value => String(value).replace(/[&<>"]/g, character => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[character])).replaceAll(String.fromCharCode(39), "&#39;");
+  const unitSelectMarkup = (id, name, selected = "") => `<select id="${id}" class="form-select" name="${name}" aria-label="${escapeHtml(labels.unit)}"><option value="">—</option>${unitOptions.map(unit => `<option value="${escapeHtml(unit)}"${unit === selected ? " selected" : ""}>${escapeHtml(unit)}</option>`).join("")}</select>`;
   const preparationType = document.getElementById("preparation-type");
   const updatePreparationType = () => document.querySelectorAll("[data-individual-only]").forEach(element => { element.hidden = preparationType?.value !== "individual"; });
   preparationType?.addEventListener("change", updatePreparationType); updatePreparationType();
@@ -1078,9 +1097,6 @@ $content .= '</main><script>
           option.textContent=(item.cnk ? item.cnk + " · " : "") + item.name; option.dataset.id=item.id;
           option.addEventListener("click", () => {
             input.value=item.name; hidden.value=item.id || "";
-            const ingredientRow=picker.closest("[data-ingredient-row]");
-            const ingredientInput=ingredientRow ? Array.from(ingredientRow.querySelectorAll("input")).find(field => field.name === "ingredient_text[]") : null;
-            if(ingredientInput) ingredientInput.value=item.name;
             box.classList.add("d-none");
           }); box.append(option);
         }
@@ -1093,12 +1109,13 @@ $content .= '</main><script>
   if(document.querySelector("[aria-modal=true]")) document.getElementById("patient-name")?.focus();
   document.querySelector("[data-add-ingredient]")?.addEventListener("click", () => {
     const host=document.querySelector("[data-ingredient-lines]"), i=host.children.length+1, row=document.createElement("div"); row.className="row g-2 align-items-end border rounded p-3"; row.dataset.ingredientRow="";
-    row.innerHTML=`<div class="col-12 col-lg-5 position-relative" data-material-picker><label class="form-label" for="material-search-${i}">${labels.material}</label><input class="form-control" id="material-search-${i}" type="search" autocomplete="off" data-material-search><input id="material-search-${i}-id" type="hidden" name="raw_material_id[]" data-material-id><div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-material-results style="z-index:5"></div></div><div class="col-6 col-lg-2"><label class="form-label" for="ingredient-name-${i}">${labels.ingredient}</label><input class="form-control" id="ingredient-name-${i}" name="ingredient_text[]" maxlength="500" required></div><div class="col-6 col-lg-2"><label class="form-label" for="ingredient-quantity-${i}">${labels.quantity}</label><input class="form-control" id="ingredient-quantity-${i}" name="prescribed_quantity[]" inputmode="decimal"></div><div class="col-6 col-lg-1"><label class="form-label" for="ingredient-unit-${i}">${labels.unit}</label><input class="form-control" id="ingredient-unit-${i}" name="prescribed_unit[]" maxlength="32"></div><div class="col-6 col-lg-2"><label class="form-label" for="ingredient-instruction-${i}">${labels.instruction}</label><select class="form-select" id="ingredient-instruction-${i}" name="instruction_key[]"><option value="">—</option><option value="ad">ad</option><option value="ana">ana</option><option value="ana_ad">ana ad</option></select></div>`;
+    row.innerHTML=`<div class="col-12 col-lg-7 position-relative" data-material-picker><label class="form-label" for="material-search-${i}">${labels.ingredient}</label><input class="form-control" id="material-search-${i}" type="search" name="ingredient_text[]" maxlength="500" required autocomplete="off" data-material-search placeholder="${labels.materialSearch}"><input id="material-search-${i}-id" type="hidden" name="raw_material_id[]" data-material-id><div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-material-results style="z-index:5"></div></div><div class="col-6 col-lg-1"><label class="form-label" for="ingredient-instruction-${i}">${labels.instruction}</label><select class="form-select" id="ingredient-instruction-${i}" name="instruction_key[]"><option value="">—</option><option value="ad">ad</option><option value="ana">ana</option><option value="ana_ad">ana ad</option></select></div><div class="col-6 col-lg-2"><label class="form-label" for="ingredient-quantity-${i}">${labels.quantity}</label><input class="form-control" id="ingredient-quantity-${i}" name="prescribed_quantity[]" inputmode="decimal"></div><div class="col-6 col-lg-2"><label class="form-label" for="ingredient-unit-${i}">${labels.unit}</label>${unitSelectMarkup(`ingredient-unit-${i}`, "prescribed_unit[]")}</div>`;
     host.append(row);
   });
   document.querySelectorAll("[data-add-weighing]").forEach(button => button.addEventListener("click", () => {
     const line=button.dataset.addWeighing, list=button.closest("td").querySelector("[data-weighing-list]"), i=list.children.length;
-    const wrap=document.createElement("div"); wrap.className="input-group input-group-sm"; wrap.innerHTML=`<input id="weigh-amount-${line}-${i}" class="form-control" name="weighings[${line}][${i}][amount]" inputmode="decimal" placeholder="${labels.actual}"><input id="weigh-unit-${line}-${i}" class="form-control" name="weighings[${line}][${i}][unit]" aria-label="${labels.unit}">`;
+    const protocolUnit=Array.from(button.closest("tr").querySelectorAll("select")).find(field=>field.name==="protocol_unit[]")?.value||"";
+    const wrap=document.createElement("div"); wrap.className="input-group input-group-sm"; wrap.innerHTML=`<input id="weigh-amount-${line}-${i}" class="form-control" name="weighings[${line}][${i}][amount]" inputmode="decimal" placeholder="${labels.actual}">${unitSelectMarkup(`weigh-unit-${line}-${i}`, `weighings[${line}][${i}][unit]`, protocolUnit)}`;
     list.append(wrap); const pot=document.createElement("input"); pot.id=`weigh-pot-${line}-${i}`;pot.className="form-control form-control-sm mt-1";pot.name=`weighings[${line}][${i}][pot]`;pot.inputMode="numeric";pot.placeholder=labels.pot;button.before(pot);
   }));
 })();

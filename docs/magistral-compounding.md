@@ -304,6 +304,10 @@ magistral list. Chemical lookup suggestions start after three text characters;
 a complete seven-digit CNK starting with `05` is looked up exactly and shown
 with the suggestion. Existing databases need
 `migrations/20261211_151906_posology_contexts.sql` before deploying this version.
+Ingredient entry uses one field for the selected/entered substance name and its
+prescription snapshot. Units come from the expandable `compounding_units` list
+in **dd_varia** (`gr`, `mg`, `cc`, `ml`, `kg`, `IE`, `kIE`); apply
+`migrations/20261211_153453_compounding_units.sql` to existing databases.
 
 ## Official references to verify during implementation
 
