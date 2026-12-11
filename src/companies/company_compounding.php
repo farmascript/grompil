@@ -855,7 +855,7 @@ try {
          ORDER BY lower(posology_text) LIMIT 100', [$companyId]);
     $posologyOptions = [];
     while ($row = pg_fetch_assoc($posologyResult)) $posologyOptions[] = (string) $row['posology_text'];
-    $unitRows = dd_varia_get_options('compounding_units');
+    $unitRows = dd_varia_get_options('compounding_units', '_root');
     $unitValues = array_values(array_map(static fn(array $row): string => (string) $row['label'], $unitRows));
     $packagingResult = db_query_params('company_compounding.packaging_list',
         'SELECT id,description,charge_price::TEXT,is_active FROM ct_company_compounding_packaging WHERE company_id=$1 ORDER BY is_active DESC,sort_order,lower(description),id', [$companyId]);
@@ -1118,10 +1118,13 @@ $content .= '</main><script>
     row.innerHTML=`<div class="col-12 col-lg-7 position-relative" data-material-picker><label class="visually-hidden" for="material-search-${i}">${labels.ingredient}</label><input class="form-control" id="material-search-${i}" type="search" name="ingredient_text[]" maxlength="500" autocomplete="off" data-material-search placeholder="${labels.materialSearch}"><input id="material-search-${i}-id" type="hidden" name="raw_material_id[]" data-material-id><div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-material-results style="z-index:5"></div></div><div class="col-6 col-lg-1"><label class="visually-hidden" for="ingredient-instruction-${i}">${labels.instruction}</label><select class="form-select" id="ingredient-instruction-${i}" name="instruction_key[]" aria-label="${labels.instruction}"><option value="">—</option><option value="ad">ad</option><option value="ana">ana</option><option value="ana_ad">ana ad</option></select></div><div class="col-6 col-lg-2"><label class="visually-hidden" for="ingredient-quantity-${i}">${labels.quantity}</label><input class="form-control" id="ingredient-quantity-${i}" name="prescribed_quantity[]" inputmode="decimal" aria-label="${labels.quantity}"></div><div class="col-6 col-lg-2"><label class="visually-hidden" for="ingredient-unit-${i}">${labels.unit}</label>${unitSelectMarkup(`ingredient-unit-${i}`, "prescribed_unit[]")}</div>`;
     host.append(row);
   };
-  document.querySelector("[data-ingredient-lines]")?.addEventListener("change", event => {
+  const addNextIngredientIfReady = event => {
     const unit=event.target.matches("select") && event.target.name === "prescribed_unit[]" ? event.target : null;
     if(unit?.value && unit.closest("[data-ingredient-row]")?.nextElementSibling === null) appendIngredientRow();
-  });
+  };
+  const ingredientLines=document.querySelector("[data-ingredient-lines]");
+  ingredientLines?.addEventListener("change", addNextIngredientIfReady);
+  ingredientLines?.addEventListener("focusout", addNextIngredientIfReady);
   document.querySelectorAll("[data-add-weighing]").forEach(button => button.addEventListener("click", () => {
     const line=button.dataset.addWeighing, list=button.closest("td").querySelector("[data-weighing-list]"), i=list.children.length;
     const protocolUnit=Array.from(button.closest("tr").querySelectorAll("select")).find(field=>field.name==="protocol_unit[]")?.value||"";
