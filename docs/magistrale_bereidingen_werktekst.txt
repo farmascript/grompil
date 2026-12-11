@@ -1,0 +1,28 @@
+1. Er moet een invoermogelijkheid komen voor magistrale bereidingen. Startpunt is het afleverscherm. Wanneer je daar een shortcut invoert 'm' of een modulecode toekent aan een functietoets opent een groot modaal dat bijna schermvullend is (niet helemaal zodat visueel vermoeden van de aflevermodule zichtbaar blijft). Het is dit scherm dat gebruikt wordt voor alle handelingen die nodig zijn. Deze modaal heeft ook een eigen functietoetsenbalk zoals elders in het programma.
+
+2. Na invoeren en de nodige handelingen kom je terug op het afleverscherm met een unieke magistrale identifcatiecode. Die code wordt gevormd door een random nummer tussen 0 en 1500000 dat omgezet wordt naar een combinatie van 4 hoofdletters en 4 cijfers in willekeurige volgorde (naar analogie met het coderen van de user_code in bt_users. Je kan daar dezelfde functie voor gebruiken met een andere lengte parameter). De reden hiervoor is dat visueel de display zal gebeuren in 2 groepjes van 2 karakters wat gemakkelijk is in gebruik. Een gevormde code van bv U8HT wordt dat getoond als U8-HT wat eenvoudig in gebruik is. De nummer die dan vanuit de magistrale module (MM) terugkomt is M-U8-HT. De prefix is onveranderlijk 'M-'
+
+3. De MM zelf. Een magistrale bereiding is een combinatie van ingedientlijnen die bestaan uit chemicalien (producten die met een '05' CNK beginnen). De lijn zelf bestaat bv uit 'PREDNISOLONE 300 mg'. Basis is de omschrijving, de dosis en de eenheid. Er komen nog uitbreidingen op de lijn bij. De dosis kan voorafgegeaan worden door b.v.:
+	• ad (ad): "tot" — vult aan tot de opgegeven totale hoeveelheid (bijvoorbeeld ad 100 g of ad 200 ml).
+	• ana (ana partes, vaak afgekort als aa): "van elk" of "in gelijke delen" — de apotheker neemt van de genoemde bestanddelen gelijke hoeveelheden.
+	• ana ad: "in gelijke delen tot" — de genoemde bestanddelen worden in gelijke verhouding gebruikt en aangevuld tot het opgegeven totaal.
+
+4. de invoer van de ingredientlijnen wordt beeindigd door een laatste lijn waar een galenische vorm toegekend wordt aan de bereiding.
+
+5. meer technische uitleg, codes en prijzen zijn terug te vinden in o.a. (niet limitatief):
+	https://www.riziv.fgov.be/SiteCollectionDocuments/magistrale_bereidingen_referentiebestand_preparation_magistrale_fichier_de_reference.xlsx
+	https://www.riziv.fgov.be/SiteCollectionDocuments/magistrale_bereidingen_detailregistratie_referentiebestand.pdf
+
+6. Het ingebrachte magistraalg moet een exacte copij zijn van wat de arts voorschrijft en is ook wat bewaard wordt in het magistraal receptenboek.
+
+7. Er moet ook een werkcopij zijn ('protocol') waarin de apotheek vertrekt van het ingebrachte origineel magistraal, maar er producten, werkwijzen en/of indicaties kunnen aan toevoegd worden  die nodig zijn om de bereiding 'secundum artem' te kunnen maken. O.a. hulpstoffen enz... Het is dit protocol dat uitgevoerd wordt. Bij uitvoeringen worden de wegingen op de balans van de benodigde ingredienten vergeleken met de ingebrachte dosis van het origineel en er wordt gesignaleerd wanneer de afwijking groter is dan een bepaald percentage (in te stellen in de opties voor magistrale bereidingen, eigen aan de company met als default de instellingen hiervoor bij het platformbeheer) Het uitgevoerde protocol wordt bewaard met dezelfde identificatiecode als het magistraal ter inzage van het FAGG en ter interne controle in de apotheek. 
+
+8. Identificatie is nodig. Je hebt een persoons id van de invoerder van het magistraal, een persoons id van de maker van het protocol en een persoons id van diegene die de bereiding uiteindelijk uitvoert en verpakt. Dat kan 3 x dezelfde persoon zijn of 3 x iemand anders.
+
+9. Op de af te leveren verpakking van het magistraal moeten 2 etiketten kunnen aangebracht worden.
+	. een etiket met de identificatie van apotheek, naam patient, naam arts, receptcode, posologie
+	. een etiket met de receptcode, samenstelling van de bereiding, afhandeldatum en vervaldatum.
+
+
+
+** Deze lijst is niet limitatief en wordt beschouwd als een werkdocument dat in de toekomst kan gewijzigd en/of uitgebreid kan worden.**
