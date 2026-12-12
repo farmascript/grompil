@@ -430,7 +430,7 @@ if (isset($_GET['label'])) {
             . '<div class="detail"><strong>' . e(fn_t('compounding_location')) . ':</strong> ' . e((string) ($label['location_code'] ?: '—')) . '</div></div></main>'
             . '<button class="print-button" type="button" data-qz-print="analysis_label">' . e(fn_t('qz_print_label_direct')) . '</button>'
             . '<button class="print-button" type="button" onclick="window.print()">' . e(fn_t('compounding_print_label')) . '</button>'
-            . grompil_qz_printing_widget() . '</body></html>';
+            . grompil_qz_printing_widget(true) . '</body></html>';
     } catch (GrompilDatabaseQueryException) {
         grompil_show_error(503, 72011, fn_t('compounding_unavailable'), 'Magistrale module niet beschikbaar');
     }

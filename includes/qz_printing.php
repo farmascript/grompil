@@ -9,20 +9,25 @@ declare(strict_types=1);
  * Printer names are intentionally kept in this browser's local storage: local
  * printers and their Windows driver settings belong to a workstation.
  */
-function grompil_qz_printing_widget(): string
+function grompil_qz_printing_widget(bool $analysisOnly = false): string
 {
     $base = fn_appBaseHref();
     $version = rawurlencode(fn_appVersion());
     $certificatePath = trim((string) getenv('GROMPIL_QZ_CERT_PATH'));
     $privateKeyPath = trim((string) getenv('GROMPIL_QZ_PRIVATE_KEY_PATH'));
     $signed = $certificatePath !== '' && $privateKeyPath !== '';
+    $settingsLabel = fn_t($analysisOnly ? 'qz_printer_analysis_settings' : 'qz_printer_settings');
+    $receiptField = $analysisOnly ? ''
+        : '<div class="qz-print-dialog__field"><label for="qz-printer-receipt">' . e(fn_t('qz_printer_receipt')) . '</label>'
+            . '<select id="qz-printer-receipt" data-qz-select="dispensing_receipt"><option value="">' . e(fn_t('qz_printer_choose')) . '</option></select></div>';
+    $dialogHelp = fn_t($analysisOnly ? 'qz_printer_analysis_help' : 'qz_printer_settings_help');
 
     return '<div class="qz-printing" data-qz-printing'
         . ' data-certificate-url="' . e($base . 'qz_certificate.php') . '"'
         . ' data-signature-url="' . e($base . 'qz_signature.php') . '"'
         . ' data-csrf-token="' . e(csrf_token()) . '"'
         . ' data-signed="' . ($signed ? 'true' : 'false') . '"'
-        . ' data-printer-title="' . e(fn_t('qz_printer_settings')) . '"'
+        . ' data-printer-title="' . e($settingsLabel) . '"'
         . ' data-printer-receipt="' . e(fn_t('qz_printer_receipt')) . '"'
         . ' data-printer-analysis="' . e(fn_t('qz_printer_analysis_label')) . '"'
         . ' data-printer-choice="' . e(fn_t('qz_printer_choose')) . '"'
@@ -36,21 +41,21 @@ function grompil_qz_printing_widget(): string
         . ' data-printer-sent="' . e(fn_t('qz_printer_sent')) . '"'
         . ' data-printer-found="' . e(fn_t('qz_printer_found')) . '"'
         . ' data-printer-failed="' . e(fn_t('qz_printer_failed')) . '">'
-        . '<button type="button" class="btn btn-sm btn-outline-secondary" data-qz-open-settings>'
-        . e(fn_t('qz_printer_settings')) . '</button>'
-        . '<span class="small text-secondary ms-2" role="status" data-qz-status></span>'
+        . '<button type="button" class="qz-printing__settings" data-qz-open-settings>'
+        . e($settingsLabel) . '</button>'
+        . '<span class="qz-printing__status" role="status" data-qz-status></span>'
         . '<dialog class="qz-print-dialog" data-qz-dialog aria-labelledby="qz-print-dialog-title">'
         . '<form method="dialog" class="qz-print-dialog__form">'
-        . '<div class="qz-print-dialog__header"><h2 id="qz-print-dialog-title" data-qz-title>' . e(fn_t('qz_printer_settings')) . '</h2>'
-        . '<button type="submit" class="btn-close" aria-label="' . e(fn_t('close')) . '"></button></div>'
-        . '<p class="small text-secondary" data-qz-connect-status>' . e(fn_t('qz_printer_connect')) . '</p>'
-        . '<label class="form-label" for="qz-printer-receipt">' . e(fn_t('qz_printer_receipt')) . '</label>'
-        . '<select class="form-select mb-3" id="qz-printer-receipt" data-qz-select="dispensing_receipt"><option value="">' . e(fn_t('qz_printer_choose')) . '</option></select>'
-        . '<label class="form-label" for="qz-printer-analysis">' . e(fn_t('qz_printer_analysis_label')) . '</label>'
-        . '<select class="form-select" id="qz-printer-analysis" data-qz-select="analysis_label"><option value="">' . e(fn_t('qz_printer_choose')) . '</option></select>'
-        . '<div class="d-flex justify-content-between gap-2 mt-4"><button type="button" class="btn btn-outline-secondary" data-qz-refresh>' . e(fn_t('qz_printer_refresh')) . '</button>'
-        . '<div class="d-flex gap-2"><button type="button" class="btn btn-outline-secondary" data-qz-cancel>' . e(fn_t('cancel')) . '</button><button type="button" class="btn btn-primary" data-qz-save>' . e(fn_t('qz_printer_save')) . '</button></div></div>'
-        . '<p class="small mt-3 mb-0" role="status" data-qz-dialog-status></p>'
+        . '<div class="qz-print-dialog__header"><h2 id="qz-print-dialog-title" data-qz-title>' . e($settingsLabel) . '</h2>'
+        . '<button type="button" class="qz-print-dialog__close" data-qz-cancel aria-label="' . e(fn_t('close')) . '">×</button></div>'
+        . '<p class="qz-print-dialog__help">' . e($dialogHelp) . '</p>'
+        . '<p class="qz-print-dialog__connection" data-qz-connect-status>' . e(fn_t('qz_printer_connect')) . '</p>'
+        . '<div class="qz-print-dialog__fields">' . $receiptField
+        . '<div class="qz-print-dialog__field"><label for="qz-printer-analysis">' . e(fn_t('qz_printer_analysis_label')) . '</label>'
+        . '<select id="qz-printer-analysis" data-qz-select="analysis_label"><option value="">' . e(fn_t('qz_printer_choose')) . '</option></select></div></div>'
+        . '<div class="qz-print-dialog__actions"><button type="button" class="qz-print-dialog__secondary" data-qz-refresh>' . e(fn_t('qz_printer_refresh')) . '</button>'
+        . '<div><button type="button" class="qz-print-dialog__secondary" data-qz-cancel>' . e(fn_t('cancel')) . '</button><button type="button" class="qz-print-dialog__primary" data-qz-save>' . e(fn_t('qz_printer_save')) . '</button></div></div>'
+        . '<p class="qz-print-dialog__status" role="status" data-qz-dialog-status></p>'
         . '</form></dialog></div>'
         . '<link rel="stylesheet" href="' . e($base . 'assets/qz-printing.css?v=' . $version) . '">'
         . '<script src="' . e($base . 'assets/qz-tray.js?v=2.3.0') . '"></script>'

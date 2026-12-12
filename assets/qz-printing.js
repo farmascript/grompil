@@ -84,7 +84,9 @@
     await fillPrinterChoices();
   });
   widget.querySelector('[data-qz-refresh]')?.addEventListener('click', () => { void fillPrinterChoices(); });
-  widget.querySelector('[data-qz-cancel]')?.addEventListener('click', () => widget.querySelector('[data-qz-dialog]')?.close());
+  widget.querySelectorAll('[data-qz-cancel]').forEach((button) => {
+    button.addEventListener('click', () => widget.querySelector('[data-qz-dialog]')?.close());
+  });
   widget.querySelector('[data-qz-save]')?.addEventListener('click', () => {
     const assignments = {};
     widget.querySelectorAll('[data-qz-select]').forEach((select) => { assignments[select.dataset.qzSelect] = select.value; });
