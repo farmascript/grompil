@@ -702,7 +702,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $lineId = filter_var($rawLineId, FILTER_VALIDATE_INT);
                     if (!$lineId || $lineId < 1) continue;
                     $quantity = $cleanDecimal($postedAmounts[$index] ?? '', 6);
-                    if ($quantity === false) throw new InvalidArgumentException('quantity');
+                    if ($quantity === false) throw new DomainException('invalid_quantity');
                     $unit = is_scalar($postedUnits[$index] ?? null) ? trim((string) $postedUnits[$index]) : '';
                     $sort = filter_var($postedOrders[$index] ?? ($index + 1), FILTER_VALIDATE_INT) ?: ($index + 1);
                     db_query_params('company_compounding.protocol_line_update',
@@ -714,7 +714,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $newLineName = trim((string) ($_POST['new_line_name'] ?? ''));
                 if ($newLineName !== '') {
                     $quantity = $cleanDecimal($_POST['new_line_quantity'] ?? '', 6);
-                    if ($quantity === false) throw new InvalidArgumentException('quantity');
+                    if ($quantity === false) throw new DomainException('invalid_quantity');
                     $newMaterialId = filter_var($_POST['new_line_raw_material_id'] ?? null, FILTER_VALIDATE_INT);
                     $newMaterialId = $newMaterialId && $newMaterialId > 0 ? $newMaterialId : null;
                     $lastOrderResult = db_query_params('company_compounding.protocol_excipient_last_order',
@@ -735,8 +735,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         if (!is_array($record)) continue;
                         $amount = $cleanDecimal($record['amount'] ?? '', 6);
                         $potSerial = filter_var($record['pot'] ?? null, FILTER_VALIDATE_INT);
-                        if ($amount === null && (!$potSerial || $potSerial < 1)) continue;
-                        if ($amount === false || !$potSerial || $potSerial < 1) throw new InvalidArgumentException('weighing');
+                        if ($amount === null) continue;
+                        if ($amount === false) throw new DomainException('invalid_weight');
+                        if (!$potSerial || $potSerial < 1) throw new DomainException('missing_pot');
                         $potResult = db_query_params('company_compounding.analysis_register_find',
                             'SELECT id, raw_material_id, is_empty, pot_strength::TEXT, pot_strength_unit,
                                     pot_conversion_value::TEXT, pot_conversion_unit, density::TEXT, density_unit
@@ -785,7 +786,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } catch (Throwable $error) {
                 try { $tx('ROLLBACK'); } catch (Throwable) {}
                 if ($error instanceof DomainException) {
-                    $errorResult = in_array($error->getMessage(), ['pot_empty', 'wrong_pot'], true) ? $error->getMessage() : 'missing_pot';
+                    $errorResult = match ($error->getMessage()) {
+                        'pot_empty' => 'pot_empty',
+                        'wrong_pot' => 'wrong_pot',
+                        'invalid_quantity', 'invalid_weight' => 'invalid',
+                        default => 'missing_pot',
+                    };
                     redirect($baseUrl . '?protocol=' . $preparationId . '&result=' . $errorResult);
                 }
                 throw $error;
