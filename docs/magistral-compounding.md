@@ -341,6 +341,12 @@ When a new preparation is started from the dispensing screen with F9, closing
 its modal returns to `dispense.php`, preserving the active dispensing status
 and selected patient when available.
 
+The galenic form is recorded with a separate required batch quantity and unit
+(for example, `300 gr` or `20 stuks`). These values are stored separately from
+the form description for later quantity calculations. The unit list comes from
+`dd_varia`; `stuks` is seeded by migration
+`migrations/20261212_134623_compounding_galenic_quantity.sql`.
+
 ## Official references to verify during implementation
 
 - [RIZIV: reimbursement of magistral preparations](https://www.riziv.fgov.be/nl/thema-s/verzorging-kosten-en-terugbetaling/wat-het-ziekenfonds-terugbetaalt/geneesmiddelen/geneesmiddel-terugbetalen/magistrale-bereidingen)

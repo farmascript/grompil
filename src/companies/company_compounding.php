@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-12-11
- * @date_mut: Fri 2026-12-11
+ * @date_mut: Sat 2026-12-12
  * @description: First test-phase workflow for company magistral preparations.
  */
 
@@ -63,6 +63,10 @@ $cleanDecimal = static function (mixed $value, int $scale = 6): string|false|nul
     if ($value === '') return null;
     if (!preg_match('/^\d{1,10}(?:\.\d{1,' . $scale . '})?$/D', $value)) return false;
     return $value;
+};
+$formatQuantity = static function (mixed $value): string {
+    if (!is_numeric($value)) return '';
+    return rtrim(rtrim(number_format((float) $value, 6, '.', ''), '0'), '.');
 };
 $pdfEscape = static function (string $value): string {
     $encoded = iconv('UTF-8', 'Windows-1252//TRANSLIT', $value);
@@ -413,8 +417,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $posology = trim((string) ($_POST['posology_text'] ?? ''));
             $savePosologyTemplate = isset($_POST['save_posology_template']) && $posology !== '';
             $galenicFormCode = trim((string) ($_POST['galenic_form_code'] ?? ''));
-            $galenicFormNote = trim((string) ($_POST['galenic_form_note'] ?? ''));
-            if (preg_match('/^[0-9]{2}$/D', $galenicFormCode) !== 1 || strlen($galenicFormNote) > 120) {
+            $galenicQuantity = $cleanDecimal($_POST['galenic_quantity'] ?? '', 6);
+            $galenicUnit = is_scalar($_POST['galenic_unit'] ?? null) ? trim((string) $_POST['galenic_unit']) : '';
+            $allowedGalenicUnits = array_values(array_map(static fn(array $row): string => (string) $row['label'], dd_varia_get_options('compounding_units', '_root')));
+            if (preg_match('/^[0-9]{2}$/D', $galenicFormCode) !== 1 || $galenicQuantity === false
+                || $galenicQuantity === null || (float) $galenicQuantity <= 0 || !in_array($galenicUnit, $allowedGalenicUnits, true)) {
                 redirect($baseUrl . '?result=invalid#new-preparation');
             }
             $galenicForm = '';
@@ -426,7 +433,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $formLanguage = strtoupper((string) ($_SESSION['language'] ?? 'NL'));
             $galenicFormLabel = $formLanguage === 'FR' && trim((string) $galenicFormRow['description_fr']) !== ''
                 ? (string) $galenicFormRow['description_fr'] : (string) $galenicFormRow['description_nl'];
-            $galenicForm = $galenicFormLabel . ($galenicFormNote !== '' ? ' · ' . $galenicFormNote : '');
+            $galenicForm = $galenicFormLabel;
             $copyLines = [];
             $rawNames = is_array($_POST['ingredient_text'] ?? null) ? $_POST['ingredient_text'] : [];
             $rawIds = is_array($_POST['raw_material_id'] ?? null) ? $_POST['raw_material_id'] : [];
@@ -466,12 +473,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             'INSERT INTO dt_company_compounding_preparations
                                 (company_id, preparation_type, status, code_body, source_type, source_reference,
                                  customer_code, patient_name_snapshot, prescriber_name_snapshot, prescription_number,
-                                prescribed_copy, posology_text, galenic_form, galenic_form_code, preparation_notes, created_by_user_code, updated_at)
-                             VALUES ($1,$2,\'draft\',$3,$4,$5,NULLIF($6,\'\'),$7,$8,$9,$10,$11,$12,$13,$14,$15,now())
+                                prescribed_copy, posology_text, galenic_form, galenic_form_code, galenic_quantity, galenic_unit, preparation_notes, created_by_user_code, updated_at)
+                             VALUES ($1,$2,\'draft\',$3,$4,$5,NULLIF($6,\'\'),$7,$8,$9,$10,$11,$12,$13,$14::NUMERIC,$15,$16,$17,now())
                              ON CONFLICT (company_id, m_code) DO NOTHING RETURNING id, m_code',
                             [$companyId, $type, $body, $sourceType, $sourceReference, $customerCode, $patientName, $prescriber,
                                 $prescriptionNumber, $copy, $posology, $galenicForm, $galenicFormCode !== '' ? $galenicFormCode : null,
-                                trim((string) ($_POST['preparation_notes'] ?? '')), $actorCode]
+                                $galenicQuantity, $galenicUnit, trim((string) ($_POST['preparation_notes'] ?? '')), $actorCode]
                         );
                         $created = pg_fetch_assoc($insert);
                         if ($created) {
@@ -487,12 +494,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             'INSERT INTO dt_company_compounding_preparations
                                 (company_id, preparation_type, status, serial_number, source_type, source_reference,
                                  customer_code, patient_name_snapshot, prescriber_name_snapshot, prescription_number,
-                                prescribed_copy, posology_text, galenic_form, galenic_form_code, preparation_notes, created_by_user_code, updated_at)
-                             VALUES ($1,$2,\'draft\',$3,$4,$5,NULLIF($6,\'\'),$7,$8,$9,$10,$11,$12,$13,$14,$15,now())
+                                prescribed_copy, posology_text, galenic_form, galenic_form_code, galenic_quantity, galenic_unit, preparation_notes, created_by_user_code, updated_at)
+                             VALUES ($1,$2,\'draft\',$3,$4,$5,NULLIF($6,\'\'),$7,$8,$9,$10,$11,$12,$13,$14::NUMERIC,$15,$16,$17,now())
                              RETURNING id, serial_number',
                             [$companyId, $type, $serial, $sourceType, $sourceReference, $customerCode, $patientName, $prescriber,
                                 $prescriptionNumber, $copy, $posology, $galenicForm, $galenicFormCode !== '' ? $galenicFormCode : null,
-                                trim((string) ($_POST['preparation_notes'] ?? '')), $actorCode]
+                                $galenicQuantity, $galenicUnit, trim((string) ($_POST['preparation_notes'] ?? '')), $actorCode]
                         );
                         $created = pg_fetch_assoc($insert);
                         $preparationId = (int) ($created['id'] ?? 0);
@@ -643,7 +650,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (in_array($action, ['save_protocol', 'finalize'], true)) {
             $statusResult = db_query_params('company_compounding.preparation_editable',
                 'SELECT id, status, preparation_type, code_body, m_code, patient_name_snapshot, prescriber_name_snapshot,
-                        prescribed_copy, posology_text, galenic_form, packaging_description_snapshot, packaging_price_snapshot
+                        prescribed_copy, posology_text, galenic_form, galenic_quantity, galenic_unit,
+                        packaging_description_snapshot, packaging_price_snapshot
                  FROM dt_company_compounding_preparations WHERE company_id=$1 AND id=$2', [$companyId, $preparationId]);
             $preparation = pg_fetch_assoc($statusResult) ?: null;
             if ($preparation === null || in_array($preparation['status'], ['validated', 'cancelled'], true)) redirect($baseUrl . '?result=invalid');
@@ -780,7 +788,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ['text' => 'Historiekcode: ' . ((string) ($preparation['m_code'] ?: ($typeCode((string) $preparation['preparation_type']) . '-' . $preparation['serial_number']))), 'size' => 10],
                 ['text' => 'Patiënt: ' . (string) $preparation['patient_name_snapshot'], 'size' => 10],
                 ['text' => 'Voorschrijver: ' . (string) $preparation['prescriber_name_snapshot'], 'size' => 10],
-                ['text' => 'Galenische vorm: ' . (string) $preparation['galenic_form'], 'size' => 10],
+                ['text' => 'Galenische vorm: ' . (string) $preparation['galenic_form']
+                    . ($preparation['galenic_quantity'] !== null && $preparation['galenic_unit'] !== ''
+                        ? ' · ' . $formatQuantity($preparation['galenic_quantity']) . ' ' . (string) $preparation['galenic_unit'] : ''), 'size' => 10],
                 ['text' => 'Leeggoed: ' . (string) $preparation['packaging_description_snapshot']
                     . ($preparation['packaging_price_snapshot'] !== null ? ' · € ' . (string) $preparation['packaging_price_snapshot'] : ''), 'size' => 10],
                 ['text' => 'Voorgeschreven kopij', 'size' => 12, 'bold' => true],
@@ -969,8 +979,8 @@ $materialsWidget = static function (string $idPrefix, string $name, string $hidd
         . '<input id="' . e($idPrefix . '-id') . '" type="hidden" name="' . e($hiddenName) . '" data-material-id>'
         . '<div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-material-results style="z-index:5;max-height:min(60vh,24rem);overflow-y:auto"></div></div>';
 };
-$unitSelect = static function (string $id, string $name, string $selected = '') use ($unitValues): string {
-    $html = '<select class="form-select" id="' . e($id) . '" name="' . e($name) . '" aria-label="' . e(fn_t('compounding_unit')) . '"><option value="">—</option>';
+$unitSelect = static function (string $id, string $name, string $selected = '', bool $required = false) use ($unitValues): string {
+    $html = '<select class="form-select" id="' . e($id) . '" name="' . e($name) . '" aria-label="' . e(fn_t('compounding_unit')) . '"' . ($required ? ' required' : '') . '><option value="">—</option>';
     foreach ($unitValues as $unit) {
         $html .= '<option value="' . e($unit) . '"' . ($selected === $unit ? ' selected' : '') . '>' . e($unit) . '</option>';
     }
@@ -1029,7 +1039,7 @@ if ($tab === 'preparations') {
             $code = (string) ($row['m_code'] ?: ($typeCode((string) $row['preparation_type']) . '-' . $row['serial_number']));
             $content .= '<tr><td><a class="fw-semibold" href="' . e($baseUrl . '?view=' . (int) $row['id']) . '#magistral-modal"' . ($row['m_code'] ? ' data-bs-toggle="modal" data-bs-target="#magistral-modal"' : '') . '>' . e($code) . '</a>'
                 . (!empty($row['p_code']) ? '<div><a class="small" href="' . e($baseUrl . '?pdf=' . (int) $row['id']) . '" target="_blank" rel="noopener">' . e((string) $row['p_code']) . ' · PDF</a></div>' : '') . '</td>'
-                . '<td>' . e((string) ($row['patient_name_snapshot'] ?: '—')) . '</td><td>' . e((string) ($row['galenic_form'] ?: '—')) . '</td><td>' . e(fn_t('compounding_status_' . $row['status'])) . '</td><td>' . (int) $row['line_count'] . '</td><td class="text-end">'
+                . '<td>' . e((string) ($row['patient_name_snapshot'] ?: '—')) . '</td><td>' . e((string) ($row['galenic_form'] ?: '—') . ($row['galenic_quantity'] !== null && $row['galenic_unit'] !== '' ? ' · ' . $formatQuantity($row['galenic_quantity']) . ' ' . (string) $row['galenic_unit'] : '')) . '</td><td>' . e(fn_t('compounding_status_' . $row['status'])) . '</td><td>' . (int) $row['line_count'] . '</td><td class="text-end">'
                 . (in_array($row['status'], ['validated','cancelled'], true) ? '' : '<a class="btn btn-sm btn-outline-primary" href="' . e($baseUrl . '?protocol=' . (int) $row['id']) . '">' . e(fn_t('compounding_open_protocol')) . '</a>') . '</td></tr>';
         }
         $content .= '</tbody></table></div>';
@@ -1063,7 +1073,7 @@ if ($tab === 'preparations') {
         . '<div class="col-6 col-lg-2"><label class="form-label" for="ingredient-quantity-1">' . e(fn_t('compounding_quantity')) . '</label><input class="form-control" id="ingredient-quantity-1" name="prescribed_quantity[]" inputmode="decimal"></div>'
         . '<div class="col-6 col-lg-2"><label class="form-label" for="ingredient-unit-1">' . e(fn_t('compounding_unit')) . '</label>' . $unitSelect('ingredient-unit-1', 'prescribed_unit[]') . '</div></div>';
     $content .= '</div></div></section></div>'
-        . '<div class="col-12 col-md-6"><label class="form-label" for="galenic-form">' . e(fn_t('compounding_form')) . '</label>' . $galenicFormSelect . '<input id="galenic-form-note" class="form-control mt-2" name="galenic_form_note" maxlength="120"></div>'
+        . '<div class="col-12 col-md-3"><label class="form-label" for="galenic-form">' . e(fn_t('compounding_form')) . '</label>' . $galenicFormSelect . '</div><div class="col-6 col-md-2"><label class="form-label" for="galenic-quantity">' . e(fn_t('compounding_quantity')) . '</label><input id="galenic-quantity" class="form-control" name="galenic_quantity" inputmode="decimal" required></div><div class="col-6 col-md-2"><label class="form-label" for="galenic-unit">' . e(fn_t('compounding_unit')) . '</label>' . $unitSelect('galenic-unit', 'galenic_unit', '', true) . '</div>'
         . '<div class="col-12 col-md-3" data-individual-only><label class="form-label" for="preparation-packaging">' . e(fn_t('compounding_packaging')) . '</label>' . $packagingSelect . '</div>'
         . '<div class="col-12"><label class="form-label" for="posology-template">' . e(fn_t('compounding_posology')) . '</label>' . $posologySelect . '<input id="posology" class="form-control" name="posology_text" maxlength="1000"><div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="save-posology-template" name="save_posology_template" value="1"><label class="form-check-label" for="save-posology-template">' . e(fn_t('compounding_posology_save_favorite')) . '</label></div></div>'
         . '<div class="col-12"><label class="form-label" for="preparation-notes">' . e(fn_t('compounding_notes')) . '</label><textarea class="form-control" id="preparation-notes" name="preparation_notes" rows="2"></textarea></div><div class="col-12"><button class="btn btn-primary" type="submit">' . e(fn_t('compounding_save_start')) . '</button></div></form></div></section>'
@@ -1112,7 +1122,7 @@ if ($requestedProtocolId > 0 && $currentPreparation !== null) {
     };
     $content .= '<div class="card mt-4" id="protocol"><div class="card-header d-flex justify-content-between gap-2 flex-wrap"><strong>' . e(fn_t('compounding_protocol_title')) . ' · ' . e($currentCode) . '</strong>'
         . ($isFinal ? '<a class="btn btn-sm btn-outline-primary" href="' . e($baseUrl . '?pdf=' . $requestedProtocolId) . '" target="_blank" rel="noopener">' . e(fn_t('compounding_pdf_open')) . ' · ' . e((string) $currentPreparation['p_code']) . '</a>' : '') . '</div><div class="card-body">'
-        . '<div class="row g-3 mb-3"><div class="col-md-4"><strong>' . e(fn_t('compounding_patient')) . ':</strong> ' . e((string) ($currentPreparation['patient_name_snapshot'] ?: '—')) . '</div><div class="col-md-4"><strong>' . e(fn_t('compounding_prescriber')) . ':</strong> ' . e((string) ($currentPreparation['prescriber_name_snapshot'] ?: '—')) . '</div><div class="col-md-4"><strong>' . e(fn_t('compounding_form')) . ':</strong> ' . e((string) ($currentPreparation['galenic_form'] ?: '—')) . '</div></div>'
+        . '<div class="row g-3 mb-3"><div class="col-md-4"><strong>' . e(fn_t('compounding_patient')) . ':</strong> ' . e((string) ($currentPreparation['patient_name_snapshot'] ?: '—')) . '</div><div class="col-md-4"><strong>' . e(fn_t('compounding_prescriber')) . ':</strong> ' . e((string) ($currentPreparation['prescriber_name_snapshot'] ?: '—')) . '</div><div class="col-md-4"><strong>' . e(fn_t('compounding_form')) . ':</strong> ' . e((string) ($currentPreparation['galenic_form'] ?: '—') . ($currentPreparation['galenic_quantity'] !== null && $currentPreparation['galenic_unit'] !== '' ? ' · ' . $formatQuantity($currentPreparation['galenic_quantity']) . ' ' . (string) $currentPreparation['galenic_unit'] : '')) . '</div></div>'
         . '<div class="alert alert-light border"><strong>' . e(fn_t('compounding_prescribed_copy')) . '</strong><pre class="mb-0 mt-2 text-wrap">' . e((string) $currentPreparation['prescribed_copy']) . '</pre></div>';
     if (!$isFinal) {
         $content .= '<form method="post" class="table-responsive"><input id="protocol-id" type="hidden" name="preparation_id" value="' . $requestedProtocolId . '">' . csrf_field() . '<table class="table table-bordered align-middle"><thead><tr><th>' . e(fn_t('compounding_ingredient')) . '</th><th>' . e(fn_t('compounding_planned')) . '</th><th>' . e(fn_t('compounding_protocol_quantity')) . '</th><th>' . e(fn_t('compounding_pot_id')) . '</th><th>' . e(fn_t('compounding_actual')) . '</th></tr></thead><tbody>';
@@ -1140,7 +1150,7 @@ if ($requestedViewId > 0 && $currentPreparation !== null) {
         $detailLines .= '<tr><td>' . e((string) $line['ingredient_text']) . '</td><td>' . e(trim((string) ($line['prescribed_quantity'] ?? '—') . ' ' . (string) $line['prescribed_unit'])) . '</td><td>' . e(trim((string) ($line['protocol_quantity'] ?? '—') . ' ' . (string) $line['protocol_unit'])) . '</td></tr>';
     }
     $viewCode = (string) ($currentPreparation['m_code'] ?: ($typeCode((string) $currentPreparation['preparation_type']) . '-' . $currentPreparation['serial_number']));
-    $content .= '<div class="modal fade show" id="magistral-modal" tabindex="-1" role="dialog" aria-modal="true" style="display:block;background:rgba(0,0,0,.45)"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5">' . e($viewCode) . ' · ' . e(fn_t('compounding_read_only_details')) . '</h2><a class="btn-close" href="' . e($baseUrl) . '" aria-label="' . e(fn_t('close')) . '"></a></div><div class="modal-body"><div class="row g-2 mb-3"><div class="col-md-6"><strong>' . e(fn_t('compounding_patient')) . ':</strong> ' . e((string) ($currentPreparation['patient_name_snapshot'] ?: '—')) . '</div><div class="col-md-6"><strong>' . e(fn_t('compounding_prescriber')) . ':</strong> ' . e((string) ($currentPreparation['prescriber_name_snapshot'] ?: '—')) . '</div><div class="col-md-6"><strong>' . e(fn_t('compounding_status')) . ':</strong> ' . e(fn_t('compounding_status_' . $currentPreparation['status'])) . '</div><div class="col-md-6"><strong>' . e(fn_t('compounding_form')) . ':</strong> ' . e((string) ($currentPreparation['galenic_form'] ?: '—')) . '</div></div><h3 class="h6">' . e(fn_t('compounding_prescribed_copy')) . '</h3><pre class="text-wrap">' . e((string) $currentPreparation['prescribed_copy']) . '</pre><div class="table-responsive"><table class="table table-sm"><thead><tr><th>' . e(fn_t('compounding_ingredient')) . '</th><th>' . e(fn_t('compounding_planned')) . '</th><th>' . e(fn_t('compounding_protocol_quantity')) . '</th></tr></thead><tbody>' . $detailLines . '</tbody></table></div>'
+    $content .= '<div class="modal fade show" id="magistral-modal" tabindex="-1" role="dialog" aria-modal="true" style="display:block;background:rgba(0,0,0,.45)"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5">' . e($viewCode) . ' · ' . e(fn_t('compounding_read_only_details')) . '</h2><a class="btn-close" href="' . e($baseUrl) . '" aria-label="' . e(fn_t('close')) . '"></a></div><div class="modal-body"><div class="row g-2 mb-3"><div class="col-md-6"><strong>' . e(fn_t('compounding_patient')) . ':</strong> ' . e((string) ($currentPreparation['patient_name_snapshot'] ?: '—')) . '</div><div class="col-md-6"><strong>' . e(fn_t('compounding_prescriber')) . ':</strong> ' . e((string) ($currentPreparation['prescriber_name_snapshot'] ?: '—')) . '</div><div class="col-md-6"><strong>' . e(fn_t('compounding_status')) . ':</strong> ' . e(fn_t('compounding_status_' . $currentPreparation['status'])) . '</div><div class="col-md-6"><strong>' . e(fn_t('compounding_form')) . ':</strong> ' . e((string) ($currentPreparation['galenic_form'] ?: '—') . ($currentPreparation['galenic_quantity'] !== null && $currentPreparation['galenic_unit'] !== '' ? ' · ' . $formatQuantity($currentPreparation['galenic_quantity']) . ' ' . (string) $currentPreparation['galenic_unit'] : '')) . '</div></div><h3 class="h6">' . e(fn_t('compounding_prescribed_copy')) . '</h3><pre class="text-wrap">' . e((string) $currentPreparation['prescribed_copy']) . '</pre><div class="table-responsive"><table class="table table-sm"><thead><tr><th>' . e(fn_t('compounding_ingredient')) . '</th><th>' . e(fn_t('compounding_planned')) . '</th><th>' . e(fn_t('compounding_protocol_quantity')) . '</th></tr></thead><tbody>' . $detailLines . '</tbody></table></div>'
         . (!empty($currentPreparation['protocol_pdf_path']) ? '<a class="btn btn-outline-primary" href="' . e($baseUrl . '?pdf=' . $requestedViewId) . '" target="_blank" rel="noopener">' . e(fn_t('compounding_pdf_open')) . '</a>' : '') . '</div></div></div></div>';
 }
 
