@@ -1513,6 +1513,8 @@ $arrSubst = array (
   'company_products_price_end' => 'Preis beenden',
   'company_products_no_prices' => 'Es wurden noch keine Preise erfasst.',
   'compounding_excipients_header' => 'Hilfsstoffe',
+  'compounding_delete_excipient' => 'Hilfsstoff aus dem Protokoll entfernen',
+  'compounding_excipient_deleted' => 'Der Hilfsstoff wurde aus dem Protokoll entfernt.',
   'compounding_no_excipients' => 'keine',
   'you' => 'Sie',
 );

@@ -372,6 +372,14 @@ ingredients with semicolons and ends with a period.
 Prescribed ingredients and excipients are displayed in separate groups.
 Excipients appear below a thin “Excipients” divider and use their own sequence
 starting at 1. If no excipients have been added, the group displays `0. none`.
+Searching by a company synonym still saves the canonical raw-material
+description and raw-material ID, never the synonym text. Pressing Enter selects
+the only search result; in the excipient picker this also adds it to the
+protocol. An excipient can be removed with the trash icon in its actual-weight
+cell; its linked weighing records are removed with it and the deletion is
+recorded in the preparation event log. Migration
+`migrations/20261212_171754_compounding_excipient_delete.sql` grants the app
+role the required delete access.
 
 When a new preparation is started from the dispensing screen with F9, closing
 its modal returns to `dispense.php`, preserving the active dispensing status
