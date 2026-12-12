@@ -133,30 +133,30 @@ $makeAnalysisLabelPdf = static function (array $label) use ($pdfEscape): string 
     $pageWidth = 89 * 72 / 25.4;
     $pageHeight = 36 * 72 / 25.4;
     $commands = [];
-    $write = static function (string $value, float $x, float $y, float $size, bool $bold = false) use (&$commands, $pdfEscape): void {
-        $commands[] = sprintf('BT /%s %.2F Tf 1 0 0 1 %.2F %.2F Tm (%s) Tj ET', $bold ? 'F2' : 'F1', $size, $x, $y, $pdfEscape($value));
+    $write = static function (string $value, float $x, float $y, float $size, bool $bold = false, ?float $maxWidth = null) use (&$commands, $pdfEscape): void {
+        $encoded = iconv('UTF-8', 'Windows-1252//TRANSLIT', $value);
+        $estimatedWidth = $encoded === false ? strlen($value) * $size * 0.52 : strlen($encoded) * $size * 0.52;
+        $horizontalScale = $maxWidth !== null && $estimatedWidth > $maxWidth
+            ? max(65, ($maxWidth / $estimatedWidth) * 100)
+            : 100;
+        $commands[] = sprintf('BT /%s %.2F Tf %.2F Tz 1 0 0 1 %.2F %.2F Tm (%s) Tj ET', $bold ? 'F2' : 'F1', $size, $horizontalScale, $x, $y, $pdfEscape($value));
     };
     $number = '#' . (int) ($label['serial_number'] ?? 0);
     $material = trim((string) ($label['preferred_name_nl'] ?? ''));
-    $write($number, 28, 78, 21, true);
-    $materialLines = explode("\n", wordwrap($material, 21, "\n", true));
+    $write($number, 28, 78, 23, true);
+    $materialLines = explode("\n", wordwrap($material, 18, "\n", true));
     foreach (array_slice($materialLines, 0, 3) as $index => $line) {
-        $write($line, 86, 90 - (14 * $index), 13, true);
+        $write($line, 86, 90 - (16 * $index), 15, true);
     }
     $lot = trim((string) ($label['supplier_lot_number'] ?? ''));
     $expiry = trim((string) ($label['expires_on'] ?? ''));
     $location = trim((string) ($label['location_code'] ?? '')) ?: '—';
     $synonyms = trim((string) ($label['synonyms'] ?? ''));
-    $write('Lotnummer: ' . ($lot !== '' ? $lot : '—'), 28, 49, 10.5);
-    $write('Vervaldatum: ' . ($expiry !== '' ? $expiry : '—'), 28, 39, 10.5);
-    $write('Locatiecode: ' . $location, 28, 29, 10.5);
+    $write('Lotnummer: ' . ($lot !== '' ? $lot : '—'), 28, 45, 11.5);
+    $write('Vervaldatum: ' . ($expiry !== '' ? $expiry : '—'), 28, 33, 11.5);
+    $write('Locatiecode: ' . $location, 28, 21, 11.5);
     if ($synonyms !== '') {
-        $synonymLines = explode("\n", wordwrap($synonyms, 42, "\n", true));
-        $write(fn_t('compounding_label_synonyms') . ': ' . $synonymLines[0], 28, 19, 10);
-        if (isset($synonymLines[1])) {
-            $secondLine = $synonymLines[1] . (isset($synonymLines[2]) ? '…' : '');
-            $write($secondLine, 28, 9, 10);
-        }
+        $write(fn_t('compounding_label_synonyms') . ': ' . $synonyms, 28, 9, 11.5, false, $pageWidth - 44);
     }
     $content = implode("\n", $commands);
     $objects = [
