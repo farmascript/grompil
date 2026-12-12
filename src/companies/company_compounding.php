@@ -66,7 +66,7 @@ $cleanDecimal = static function (mixed $value, int $scale = 6): string|false|nul
 };
 $formatQuantity = static function (mixed $value): string {
     if (!is_numeric($value)) return '';
-    return rtrim(rtrim(number_format((float) $value, 6, '.', ''), '0'), '.');
+    return rtrim(rtrim(number_format((float) $value, 3, '.', ''), '0'), '.');
 };
 $pdfEscape = static function (string $value): string {
     $encoded = iconv('UTF-8', 'Windows-1252//TRANSLIT', $value);
@@ -1189,7 +1189,7 @@ if ($requestedProtocolId > 0 && $currentPreparation !== null) {
 if ($requestedViewId > 0 && $currentPreparation !== null) {
     $detailLines = '';
     foreach ($preparationLines as $line) {
-        $detailLines .= '<tr><td>' . e((string) $line['ingredient_text']) . '</td><td>' . e(trim((string) ($line['prescribed_quantity'] ?? '—') . ' ' . (string) $line['prescribed_unit'])) . '</td><td>' . e(trim((string) ($line['protocol_quantity'] ?? '—') . ' ' . (string) $line['protocol_unit'])) . '</td></tr>';
+        $detailLines .= '<tr><td>' . e((string) $line['ingredient_text']) . '</td><td>' . e(trim(($formatQuantity($line['prescribed_quantity'] ?? null) ?: '—') . ' ' . (string) $line['prescribed_unit'])) . '</td><td>' . e(trim(($formatQuantity($line['protocol_quantity'] ?? null) ?: '—') . ' ' . (string) $line['protocol_unit'])) . '</td></tr>';
     }
     $viewCode = (string) ($currentPreparation['m_code'] ?: ($typeCode((string) $currentPreparation['preparation_type']) . '-' . $currentPreparation['serial_number']));
     $content .= '<div class="modal fade show" id="magistral-modal" tabindex="-1" role="dialog" aria-modal="true" style="display:block;background:rgba(0,0,0,.45)"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5">' . e($viewCode) . ' · ' . e(fn_t('compounding_read_only_details')) . '</h2><a class="btn-close" href="' . e($baseUrl) . '" aria-label="' . e(fn_t('close')) . '"></a></div><div class="modal-body"><div class="row g-2 mb-3"><div class="col-md-6"><strong>' . e(fn_t('compounding_patient')) . ':</strong> ' . e((string) ($currentPreparation['patient_name_snapshot'] ?: '—')) . '</div><div class="col-md-6"><strong>' . e(fn_t('compounding_prescriber')) . ':</strong> ' . e((string) ($currentPreparation['prescriber_name_snapshot'] ?: '—')) . '</div><div class="col-md-6"><strong>' . e(fn_t('compounding_status')) . ':</strong> ' . e(fn_t('compounding_status_' . $currentPreparation['status'])) . '</div><div class="col-md-6"><strong>' . e(fn_t('compounding_form')) . ':</strong> ' . e((string) ($currentPreparation['galenic_form'] ?: '—') . ($currentPreparation['galenic_quantity'] !== null && $currentPreparation['galenic_unit'] !== '' ? ' · ' . $formatQuantity($currentPreparation['galenic_quantity']) . ' ' . (string) $currentPreparation['galenic_unit'] : '')) . '</div></div><h3 class="h6">' . e(fn_t('compounding_prescribed_copy')) . '</h3><pre class="text-wrap">' . e((string) $currentPreparation['prescribed_copy']) . '</pre><div class="table-responsive"><table class="table table-sm"><thead><tr><th>' . e(fn_t('compounding_ingredient')) . '</th><th>' . e(fn_t('compounding_planned')) . '</th><th>' . e(fn_t('compounding_protocol_quantity')) . '</th></tr></thead><tbody>' . $detailLines . '</tbody></table></div>'
