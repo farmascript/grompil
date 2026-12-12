@@ -17,6 +17,10 @@
 
 # Voortgang Grompil
 
+## 12 december 2026
+
+- Bij iedere bestanddeelregel in het protocol staat nu rechts een administratief icoon dat het analyseregister opent voor die grondstof. De grondstof is vooraf geselecteerd; bestaande potten worden gefilterd op die grondstof. Als er nog geen potten zijn, kan de eerste direct worden geregistreerd, inclusief locatiecode. Na opslaan keert het scherm terug naar hetzelfde protocol en staat het nieuwe serienummer ingevuld en gecontroleerd in het pot-ID-veld. Geen databasemigratie nodig; versie verhoogd naar `0.18.249`.
+
 ## 11 december 2026
 
 - Het invoerscherm voor magistrale bereidingen toont grondstoffen nu als opeenvolgende regels in één uitbreidende kaart. Zodra een eenheid wordt gekozen, verschijnt automatisch de volgende lege regel; galenische vorm, verpakking en posologie staan onder de grondstoffen. Het verpakkingsveld is smaller en de voorbeeldtekst bij de galenische vorm is verwijderd. Geen database-update nodig; versie verhoogd naar `0.18.228`.

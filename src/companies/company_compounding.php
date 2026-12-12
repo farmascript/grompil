@@ -647,6 +647,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($action === 'add_pot') {
             $rawMaterialId = filter_var($_POST['raw_material_id'] ?? null, FILTER_VALIDATE_INT);
+            $returnProtocolId = filter_var($_POST['return_protocol_id'] ?? null, FILTER_VALIDATE_INT) ?: 0;
+            $returnLineId = filter_var($_POST['return_line_id'] ?? null, FILTER_VALIDATE_INT) ?: 0;
             $purchaseLineId = filter_var($_POST['purchase_order_line_id'] ?? null, FILTER_VALIDATE_INT);
             $purchaseLineId = $purchaseLineId && $purchaseLineId > 0 ? $purchaseLineId : null;
             $supplier = trim((string) ($_POST['supplier_name'] ?? ''));
@@ -661,6 +663,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 || $strength === false || $conversionValue === false || $density === false || $price === false
                 || ($expires !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/D', $expires))) {
                 redirect($baseUrl . '?tab=analysis&result=invalid');
+            }
+            if ($returnProtocolId > 0 || $returnLineId > 0) {
+                if ($returnProtocolId < 1 || $returnLineId < 1) redirect($baseUrl . '?tab=analysis&result=invalid');
+                $returnLine = db_query_params('company_compounding.analysis_return_line_validate',
+                    'SELECT line.raw_material_id
+                     FROM dt_company_compounding_preparation_lines line
+                     JOIN dt_company_compounding_preparations preparation
+                       ON preparation.company_id=line.company_id AND preparation.id=line.preparation_id
+                     WHERE line.company_id=$1 AND line.preparation_id=$2 AND line.id=$3
+                       AND preparation.status NOT IN (\'validated\',\'cancelled\')',
+                    [$companyId, $returnProtocolId, $returnLineId]);
+                $returnLineRow = pg_fetch_assoc($returnLine) ?: null;
+                if ($returnLineRow === null || ($returnLineRow['raw_material_id'] !== null
+                    && (int) $returnLineRow['raw_material_id'] !== (int) $rawMaterialId)) {
+                    redirect($baseUrl . '?tab=analysis&result=invalid');
+                }
             }
             if ($purchaseLineId !== null) {
                 $purchaseLine = db_query_params('company_compounding.analysis_order_line_validate',
@@ -679,6 +697,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 [$companyId, $serial, $rawMaterialId, $supplier, $lot, $purchaseLineId, $expires, $strength, trim((string) ($_POST['pot_strength_unit'] ?? '')),
                     $conversionValue, trim((string) ($_POST['pot_conversion_unit'] ?? '')), $density, trim((string) ($_POST['density_unit'] ?? '')), $location, $price, $actorCode]
             );
+            if ($returnProtocolId > 0 && $returnLineId > 0) {
+                db_query_params('company_compounding.analysis_return_line_link_material',
+                    'UPDATE dt_company_compounding_preparation_lines
+                     SET raw_material_id=$1
+                     WHERE company_id=$2 AND preparation_id=$3 AND id=$4 AND raw_material_id IS NULL',
+                    [$rawMaterialId, $companyId, $returnProtocolId, $returnLineId]);
+                redirect('company-compounding.php?protocol=' . $returnProtocolId . '&result=pot_saved&pot_serial=' . $serial . '&pot_line_id=' . $returnLineId);
+            }
             redirect($baseUrl . '?tab=analysis&result=pot_saved');
         }
 
@@ -947,6 +973,11 @@ if ($startModal && preg_match('/^[A-Z0-9]{6}$/D', $prefillPrescriberCode) === 1)
 }
 $requestedProtocolId = filter_var($_GET['protocol'] ?? null, FILTER_VALIDATE_INT) ?: 0;
 $requestedViewId = filter_var($_GET['view'] ?? null, FILTER_VALIDATE_INT) ?: 0;
+$analysisMaterialId = filter_var($_GET['raw_material_id'] ?? null, FILTER_VALIDATE_INT) ?: 0;
+$analysisMaterialName = is_scalar($_GET['material_name'] ?? null) ? trim((string) $_GET['material_name']) : '';
+$analysisReturnProtocolId = filter_var($_GET['return_protocol_id'] ?? null, FILTER_VALIDATE_INT) ?: 0;
+$analysisReturnLineId = filter_var($_GET['return_line_id'] ?? null, FILTER_VALIDATE_INT) ?: 0;
+$analysisReturnIsValid = false;
 $currentPreparation = null;
 $preparationLines = [];
 $weighingsByLine = [];
@@ -979,6 +1010,28 @@ try {
             while ($line = pg_fetch_assoc($lineResult)) $preparationLines[] = $line;
         }
     }
+    if ($isAnalysisPage && $analysisReturnProtocolId > 0 && $analysisReturnLineId > 0) {
+        $returnLine = db_query_params('company_compounding.analysis_return_line_load',
+            'SELECT line.raw_material_id, line.ingredient_text
+             FROM dt_company_compounding_preparation_lines line
+             JOIN dt_company_compounding_preparations preparation
+               ON preparation.company_id=line.company_id AND preparation.id=line.preparation_id
+             WHERE line.company_id=$1 AND line.preparation_id=$2 AND line.id=$3
+               AND preparation.status NOT IN (\'validated\',\'cancelled\')',
+            [$companyId, $analysisReturnProtocolId, $analysisReturnLineId]);
+        $returnLineRow = pg_fetch_assoc($returnLine) ?: null;
+        if ($returnLineRow !== null && ($analysisMaterialId < 1 || $returnLineRow['raw_material_id'] === null
+            || (int) $returnLineRow['raw_material_id'] === $analysisMaterialId)) {
+            $analysisReturnIsValid = true;
+            if ($returnLineRow['raw_material_id'] !== null) $analysisMaterialId = (int) $returnLineRow['raw_material_id'];
+            if ($analysisMaterialName === '') $analysisMaterialName = trim((string) $returnLineRow['ingredient_text']);
+        } else {
+            $analysisReturnProtocolId = 0;
+            $analysisReturnLineId = 0;
+            $analysisMaterialId = 0;
+            $analysisMaterialName = '';
+        }
+    }
     $listResult = db_query_params('company_compounding.preparations_list',
         'SELECT preparation.*,
                 to_char(preparation.created_at AT TIME ZONE \'Europe/Brussels\', \'DD-MM-YYYY HH24:MI\') AS created_local,
@@ -991,10 +1044,15 @@ try {
          ORDER BY preparation.created_at DESC,preparation.id DESC LIMIT 100', [$companyId]);
     $preparations = [];
     while ($row = pg_fetch_assoc($listResult)) $preparations[] = $row;
-    $analysisResult = db_query_params('company_compounding.analysis_list',
-        'SELECT pot.*, material.preferred_name_nl FROM dt_company_compounding_analysis_register pot
-         JOIN xt_compounding_raw_materials material ON material.id=pot.raw_material_id
-         WHERE pot.company_id=$1 ORDER BY pot.serial_number DESC LIMIT 100', [$companyId]);
+    $analysisResult = $analysisMaterialId > 0
+        ? db_query_params('company_compounding.analysis_list_material',
+            'SELECT pot.*, material.preferred_name_nl FROM dt_company_compounding_analysis_register pot
+             JOIN xt_compounding_raw_materials material ON material.id=pot.raw_material_id
+             WHERE pot.company_id=$1 AND pot.raw_material_id=$2 ORDER BY pot.serial_number DESC', [$companyId, $analysisMaterialId])
+        : db_query_params('company_compounding.analysis_list',
+            'SELECT pot.*, material.preferred_name_nl FROM dt_company_compounding_analysis_register pot
+             JOIN xt_compounding_raw_materials material ON material.id=pot.raw_material_id
+             WHERE pot.company_id=$1 ORDER BY pot.serial_number DESC LIMIT 100', [$companyId]);
     $analysisPots = [];
     while ($row = pg_fetch_assoc($analysisResult)) $analysisPots[] = $row;
     $purchaseLinesResult = db_query_params('company_compounding.received_order_lines',
@@ -1038,14 +1096,14 @@ $alert = isset($flashMap[$flashKey])
     : '';
 $tabs = '';
 
-$materialsWidget = static function (string $idPrefix, string $name, string $hiddenName = 'raw_material_id[]', ?string $textFieldName = null, bool $showLocationFilter = false): string {
+$materialsWidget = static function (string $idPrefix, string $name, string $hiddenName = 'raw_material_id[]', ?string $textFieldName = null, bool $showLocationFilter = false, string $initialText = '', int $initialId = 0): string {
     return '<div class="position-relative" data-material-picker><div class="d-flex justify-content-between align-items-center gap-2"><label class="form-label mb-1" for="' . e($idPrefix) . '">' . e($name) . '</label>'
         . ($showLocationFilter ? '<div class="form-check form-check-inline mb-1"><input class="form-check-input" id="material-location-filter" type="checkbox" data-material-location-filter><label class="form-check-label" for="material-location-filter">' . e(fn_t('compounding_location_code_filter')) . '</label></div>' : '')
         . '</div>'
         . '<input class="form-control" id="' . e($idPrefix) . '" type="search" autocomplete="off" data-material-search'
         . ($textFieldName !== null ? ' name="' . e($textFieldName) . '" maxlength="500"' : '')
-        . ' placeholder="' . e(fn_t('compounding_material_search')) . '">'
-        . '<input id="' . e($idPrefix . '-id') . '" type="hidden" name="' . e($hiddenName) . '" data-material-id>'
+        . ' value="' . e($initialText) . '" placeholder="' . e(fn_t('compounding_material_search')) . '">'
+        . '<input id="' . e($idPrefix . '-id') . '" type="hidden" name="' . e($hiddenName) . '" value="' . ($initialId > 0 ? $initialId : '') . '" data-material-id>'
         . '<div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-material-results style="z-index:5;max-height:min(60vh,24rem);overflow-y:auto"></div></div>';
 };
 $unitSelect = static function (string $id, string $name, string $selected = '', bool $required = false) use ($unitValues): string {
@@ -1157,10 +1215,19 @@ if ($tab === 'analysis') {
     foreach ($purchaseOrderLines as $purchaseLine) {
         $purchaseLineOptions .= '<option value="' . (int) $purchaseLine['id'] . '">' . e((string) $purchaseLine['order_number'] . ' · ' . $purchaseLine['supplier_name'] . ' · ' . $purchaseLine['product_description'] . ' · ontvangen: ' . $formatQuantity($purchaseLine['quantity_received'])) . '</option>';
     }
-    $content .= '<div class="card mb-4"><div class="card-header fw-semibold">' . e(fn_t('compounding_register_add')) . '</div><div class="card-body"><p class="small text-secondary">' . e(fn_t('compounding_register_intro')) . '</p><form method="post" class="row g-3">' . csrf_field() . '<input id="analysis-action" type="hidden" name="action" value="add_pot"><div class="col-12 col-md-5">' . $materialsWidget('analysis-material-search', fn_t('compounding_material'), 'raw_material_id') . '</div>'
+    $analysisReturnLink = $analysisReturnIsValid
+        ? '<div class="alert alert-light border d-flex align-items-center justify-content-between gap-2 flex-wrap"><span>' . e(fn_t('compounding_protocol_title')) . ' · ' . e($analysisMaterialName) . '</span><a class="btn btn-sm btn-outline-secondary" href="company-compounding.php?protocol=' . $analysisReturnProtocolId . '">' . e(fn_t('compounding_back_to_protocol')) . '</a></div>'
+        : '';
+    $returnFields = $analysisReturnIsValid
+        ? '<input id="analysis-return-protocol" type="hidden" name="return_protocol_id" value="' . $analysisReturnProtocolId . '"><input id="analysis-return-line" type="hidden" name="return_line_id" value="' . $analysisReturnLineId . '">'
+        : '';
+    $content .= $analysisReturnLink . '<div class="card mb-4"><div class="card-header fw-semibold">' . e(fn_t('compounding_register_add')) . '</div><div class="card-body"><p class="small text-secondary">' . e(fn_t('compounding_register_intro')) . '</p><form method="post" class="row g-3">' . csrf_field() . '<input id="analysis-action" type="hidden" name="action" value="add_pot">' . $returnFields . '<div class="col-12 col-md-5">' . $materialsWidget('analysis-material-search', fn_t('compounding_material'), 'raw_material_id', null, false, $analysisMaterialName, $analysisMaterialId) . '</div>'
         . '<div class="col-12 col-md-3"><label class="form-label" for="analysis-order-line">' . e(fn_t('compounding_purchase_order_line')) . '</label><select id="analysis-order-line" class="form-select" name="purchase_order_line_id">' . $purchaseLineOptions . '</select></div><div class="col-12 col-md-3"><label class="form-label" for="analysis-supplier">' . e(fn_t('compounding_supplier')) . '</label><input id="analysis-supplier" class="form-control" name="supplier_name"></div><div class="col-12 col-md-2"><label class="form-label" for="analysis-lot">' . e(fn_t('compounding_lot')) . '</label><input id="analysis-lot" class="form-control" name="supplier_lot_number"></div><div class="col-12 col-md-2"><label class="form-label" for="analysis-expiry">' . e(fn_t('compounding_expiry')) . '</label><input id="analysis-expiry" type="date" class="form-control" name="expires_on"></div>'
         . '<div class="col-6 col-md-2"><label class="form-label" for="analysis-strength">' . e(fn_t('compounding_strength')) . '</label><input id="analysis-strength" class="form-control" name="pot_strength" inputmode="decimal"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-strength-unit">' . e(fn_t('compounding_unit')) . '</label><input id="analysis-strength-unit" class="form-control" name="pot_strength_unit" placeholder="mg/g"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-conversion">' . e(fn_t('compounding_conversion')) . '</label><input id="analysis-conversion" class="form-control" name="pot_conversion_value" inputmode="decimal"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-conversion-unit">' . e(fn_t('compounding_unit')) . '</label><input id="analysis-conversion-unit" class="form-control" name="pot_conversion_unit" placeholder="eenheden/mg"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-density">' . e(fn_t('compounding_density')) . '</label><input id="analysis-density" class="form-control" name="density" inputmode="decimal"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-density-unit">' . e(fn_t('compounding_unit')) . '</label><input id="analysis-density-unit" class="form-control" name="density_unit" placeholder="g/ml"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-location">' . e(fn_t('compounding_location')) . '</label><input id="analysis-location" class="form-control" name="location_code"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-price">' . e(fn_t('compounding_purchase_price')) . '</label><input id="analysis-price" class="form-control" name="purchase_price" inputmode="decimal"></div><div class="col-12"><button class="btn btn-primary" type="submit">' . e(fn_t('compounding_register_save')) . '</button></div></form></div></div>';
     $content .= '<div class="card"><div class="card-header fw-semibold">' . e(fn_t('compounding_register_title')) . '</div><div class="table-responsive"><table class="table table-striped align-middle mb-0"><thead><tr><th>' . e(fn_t('compounding_pot_id')) . '</th><th>' . e(fn_t('compounding_material')) . '</th><th>' . e(fn_t('compounding_lot')) . '</th><th>' . e(fn_t('compounding_expiry')) . '</th><th>' . e(fn_t('compounding_location')) . '</th><th>' . e(fn_t('compounding_strength')) . '</th><th>' . e(fn_t('compounding_conversion')) . '</th><th></th></tr></thead><tbody>';
+    if ($analysisMaterialId > 0 && $analysisPots === []) {
+        $content .= '<tr><td colspan="8" class="text-secondary">' . e(fn_t('compounding_register_empty_for_material')) . '</td></tr>';
+    }
     foreach ($analysisPots as $pot) {
         $potStrength = $formatQuantity($pot['pot_strength'] ?? null);
         $potConversion = $formatQuantity($pot['pot_conversion_value'] ?? null);
@@ -1245,11 +1312,15 @@ if ($requestedProtocolId > 0 && $currentPreparation !== null) {
             $within = $planned > 0 && $actual > 0 && $unitsMatch && abs($actual-$planned)/$planned*100 <= (float) $toleranceValue;
             $colorClass = $actual > 0 ? ($within ? 'is-within-tolerance' : 'is-outside-tolerance') : '';
             $aaa = strtoupper(str_replace('_', ' ', trim((string) ($line['instruction_key'] ?? ''))));
-            $content .= '<tr><td><input id="line-id-' . (int) $line['id'] . '" type="hidden" name="line_id[]" value="' . (int) $line['id'] . '"><div class="d-flex align-items-start gap-2"><input id="line-order-' . (int) $line['id'] . '" type="number" class="form-control form-control-sm compounding-order-input" name="protocol_sort_order[]" value="' . (int) $line['_display_order'] . '" aria-label="' . e(fn_t('compounding_order')) . '"><strong class="pt-1">' . e((string) $line['ingredient_text']) . '</strong></div></td>'
+            $analysisUrl = 'company-compounding-analysis.php?raw_material_id=' . (int) ($line['raw_material_id'] ?? 0)
+                . '&material_name=' . rawurlencode((string) $line['ingredient_text'])
+                . '&return_protocol_id=' . $requestedProtocolId . '&return_line_id=' . (int) $line['id'];
+            $analysisIcon = '<a class="btn btn-sm btn-outline-secondary ms-auto p-1" href="' . e($analysisUrl) . '" title="' . e(fn_t('compounding_open_material_analysis')) . '" aria-label="' . e(fn_t('compounding_open_material_analysis')) . '" data-bs-toggle="tooltip" data-bs-placement="top"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h7l3 3v8H3zM10 2.5v3h3M5 8h6M5 10h6M5 12h4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"/></svg></a>';
+            $content .= '<tr><td><input id="line-id-' . (int) $line['id'] . '" type="hidden" name="line_id[]" value="' . (int) $line['id'] . '"><div class="d-flex align-items-center gap-2"><input id="line-order-' . (int) $line['id'] . '" type="number" class="form-control form-control-sm compounding-order-input" name="protocol_sort_order[]" value="' . (int) $line['_display_order'] . '" aria-label="' . e(fn_t('compounding_order')) . '"><strong class="pt-1 flex-grow-1">' . e((string) $line['ingredient_text']) . '</strong>' . $analysisIcon . '</div></td>'
                 . '<td>' . e($aaa !== '' ? $aaa : '—') . '</td>'
                 . '<td>' . e(trim(($formatQuantity($line['prescribed_quantity'] ?? null) ?: '—') . ' ' . (string) $line['prescribed_unit'])) . '</td>'
                 . '<td><div class="input-group input-group-sm compounding-quantity-group"><input type="number" step="0.001" id="protocol-quantity-' . (int) $line['id'] . '" class="form-control" name="protocol_quantity[]" value="' . e($formatQuantity($line['protocol_quantity'] ?? null)) . '" inputmode="decimal" data-protocol-quantity>' . $unitSelect('protocol-unit-' . (int) $line['id'], 'protocol_unit[]', (string) $line['protocol_unit']) . '</div></td>'
-                . '<td><div class="input-group input-group-sm compounding-pot-group"><span class="input-group-text">#</span><input id="weigh-pot-' . (int) $line['id'] . '" class="form-control" name="weighings[' . (int) $line['id'] . '][0][pot]" value="" inputmode="numeric" data-pot-check data-line-id="' . (int) $line['id'] . '" data-preparation-id="' . $requestedProtocolId . '" placeholder="' . e(fn_t('compounding_pot_id')) . '"><button class="btn btn-outline-secondary px-2" type="button" data-add-weighing="' . (int) $line['id'] . '" title="' . e(fn_t('compounding_add_pot_weighing')) . '" aria-label="' . e(fn_t('compounding_add_pot_weighing')) . '" data-bs-toggle="tooltip" data-bs-placement="top"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3.5h8l-.6 10H4.6L4 3.5ZM3 3.5h10M6 3.5V2h4v1.5M6.5 5.5v5m3-5v5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"/><path d="m2 14 12-12" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"/></svg></button></div><div data-extra-pot-list></div>' . ($line['pot_serial'] !== '' ? '<div class="small text-secondary mt-1">' . e(fn_t('compounding_saved_pot_ids')) . ': ' . e((string) $line['pot_serial']) . '</div>' : '') . '</td>'
+                . '<td><div class="input-group input-group-sm compounding-pot-group"><span class="input-group-text">#</span><input id="weigh-pot-' . (int) $line['id'] . '" class="form-control" name="weighings[' . (int) $line['id'] . '][0][pot]" value="' . ((($flashKey === 'pot_saved') && ((int) ($_GET['pot_line_id'] ?? 0) === (int) $line['id'])) ? e((string) (filter_var($_GET['pot_serial'] ?? null, FILTER_VALIDATE_INT) ?: '')) : '') . '" inputmode="numeric" data-pot-check data-line-id="' . (int) $line['id'] . '" data-preparation-id="' . $requestedProtocolId . '" placeholder="' . e(fn_t('compounding_pot_id')) . '"><button class="btn btn-outline-secondary px-2" type="button" data-add-weighing="' . (int) $line['id'] . '" title="' . e(fn_t('compounding_add_pot_weighing')) . '" aria-label="' . e(fn_t('compounding_add_pot_weighing')) . '" data-bs-toggle="tooltip" data-bs-placement="top"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3.5h8l-.6 10H4.6L4 3.5ZM3 3.5h10M6 3.5V2h4v1.5M6.5 5.5v5m3-5v5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"/><path d="m2 14 12-12" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"/></svg></button></div><div data-extra-pot-list></div>' . ($line['pot_serial'] !== '' ? '<div class="small text-secondary mt-1">' . e(fn_t('compounding_saved_pot_ids')) . ': ' . e((string) $line['pot_serial']) . '</div>' : '') . '</td>'
                 . '<td><div class="d-flex gap-2 flex-wrap ' . e($colorClass) . '" data-weighing-list data-tolerance="' . e($toleranceValue) . '"><div class="input-group input-group-sm compounding-quantity-group compounding-actual-quantity-group"><input type="number" step="0.001" id="weigh-amount-' . (int) $line['id'] . '" class="form-control" name="weighings[' . (int) $line['id'] . '][0][amount]" value="" inputmode="decimal" data-weighing-amount placeholder="' . e(fn_t('compounding_actual')) . '">' . $unitSelect('weigh-unit-' . (int) $line['id'], 'weighings[' . (int) $line['id'] . '][0][unit]', (string) $line['protocol_unit']) . '</div></div><div class="small mt-1" data-weighing-status>' . ($actual > 0 ? e(fn_t($within ? 'compounding_within_tolerance' : 'compounding_outside_tolerance')) . ' · ' . e($formatQuantity($line['actual_quantity']) . ' ' . (string) $line['actual_unit']) : '') . '</div></td></tr>';
         }
         $content .= '</tbody></table><div class="row g-2 align-items-end border rounded p-3 mx-0 mb-3"><div class="col-md-6">' . $materialsWidget('new-line-name', fn_t('compounding_add_excipient'), 'new_line_raw_material_id', 'new_line_name') . '</div><div class="col-md-6"><label class="form-label" for="new-line-quantity">' . e(fn_t('compounding_protocol_quantity')) . '</label><div class="input-group input-group-sm compounding-excipient-quantity-group"><input id="new-line-quantity" class="form-control compounding-quantity-input" type="number" step="0.001" name="new_line_quantity" inputmode="decimal">' . $unitSelect('new-line-unit', 'new_line_unit') . '<button class="btn btn-outline-primary" name="action" value="save_protocol" type="submit" title="' . e(fn_t('compounding_add_excipient')) . '" aria-label="' . e(fn_t('compounding_add_excipient')) . '">+</button></div></div></div><div class="d-flex gap-2 flex-wrap"><button class="btn btn-outline-primary" name="action" value="save_protocol">' . e(fn_t('compounding_save_protocol')) . '</button><button class="btn btn-primary" name="action" value="finalize">' . e(fn_t('compounding_validate_finalize')) . '</button></div></form>';
@@ -1439,6 +1510,9 @@ $content .= '</main><style>
       if(!result.found || !result.matches){pot.value="";pot.classList.add("is-invalid");window.alert(labels.wrongPot);pot.focus();}
       else pot.classList.add("is-valid");
     } catch {}
+  });
+  document.querySelectorAll("[data-pot-check]").forEach(pot => {
+    if(pot.value.trim()) pot.dispatchEvent(new FocusEvent("focusout",{bubbles:true}));
   });
   if(document.querySelector("[aria-modal=true]")) document.getElementById("patient-name")?.focus();
   const appendIngredientRow = () => {

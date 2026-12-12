@@ -339,6 +339,14 @@ against the ingredient when scanned, and the scan field comes before the
 actual-weight field. Selecting “Pot is leeg” adds another pot and weight pair
 for that ingredient.
 
+Each ingredient row also has an administrative icon aligned beside its
+description. It opens the company analysis register filtered to that chemical;
+the chemical search is prefilled. If no pot exists yet, the registration form
+is ready to add its first analysis entry, including a location code. Saving a
+pot opened from a protocol returns to that protocol and preloads and validates
+the new serial in the corresponding Pot-ID field. All return links and queries
+are checked against the current company and editable preparation.
+
 In the protocol table, quantity inputs are about half their former width and
 unit selectors stay compact but wide enough to show short codes such as `mg`,
 `gr`, `ml` and `IE`. Actual-weight inputs have extra room for decimal digits.
