@@ -339,6 +339,14 @@ against the ingredient when scanned, and the scan field comes before the
 actual-weight field. Selecting “Pot is leeg” adds another pot and weight pair
 for that ingredient.
 
+In the protocol table, quantity inputs are about half their former width and
+unit selectors stay compact for short codes such as `mg`, `gr`, `ml` and `IE`.
+Pot-ID inputs are also about half their former width, with the “Pot is leeg”
+action shown as an icon button beside the field. Ingredient order remains editable in a compact number field
+beside its description. An excipient is searched in the same chemical catalog
+as a prescribed ingredient; when saved, it is linked to its catalog material
+when available and inserted at the top of the protocol table.
+
 When a new preparation is started from the dispensing screen with F9, closing
 its modal returns to `dispense.php`, preserving the active dispensing status
 and selected patient when available.
