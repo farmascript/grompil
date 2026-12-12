@@ -340,12 +340,17 @@ actual-weight field. Selecting “Pot is leeg” adds another pot and weight pai
 for that ingredient.
 
 In the protocol table, quantity inputs are about half their former width and
-unit selectors stay compact for short codes such as `mg`, `gr`, `ml` and `IE`.
+unit selectors stay compact but wide enough to show short codes such as `mg`,
+`gr`, `ml` and `IE`. Actual-weight inputs have extra room for decimal digits.
 Pot-ID inputs are also about half their former width, with the “Pot is leeg”
 action shown as an icon button beside the field. Ingredient order remains editable in a compact number field
 beside its description. An excipient is searched in the same chemical catalog
 as a prescribed ingredient; when saved, it is linked to its catalog material
-when available and inserted at the top of the protocol table.
+when available and inserted at the top of the protocol table. The adjacent `+`
+button adds the selected excipient. The protocol table shows each line's `AAA`
+instruction before the prescribed quantity. The exact prescription copy places
+the instruction after its ingredient and before its quantity, separates
+ingredients with semicolons and ends with a period.
 
 When a new preparation is started from the dispensing screen with F9, closing
 its modal returns to `dispense.php`, preserving the active dispensing status
