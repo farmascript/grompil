@@ -138,17 +138,17 @@ $makeAnalysisLabelPdf = static function (array $label) use ($pdfEscape): string 
     };
     $number = '#' . (int) ($label['serial_number'] ?? 0);
     $material = trim((string) ($label['preferred_name_nl'] ?? ''));
-    $write($number, 8, 76, 15, true);
-    $materialLines = explode("\n", wordwrap($material, 40, "\n", true));
+    $write($number, 16, 73, 18, true);
+    $materialLines = explode("\n", wordwrap($material, 27, "\n", true));
     foreach (array_slice($materialLines, 0, 3) as $index => $line) {
-        $write($line, 72, 88 - (10 * $index), 8.5, true);
+        $write($line, 78, 89 - (14 * $index), 11, true);
     }
     $lot = trim((string) ($label['supplier_lot_number'] ?? ''));
     $expiry = trim((string) ($label['expires_on'] ?? ''));
     $location = trim((string) ($label['location_code'] ?? '')) ?: '—';
-    $write('Lotnummer: ' . ($lot !== '' ? $lot : '—'), 8, 35, 7.5);
-    $write('Vervaldatum: ' . ($expiry !== '' ? $expiry : '—'), 132, 35, 7.5);
-    $write('Locatiecode: ' . $location, 8, 20, 7.5);
+    $write('Lotnummer: ' . ($lot !== '' ? $lot : '—'), 16, 40, 9.5);
+    $write('Vervaldatum: ' . ($expiry !== '' ? $expiry : '—'), 16, 26, 9.5);
+    $write('Locatiecode: ' . $location, 16, 12, 9.5);
     $content = implode("\n", $commands);
     $objects = [
         1 => '<< /Type /Catalog /Pages 2 0 R >>',
