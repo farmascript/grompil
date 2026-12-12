@@ -891,6 +891,7 @@
 - De QZ-labelafdruk gebruikt nu een 300-dpi PNG-afbeelding van exact 89 × 36 mm in plaats van HTML-pixelrendering. Daarmee vermijden we verschillen in de HTML-renderer van QZ Tray. De browserafdruk blijft beschikbaar. Versie verhoogd naar `0.18.260`.
 - De certificaat- en sleutelbestandslocaties voor QZ Tray kunnen nu per deployment in `settings_local.php` worden ingesteld; PHP-FPM-omgevingsvariabelen blijven als fallback werken. De sleutelinhoud blijft buiten de webroot. Versie verhoogd naar `0.18.261`.
 - De QZ-serverhandtekening verwerkt nu de SHA-256-hash die QZ Tray aanbiedt (in plaats van die als JSON te interpreteren). De printerzoekactie en printopdracht kunnen daardoor worden ondertekend; foutstatussen uit de ondertekeningsendpoint worden duidelijker getoond. Versie verhoogd naar `0.18.262`.
+- De QZ-client gebruikt nu expliciet SHA512, gelijk aan de serverhandtekening. De QZ-client stond standaard op SHA1, wat verificatiemeldingen en afwijzing van printopdrachten kon veroorzaken. Versie verhoogd naar `0.18.263`.
 
 ### Volgende stap
 

@@ -29,6 +29,7 @@
   const installSigning = (qz) => {
     if (qz.__grompilSigningInstalled) return;
     if (text.signed === 'true') {
+      qz.security.setSignatureAlgorithm('SHA512');
       qz.security.setCertificatePromise((resolve, reject) => {
         fetch(text.certificateUrl, { credentials: 'same-origin', cache: 'no-store' })
           .then((response) => response.ok ? response.text() : Promise.reject(new Error(text.printerFailed)))
