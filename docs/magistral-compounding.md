@@ -6,6 +6,10 @@ This document records the design principles and implementation sequence for
 magistral preparations in Grompil. Keep it current as decisions are made and
 modules are implemented.
 
+The analysis-register label can be sent directly to a locally assigned printer
+through QZ Tray. See [local printing setup](local-printing-qz-tray.md) for
+workstation installation, printer assignments, and signing configuration.
+
 ## Design principles
 
 1. **Build a small usable core, then extend it.** Each phase should deliver a

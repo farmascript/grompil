@@ -24,6 +24,7 @@ require_once GROMPIL_ROOT . '/includes/dispensing_shortcuts.php';
 require_once GROMPIL_ROOT . '/includes/dispensing_sessions.php';
 require_once GROMPIL_ROOT . '/includes/dispensing_receipt.php';
 require_once GROMPIL_ROOT . '/includes/dispensing_history.php';
+require_once GROMPIL_ROOT . '/includes/qz_printing.php';
 $currentUser = require_login();
 $company = require_company_context($currentUser);
 if ($company === null || !grompil_can_access_module('dispense.php', $currentUser, $company)) {
@@ -1478,6 +1479,7 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     '_dispense_orders_navigation_html' => $companyOrdersNavigationHtml,
     '_dispense_deliveries_navigation_html' => $companyDeliveriesNavigationHtml,
     '_dispense_alert_html' => $messageHtml,
+    '_dispense_qz_printing_html' => grompil_qz_printing_widget(),
     '_dispense_patient_actions_html' => $addPatientButtonHtml,
     '_dispense_patient_panel_html' => $patientPanelHtml,
 ]);

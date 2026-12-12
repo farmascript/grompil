@@ -62,10 +62,9 @@
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
         <div class="modal-header"><h2 class="modal-title fs-5" id="dispensingReceiptModalLabel">@dispense_receipt_title@</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@close@"></button></div>
         <div class="modal-body p-0"><div class="alert alert-danger m-3 d-none" role="alert" data-receipt-error></div><iframe class="dispensing-receipt-frame" title="@dispense_receipt_title@" data-receipt-frame></iframe></div>
-        <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">@dispense_receipt_cancel@</button><button class="btn btn-primary" type="button" data-receipt-confirm disabled>@dispense_receipt_confirm@</button></div>
+        <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">@dispense_receipt_cancel@</button>@_dispense_qz_printing_html@<button class="btn btn-outline-primary" type="button" data-qz-print="dispensing_receipt" data-receipt-direct-print>@qz_print_receipt_direct@</button><button class="btn btn-primary" type="button" data-receipt-confirm disabled>@dispense_receipt_confirm@</button></div>
     </div></div>
 </div>
-
 <div class="modal fade" id="dispensingProductLocationsModal" tabindex="-1" aria-labelledby="dispensingProductLocationsModalLabel" aria-hidden="true"
      data-company-product-location-modal data-endpoint="@dispense_company_product_location_endpoint@" data-manage="@dispense_company_product_location_manage@"
      data-label-code="@dispense_company_product_location_code@" data-label-description="@dispense_company_product_location_description@"

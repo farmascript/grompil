@@ -885,6 +885,7 @@
 - Voorgeschreven bestanddelen en hulpstoffen staan nu in afzonderlijke groepen. Hulpstoffen verschijnen onderaan onder een scheidingslijn en krijgen hun eigen nummering vanaf 1; zonder hulpstoffen staat er `0. geen`. Bij opslaan wordt de volgorde binnen elke groep afzonderlijk bewaard. Geen migratie nodig; versie verhoogd naar `0.18.247`.
 - Een weging zonder pot-ID wordt nu als gerichte validatiefout op de geopende protocolpagina gemeld. Een ongeldige hoeveelheid wordt eveneens als invoerfout afgehandeld in plaats van als algemene aanvraagfout. Geen migratie nodig; versie verhoogd naar `0.18.248`.
 - De afdrukinhoud van een analyseregisteretiket blijft nu binnen 88,5 × 35,5 mm op de 89 × 36 mm DYMO 99012-pagina. De inhoud wordt linksboven vastgezet en de afdrukpagina knipt eventuele browser-/driver-overloop af, om een extra blanco etiket door afronding te voorkomen. Rechtstreeks stil afdrukken is niet toegevoegd: standaard browserafdruk vereist bevestiging; stil afdrukken vergt een beheerde kioskconfiguratie of lokale printerbrug. Geen migratie nodig; versie verhoogd naar `0.18.256`.
+- QZ Tray 2.3.0 is toegevoegd als lokale printerbrug. Printers worden per browser en website-origin toegewezen voor kastickets en analyseregisteretiketten; beide schermen bieden rechtstreeks afdrukken, met browserafdruk als alternatief voor analyselabels. Server-side ondertekening gebruikt certificaat- en sleutelbestanden buiten de webroot. Geen migratie nodig; versie verhoogd naar `0.18.257`.
 
 ### Volgende stap
 

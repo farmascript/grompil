@@ -1,0 +1,6 @@
+.qz-printing{display:inline-flex;align-items:center;flex-wrap:wrap;gap:.35rem}
+.qz-print-dialog{width:min(34rem,calc(100vw - 2rem));max-width:none;border:0;border-radius:.65rem;padding:0;box-shadow:0 1rem 3rem #0004;color:var(--bs-body-color,#212529)}
+.qz-print-dialog::backdrop{background:#0008}
+.qz-print-dialog__form{padding:1.25rem}
+.qz-print-dialog__header{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1rem}
+.qz-print-dialog__header h2{font-size:1.15rem;margin:0}

@@ -347,6 +347,7 @@
     const receiptFrame = document.querySelector('[data-receipt-frame]');
     const receiptError = document.querySelector('[data-receipt-error]');
     const receiptConfirmButton = document.querySelector('[data-receipt-confirm]');
+    const receiptDirectPrintButton = document.querySelector('[data-receipt-direct-print]');
     const discardModalElement = document.getElementById('dispensingDiscardConfirmModal');
     const discardConfirmButton = document.querySelector('[data-discard-confirm]');
     const discardError = document.querySelector('[data-discard-error]');
@@ -3314,6 +3315,7 @@
         try {
             await sessionReady;
             const result = await sessionRequest('receipt_preview');
+            if (receiptDirectPrintButton) receiptDirectPrintButton.dataset.pdfBase64 = String(result.pdf_base64 || '');
             if (receiptError) {
                 receiptError.classList.add('d-none');
                 receiptError.textContent = '';

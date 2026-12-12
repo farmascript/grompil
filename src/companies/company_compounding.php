@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 require GROMPIL_ROOT . '/includes/bootstrap.php';
 require_once GROMPIL_ROOT . '/includes/compounding_products.php';
+require_once GROMPIL_ROOT . '/includes/qz_printing.php';
 
 $user = require_login();
 $company = require_company_context($user);
@@ -418,16 +419,18 @@ if (isset($_GET['label'])) {
                 .detail strong{font-weight:700}
                 @media print{
                     html,body{width:89mm;height:36mm;min-height:0;max-height:36mm;margin:0;padding:0;overflow:hidden!important;background:#fff}
-                    .print-help,.print-button{display:none!important}
+                    .print-help,.print-button,.qz-printing{display:none!important}
                     .label{position:absolute;inset:0 auto auto 0;width:88.5mm;height:35.5mm;margin:0;border:0;padding:2mm 3mm;break-inside:avoid;page-break-inside:avoid}
                 }
             </style></head><body>'
             . '<p class="print-help">' . e(fn_t('compounding_label_print_setup')) . '</p>'
-            . '<main class="label"><header class="label-head"><div class="number">#' . (int) $label['serial_number'] . '</div><div class="material">' . e((string) $label['preferred_name_nl']) . '</div></header>'
+            . '<main class="label" data-qz-analysis-label><header class="label-head"><div class="number">#' . (int) $label['serial_number'] . '</div><div class="material">' . e((string) $label['preferred_name_nl']) . '</div></header>'
             . '<div class="details"><div class="detail"><strong>' . e(fn_t('compounding_lot')) . ':</strong> ' . e((string) $label['supplier_lot_number']) . '</div>'
             . '<div class="detail"><strong>' . e(fn_t('compounding_expiry')) . ':</strong> ' . e((string) ($label['expires_on'] ?? '—')) . '</div>'
             . '<div class="detail"><strong>' . e(fn_t('compounding_location')) . ':</strong> ' . e((string) ($label['location_code'] ?: '—')) . '</div></div></main>'
-            . '<button class="print-button" type="button" onclick="window.print()">' . e(fn_t('compounding_print_label')) . '</button></body></html>';
+            . '<button class="print-button" type="button" data-qz-print="analysis_label">' . e(fn_t('qz_print_label_direct')) . '</button>'
+            . '<button class="print-button" type="button" onclick="window.print()">' . e(fn_t('compounding_print_label')) . '</button>'
+            . grompil_qz_printing_widget() . '</body></html>';
     } catch (GrompilDatabaseQueryException) {
         grompil_show_error(503, 72011, fn_t('compounding_unavailable'), 'Magistrale module niet beschikbaar');
     }
