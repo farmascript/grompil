@@ -888,6 +888,7 @@
 - QZ Tray 2.3.0 is toegevoegd als lokale printerbrug. Printers worden per browser en website-origin toegewezen voor kastickets en analyseregisteretiketten; beide schermen bieden rechtstreeks afdrukken, met browserafdruk als alternatief voor analyselabels. Server-side ondertekening gebruikt certificaat- en sleutelbestanden buiten de webroot. Geen migratie nodig; versie verhoogd naar `0.18.257`.
 - De QZ-printerinstellingen zijn zelfstandig vormgegeven, zodat ze ook op de losse etiketpagina leesbaar zijn. Die pagina toont alleen de keuze voor de analyselabelprinter en benoemt die expliciet. Versie verhoogd naar `0.18.258`.
 - De QZ HTML-labelafdruk gaf per ongeluk de millimeterwaarden als inches door aan de renderer, wat meerdere lege pagina's/etiketten kon veroorzaken. De renderafmetingen worden nu omgerekend naar inches; het ingestelde printerpapier blijft 89 × 36 mm. Versie verhoogd naar `0.18.259`.
+- De QZ-labelafdruk gebruikt nu een 300-dpi PNG-afbeelding van exact 89 × 36 mm in plaats van HTML-pixelrendering. Daarmee vermijden we verschillen in de HTML-renderer van QZ Tray. De browserafdruk blijft beschikbaar. Versie verhoogd naar `0.18.260`.
 
 ### Volgende stap
 

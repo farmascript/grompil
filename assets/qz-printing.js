@@ -105,25 +105,81 @@
     await qz.print(config, [{ type: 'pixel', format: 'pdf', flavor: 'base64', data: base64 }]);
   };
 
+  const analysisLabelPng = (label) => {
+    const dpi = 300;
+    const pxPerMm = dpi / 25.4;
+    const mm = (value) => value * pxPerMm;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(mm(89));
+    canvas.height = Math.round(mm(36));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error(text.printerFailed);
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = '#111';
+    context.textBaseline = 'alphabetic';
+
+    const wrap = (value, maxWidth, font, maxLines = 2) => {
+      context.font = font;
+      const words = String(value || '').trim().split(/\s+/).filter(Boolean);
+      const lines = [];
+      let line = '';
+      words.forEach((word) => {
+        const candidate = line ? `${line} ${word}` : word;
+        if (context.measureText(candidate).width <= maxWidth || !line) {
+          line = candidate;
+        } else {
+          lines.push(line);
+          line = word;
+        }
+      });
+      if (line) lines.push(line);
+      return lines.slice(0, maxLines);
+    };
+    const drawWrapped = (value, x, baseline, maxWidth, font, lineHeight, maxLines = 2) => {
+      context.font = font;
+      wrap(value, maxWidth, font, maxLines).forEach((line, index) => {
+        context.fillText(line, x, baseline + index * lineHeight, maxWidth);
+      });
+    };
+
+    const paddingX = mm(3);
+    const paddingTop = mm(2);
+    const nameX = paddingX + mm(22);
+    const nameWidth = canvas.width - nameX - paddingX;
+    const number = label.querySelector('.number')?.textContent || '';
+    const material = label.querySelector('.material')?.textContent || '';
+    context.font = `700 ${Math.round(16 * dpi / 72)}px Arial, sans-serif`;
+    context.fillText(number, paddingX, paddingTop + Math.round(16 * dpi / 72), mm(20));
+    drawWrapped(material, nameX, paddingTop + Math.round(9 * dpi / 72), nameWidth,
+      `700 ${Math.round(9 * dpi / 72)}px Arial, sans-serif`, Math.round(9 * dpi / 72 * 1.08), 3);
+
+    const details = Array.from(label.querySelectorAll('.detail')).map((item) => item.textContent.trim());
+    const detailFontSize = Math.round(7.5 * dpi / 72);
+    const detailFont = `${detailFontSize}px Arial, sans-serif`;
+    const detailY = mm(20);
+    const detailLineHeight = Math.round(detailFontSize * 1.15);
+    const columnGap = mm(5);
+    const columnWidth = (canvas.width - 2 * paddingX - columnGap) / 2;
+    drawWrapped(details[0] || '', paddingX, detailY, columnWidth, detailFont, detailLineHeight);
+    drawWrapped(details[1] || '', paddingX + columnWidth + columnGap, detailY, columnWidth, detailFont, detailLineHeight);
+    drawWrapped(details[2] || '', paddingX, detailY + mm(5), canvas.width - 2 * paddingX, detailFont, detailLineHeight);
+    return canvas.toDataURL('image/png').split(',')[1];
+  };
+
   const printAnalysisLabel = async () => {
     const printer = assignedPrinter('analysis_label');
     if (!printer) throw new Error(text.printerNotSelected);
     const qz = await connect();
     const label = document.querySelector('[data-qz-analysis-label]');
     if (!label) throw new Error(text.printerFailed);
-    const labelStyle = `@page{size:89mm 36mm;margin:0}*{box-sizing:border-box}html,body{width:89mm;height:36mm;margin:0;padding:0;overflow:hidden;background:#fff;font:14px Arial,sans-serif;color:#111}.label{position:relative;width:88.5mm;height:35.5mm;padding:2mm 3mm;border:0;display:flex;flex-direction:column;gap:1.5mm;overflow:hidden}.label-head{display:flex;gap:2mm;align-items:flex-start;min-height:12mm}.number{font-size:16pt;line-height:1;font-weight:700;white-space:nowrap;width:20mm;flex:none}.material{font-size:9pt;line-height:1.08;font-weight:700;overflow-wrap:anywhere;max-height:12mm;overflow:hidden}.details{display:grid;grid-template-columns:1fr 1fr;gap:1mm 3mm;font-size:7.5pt;line-height:1.1}.detail{min-width:0;overflow-wrap:anywhere}.detail strong{font-weight:700}`;
-    const html = `<!doctype html><html><head><meta charset="utf-8"><style>${labelStyle}</style></head><body>${label.outerHTML}</body></html>`;
+    const pngBase64 = analysisLabelPng(label);
     const config = qz.configs.create(printer, {
-      jobName: text.printerAnalysis || 'Grompil analysis label', units: 'mm',
-      size: { width: 89, height: 36 }, orientation: 'landscape', margins: 0, scaleContent: false,
+      jobName: text.printerAnalysis || 'Grompil analysis label', units: 'in',
+      size: { width: 89 / 25.4, height: 36 / 25.4 }, orientation: 'landscape',
+      margins: 0, scaleContent: true, colorType: 'grayscale', interpolation: 'nearest-neighbor',
     });
-    // QZ's per-document HTML pageWidth/pageHeight options are in inches,
-    // even though the printer config above uses millimetres. Passing 89/36
-    // here made the renderer paginate an oversized page across blank labels.
-    await qz.print(config, [{
-      type: 'pixel', format: 'html', flavor: 'plain', data: html,
-      options: { pageWidth: 89 / 25.4, pageHeight: 36 / 25.4 },
-    }]);
+    await qz.print(config, [{ type: 'pixel', format: 'image', flavor: 'base64', data: pngBase64 }]);
   };
 
   document.querySelectorAll('[data-qz-print]').forEach((button) => {
