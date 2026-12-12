@@ -186,7 +186,10 @@
       // to the label's short edge. Force the 99012 page orientation explicitly.
       orientation: 'landscape',
       size: { width: 89 / 25.4, height: 36 / 25.4 },
-      margins: 0, scaleContent: true, colorType: 'grayscale', interpolation: 'nearest-neighbor',
+      // The PNG is already laid out at 300 dpi and exact label dimensions;
+      // automatic fitting against the driver's rotated media can shrink it away.
+      density: 300, margins: 0, scaleContent: false,
+      colorType: 'grayscale', interpolation: 'nearest-neighbor',
     });
     await qz.print(config, [{ type: 'pixel', format: 'image', flavor: 'base64', data: pngBase64 }]);
   };

@@ -904,3 +904,4 @@
 - Valideer de volledige functietoetsbalk op een tablet met alleen touchscreen en op een desktop met toetsenbord. Controleer daarbij alle drie de lagen, openen van URLs in dezelfde/nieuwe tab en dat een toegangsbeperkte modulepagina haar eigen controle blijft toepassen.
 
 - QZ Tray stuurde het 89 × 36 mm analyselabel zonder expliciete oriëntatie als portrait naar de DYMO-driver, waardoor de inhoud microscopisch op de korte zijde belandde. De printconfig forceert nu `landscape` naast het 99012-papierformaat. Versie verhoogd naar `0.18.265`.
+- De DYMO-driver bleef het analyselabel leeg afdrukken met automatische inhoudsschaling. De QZ-config gebruikt nu de native 300 dpi van het PNG-label en schakelt automatisch schalen uit, zodat de afbeelding op ware grootte naar het liggende 99012-formaat gaat. Versie verhoogd naar `0.18.266`.
