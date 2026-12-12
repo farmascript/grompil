@@ -117,7 +117,13 @@
       jobName: text.printerAnalysis || 'Grompil analysis label', units: 'mm',
       size: { width: 89, height: 36 }, orientation: 'landscape', margins: 0, scaleContent: false,
     });
-    await qz.print(config, [{ type: 'pixel', format: 'html', flavor: 'plain', data: html, options: { pageWidth: 89, pageHeight: 36 } }]);
+    // QZ's per-document HTML pageWidth/pageHeight options are in inches,
+    // even though the printer config above uses millimetres. Passing 89/36
+    // here made the renderer paginate an oversized page across blank labels.
+    await qz.print(config, [{
+      type: 'pixel', format: 'html', flavor: 'plain', data: html,
+      options: { pageWidth: 89 / 25.4, pageHeight: 36 / 25.4 },
+    }]);
   };
 
   document.querySelectorAll('[data-qz-print]').forEach((button) => {
