@@ -182,7 +182,9 @@
     const pngBase64 = analysisLabelPng(label);
     const config = qz.configs.create(printer, {
       jobName: text.printerAnalysis || 'Grompil analysis label', units: 'in',
-      size: { width: 89 / 25.4, height: 36 / 25.4 }, orientation: 'landscape',
+      // The explicit landscape flag can rotate a custom DYMO media size twice;
+      // width > height already defines this 99012 label as landscape.
+      size: { width: 89 / 25.4, height: 36 / 25.4 },
       margins: 0, scaleContent: true, colorType: 'grayscale', interpolation: 'nearest-neighbor',
     });
     await qz.print(config, [{ type: 'pixel', format: 'image', flavor: 'base64', data: pngBase64 }]);

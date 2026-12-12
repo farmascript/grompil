@@ -892,6 +892,7 @@
 - De certificaat- en sleutelbestandslocaties voor QZ Tray kunnen nu per deployment in `settings_local.php` worden ingesteld; PHP-FPM-omgevingsvariabelen blijven als fallback werken. De sleutelinhoud blijft buiten de webroot. Versie verhoogd naar `0.18.261`.
 - De QZ-serverhandtekening verwerkt nu de SHA-256-hash die QZ Tray aanbiedt (in plaats van die als JSON te interpreteren). De printerzoekactie en printopdracht kunnen daardoor worden ondertekend; foutstatussen uit de ondertekeningsendpoint worden duidelijker getoond. Versie verhoogd naar `0.18.262`.
 - De QZ-client gebruikt nu expliciet SHA512, gelijk aan de serverhandtekening. De QZ-client stond standaard op SHA1, wat verificatiemeldingen en afwijzing van printopdrachten kon veroorzaken. Versie verhoogd naar `0.18.263`.
+- De DYMO-QZ-labelconfig geeft de 89 × 36 mm papiermaat nu zonder extra `landscape`-rotatie door; de verhouding van de maat bepaalt de oriëntatie. Dit voorkomt dubbele rotatie door de driver. Versie verhoogd naar `0.18.264`.
 
 ### Volgende stap
 
