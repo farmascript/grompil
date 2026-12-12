@@ -143,7 +143,7 @@ $makeAnalysisLabelPdf = static function (array $label) use ($pdfEscape): string 
     };
     $number = '#' . (int) ($label['serial_number'] ?? 0);
     $material = trim((string) ($label['preferred_name_nl'] ?? ''));
-    $write($number, 28, 78, 23, true);
+    $write($number, 22, 78, 23, true);
     $materialLines = explode("\n", wordwrap($material, 18, "\n", true));
     foreach (array_slice($materialLines, 0, 3) as $index => $line) {
         $write($line, 86, 90 - (16 * $index), 15, true);
@@ -152,11 +152,11 @@ $makeAnalysisLabelPdf = static function (array $label) use ($pdfEscape): string 
     $expiry = trim((string) ($label['expires_on'] ?? ''));
     $location = trim((string) ($label['location_code'] ?? '')) ?: '—';
     $synonyms = trim((string) ($label['synonyms'] ?? ''));
-    $write('Lotnummer: ' . ($lot !== '' ? $lot : '—'), 28, 45, 11.5);
-    $write('Vervaldatum: ' . ($expiry !== '' ? $expiry : '—'), 28, 33, 11.5);
-    $write('Locatiecode: ' . $location, 28, 21, 11.5);
+    $write('Lotnummer: ' . ($lot !== '' ? $lot : '—'), 22, 45, 11.5);
+    $write('Vervaldatum: ' . ($expiry !== '' ? $expiry : '—'), 22, 33, 11.5);
+    $write('Locatiecode: ' . $location, 22, 21, 11.5);
     if ($synonyms !== '') {
-        $write(fn_t('compounding_label_synonyms') . ': ' . $synonyms, 28, 9, 11.5, false, $pageWidth - 44);
+        $write(fn_t('compounding_label_synonyms') . ': ' . $synonyms, 22, 9, 11.5, false, $pageWidth - 38);
     }
     $content = implode("\n", $commands);
     $objects = [
