@@ -171,6 +171,13 @@ tolerantie wordt het rood. De apotheker beslist over correctie, eventuele
 toelichting en validatie van afwijkingen. Ook balansnauwkeurigheid,
 afronding, verlies en overmaat horen bij die professionele beoordeling.
 
+Hoeveelheidsvelden voor protocol- en weegwaarden mogen compact blijven. Een
+eenheid is een korte aanduiding (zoals `mg`, `gr`, `ml` of `IE`) en vraagt
+maximaal enkele tekens breedte; de bijbehorende eenheidskeuze hoort daarom
+zichtbaar smaller te zijn dan het numerieke hoeveelheidsveld. Toon
+hoeveelheden in de schermen met maximaal drie decimalen; de opgeslagen
+rekenwaarde blijft ongewijzigd.
+
 1.6 Etiketten
 
 De wens omvat twee etiketten:

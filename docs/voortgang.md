@@ -874,6 +874,7 @@
 - De recente magistrale bereidingen tonen nu de lokale invoerdatum en het acroniem van de invoerder. De M-code opent de detailsweergave weer via de normale paginalink. Beheerders kunnen een bereiding met bevestiging verwijderen; gekoppelde wegingen, gebeurtenissen, lijnen en het bijbehorende protocol-PDF worden verwijderd. Geen databasemigratie nodig; versie verhoogd naar `0.18.241`.
 - De hoeveelheden in de alleen-lezen detailmodal worden nu, net als in protocol en uitvoering, op maximaal drie decimalen afgerond weergegeven. Versie verhoogd naar `0.18.242`.
 - Dezelfde weergaveregel geldt nu ook voor de protocol-PDF, ontvangen hoeveelheden bij de analyseregisterselectie en sterkte-, conversie- en dichtheidswaarden in het analyseregister. Rekenwaarden blijven ongewijzigd in de database. Geen migratie nodig; versie verhoogd naar `0.18.243`.
+- De protocolhoeveelheidsvelden zijn compacter gemaakt en eenhedenkeuzes hebben een vaste smalle breedte voor korte codes zoals `mg`, `gr`, `ml` en `IE`. Werkelijk gewogen hoeveelheden kleuren geel binnen de bedrijfstolerantie en rood erbuiten; de kleur reageert ook direct op wijzigingen van de weging of protocolhoeveelheid. Geen migratie nodig; versie verhoogd naar `0.18.244`.
 
 ### Volgende stap
 
