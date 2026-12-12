@@ -1634,6 +1634,7 @@ $arrSubst = array (
   'compounding_read_only_details' => 'Alleen-lezen details',
   'compounding_no_packaging' => 'Geen verpakking selecteren',
   'compounding_print_label' => 'Etiket afdrukken',
+  'compounding_label_print_setup' => 'Kies de DYMO LabelWriter 450 en etiket 99012 (89 × 36 mm). Gebruik schaal 100% en schakel kop- en voetteksten uit.',
   'compounding_mark_empty' => 'Pot is leeg',
   'compounding_saved_pot_ids' => 'Eerder gebruikte potten',
   'compounding_conversion' => 'Omzetting',

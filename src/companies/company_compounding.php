@@ -403,11 +403,31 @@ if (isset($_GET['label'])) {
         $label = pg_fetch_assoc($labelResult) ?: null;
         if ($label === null) grompil_show_error(404, 22826, fn_t('compounding_pdf_unavailable'), 'Etiket niet beschikbaar');
         header('Content-Type: text/html; charset=utf-8');
-        echo '<!doctype html><html lang="nl"><meta charset="utf-8"><title>' . e(fn_t('compounding_pot_id')) . '</title>'
-            . '<style>body{font:16px sans-serif;margin:2rem}.label{border:2px solid #222;padding:1rem;max-width:18rem}.number{font-size:2rem;font-weight:bold}@media print{button{display:none}body{margin:0}}</style>'
-            . '<div class="label"><div class="number">#' . (int) $label['serial_number'] . '</div><strong>' . e((string) $label['preferred_name_nl']) . '</strong>'
-            . '<div>' . e(fn_t('compounding_lot')) . ': ' . e((string) $label['supplier_lot_number']) . '</div><div>' . e(fn_t('compounding_expiry')) . ': ' . e((string) ($label['expires_on'] ?? '—')) . '</div>'
-            . '<div>' . e(fn_t('compounding_location')) . ': ' . e((string) $label['location_code']) . '</div></div><button onclick="window.print()">' . e(fn_t('compounding_print_label')) . '</button></html>';
+        echo '<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . e(fn_t('compounding_pot_id')) . ' #' . (int) $label['serial_number'] . '</title>'
+            . '<style>
+                @page{size:89mm 36mm;margin:0}
+                *{box-sizing:border-box}
+                body{font:14px Arial,sans-serif;color:#111;margin:1.5rem;background:#f3f4f6}
+                .print-help{margin:0 0 1rem;color:#374151;font-size:14px}
+                .label{width:89mm;height:36mm;padding:2mm 3mm;background:#fff;border:1px solid #aaa;display:flex;flex-direction:column;gap:1.5mm;overflow:hidden}
+                .label-head{display:grid;grid-template-columns:20mm 1fr;gap:2mm;align-items:start;min-height:12mm}
+                .number{font-size:16pt;line-height:1;font-weight:700;white-space:nowrap}
+                .material{font-size:9pt;line-height:1.08;font-weight:700;overflow-wrap:anywhere;max-height:12mm;overflow:hidden}
+                .details{display:grid;grid-template-columns:1fr 1fr;gap:1mm 3mm;font-size:7.5pt;line-height:1.1}
+                .detail{min-width:0;overflow-wrap:anywhere}
+                .detail strong{font-weight:700}
+                @media print{
+                    html,body{width:89mm;height:36mm;margin:0;padding:0;background:#fff}
+                    .print-help,.print-button{display:none!important}
+                    .label{width:89mm;height:36mm;margin:0;border:0;padding:2mm 3mm}
+                }
+            </style></head><body>'
+            . '<p class="print-help">' . e(fn_t('compounding_label_print_setup')) . '</p>'
+            . '<main class="label"><header class="label-head"><div class="number">#' . (int) $label['serial_number'] . '</div><div class="material">' . e((string) $label['preferred_name_nl']) . '</div></header>'
+            . '<div class="details"><div class="detail"><strong>' . e(fn_t('compounding_lot')) . ':</strong> ' . e((string) $label['supplier_lot_number']) . '</div>'
+            . '<div class="detail"><strong>' . e(fn_t('compounding_expiry')) . ':</strong> ' . e((string) ($label['expires_on'] ?? '—')) . '</div>'
+            . '<div class="detail"><strong>' . e(fn_t('compounding_location')) . ':</strong> ' . e((string) ($label['location_code'] ?: '—')) . '</div></div></main>'
+            . '<button class="print-button" type="button" onclick="window.print()">' . e(fn_t('compounding_print_label')) . '</button></body></html>';
     } catch (GrompilDatabaseQueryException) {
         grompil_show_error(503, 72011, fn_t('compounding_unavailable'), 'Magistrale module niet beschikbaar');
     }
