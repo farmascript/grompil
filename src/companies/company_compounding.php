@@ -795,10 +795,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$preparationId || $preparationId < 1) redirect($baseUrl . '?result=invalid');
         if (in_array($action, ['save_protocol', 'finalize'], true)) {
             $statusResult = db_query_params('company_compounding.preparation_editable',
-                'SELECT id, status, preparation_type, code_body, m_code, patient_name_snapshot, prescriber_name_snapshot,
-                        prescribed_copy, posology_text, galenic_form, galenic_quantity, galenic_unit,
-                        packaging_description_snapshot, packaging_price_snapshot
-                 FROM dt_company_compounding_preparations WHERE company_id=$1 AND id=$2', [$companyId, $preparationId]);
+                'SELECT preparation.id, preparation.status, preparation.preparation_type, preparation.code_body,
+                        preparation.m_code, preparation.patient_name_snapshot, preparation.prescriber_name_snapshot,
+                        preparation.prescribed_copy, preparation.posology_text, preparation.galenic_form,
+                        preparation.galenic_quantity, preparation.galenic_unit,
+                        preparation.packaging_description_snapshot, preparation.packaging_price_snapshot,
+                        preparation.created_by_user_code, preparation.protocol_by_user_code,
+                        preparation.executed_by_user_code, preparation.validated_by_user_code,
+                        COALESCE(NULLIF(creator.display_name,\'\'), NULLIF(creator.acronym,\'\'), creator.user_code, \'—\') AS created_by_name,
+                        COALESCE(NULLIF(protocol_author.display_name,\'\'), NULLIF(protocol_author.acronym,\'\'), protocol_author.user_code, \'—\') AS protocol_by_name,
+                        COALESCE(NULLIF(executor.display_name,\'\'), NULLIF(executor.acronym,\'\'), executor.user_code, \'—\') AS executed_by_name,
+                        COALESCE(NULLIF(validator.display_name,\'\'), NULLIF(validator.acronym,\'\'), validator.user_code, \'—\') AS validated_by_name
+                 FROM dt_company_compounding_preparations preparation
+                 LEFT JOIN bt_users creator ON creator.user_code=preparation.created_by_user_code
+                 LEFT JOIN bt_users protocol_author ON protocol_author.user_code=preparation.protocol_by_user_code
+                 LEFT JOIN bt_users executor ON executor.user_code=preparation.executed_by_user_code
+                 LEFT JOIN bt_users validator ON validator.user_code=preparation.validated_by_user_code
+                 WHERE preparation.company_id=$1 AND preparation.id=$2', [$companyId, $preparationId]);
             $preparation = pg_fetch_assoc($statusResult) ?: null;
             if ($preparation === null || in_array($preparation['status'], ['validated', 'cancelled'], true)) redirect($baseUrl . '?result=invalid');
             $postedLineIds = is_array($_POST['line_id'] ?? null) ? $_POST['line_id'] : [];
@@ -944,30 +957,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $typePrefix = $typeCode((string) $preparation['preparation_type']);
                 $pCode = 'P-' . $typePrefix . '-' . (string) $preparation['serial_number'];
             }
-            $pdfLines = [
-                ['text' => (string) $company['name'], 'size' => 17, 'bold' => true],
-                ['text' => 'Protocol magistrale · ' . $pCode, 'size' => 14, 'bold' => true],
-                ['text' => 'Historiekcode: ' . ((string) ($preparation['m_code'] ?: ($typeCode((string) $preparation['preparation_type']) . '-' . $preparation['serial_number']))), 'size' => 10],
-                ['text' => 'Patiënt: ' . (string) $preparation['patient_name_snapshot'], 'size' => 10],
-                ['text' => 'Voorschrijver: ' . (string) $preparation['prescriber_name_snapshot'], 'size' => 10],
-                ['text' => 'Galenische vorm: ' . (string) $preparation['galenic_form']
-                    . ($preparation['galenic_quantity'] !== null && $preparation['galenic_unit'] !== ''
-                        ? ' · ' . $formatQuantity($preparation['galenic_quantity']) . ' ' . (string) $preparation['galenic_unit'] : ''), 'size' => 10],
-                ['text' => 'Leeggoed: ' . (string) $preparation['packaging_description_snapshot']
-                    . ($preparation['packaging_price_snapshot'] !== null ? ' · € ' . (string) $preparation['packaging_price_snapshot'] : ''), 'size' => 10],
-                ['text' => 'Voorgeschreven kopij', 'size' => 12, 'bold' => true],
-            ];
-            foreach (explode("\n", (string) $preparation['prescribed_copy']) as $copyLine) $pdfLines[] = ['text' => $copyLine];
-            $pdfLines[] = ['text' => 'Protocol en werkelijk gewogen hoeveelheden', 'size' => 12, 'bold' => true];
             $protocolLinesResult = db_query_params('company_compounding.pdf_lines',
                 'SELECT line.id, line.ingredient_text, line.protocol_quantity::TEXT AS planned, line.protocol_unit,
-                        weight.actual_quantity::TEXT AS actual_quantity, weight.actual_unit, pot.serial_number
+                        weight.actual_quantity::TEXT AS actual_quantity, weight.actual_unit, pot.serial_number,
+                        weight.weighed_by_user_code,
+                        COALESCE(NULLIF(weigher.display_name,\'\'), NULLIF(weigher.acronym,\'\'), weigher.user_code, \'—\') AS weighed_by_name
                  FROM dt_company_compounding_preparation_lines line
                  LEFT JOIN dt_company_compounding_weighings weight ON weight.company_id=line.company_id AND weight.preparation_line_id=line.id
                  LEFT JOIN dt_company_compounding_analysis_register pot ON pot.company_id=weight.company_id AND pot.id=weight.analysis_register_id
+                 LEFT JOIN bt_users weigher ON weigher.user_code=weight.weighed_by_user_code
                  WHERE line.company_id=$1 AND line.preparation_id=$2
                  ORDER BY line.protocol_sort_order,line.id,weight.id', [$companyId,$preparationId]);
             $pdfProtocolLines = [];
+            $pdfExecutorNames = [];
             while ($line = pg_fetch_assoc($protocolLinesResult)) {
                 $lineId = (int) $line['id'];
                 if (!isset($pdfProtocolLines[$lineId])) {
@@ -979,14 +981,60 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ];
                 }
                 if ($line['actual_quantity'] !== null) {
-                    $pdfProtocolLines[$lineId]['actuals'][] = $formatQuantity($line['actual_quantity']) . ' '
-                        . (string) $line['actual_unit'] . ' · pot #' . (string) $line['serial_number'];
+                    $pdfProtocolLines[$lineId]['actuals'][] = [
+                        'quantity' => (float) $line['actual_quantity'],
+                        'display' => $formatQuantity($line['actual_quantity']) . ' ' . (string) $line['actual_unit']
+                            . ' · pot #' . (string) $line['serial_number'],
+                    ];
+                    if ((string) $line['weighed_by_user_code'] !== '') {
+                        $pdfExecutorNames[(string) $line['weighed_by_user_code']] = (string) $line['weighed_by_name'];
+                    }
                 }
             }
+            $actorNameResult = db_query_params('company_compounding.pdf_finalizer_name',
+                'SELECT COALESCE(NULLIF(display_name,\'\'), NULLIF(acronym,\'\'), user_code) FROM bt_users WHERE user_code=$1',
+                [$actorCode]);
+            $actorDisplayName = trim((string) (pg_fetch_result($actorNameResult, 0, 0) ?: $actorCode));
+            $protocolAuthorName = trim((string) $preparation['protocol_by_name']);
+            if ($protocolAuthorName === '' || $protocolAuthorName === '—') $protocolAuthorName = $actorDisplayName;
+            $validatorName = trim((string) $preparation['validated_by_name']);
+            if ($validatorName === '' || $validatorName === '—') $validatorName = $actorDisplayName;
+            $executorNames = array_values(array_unique(array_filter($pdfExecutorNames, static fn(string $name): bool => $name !== '' && $name !== '—')));
+            if ($executorNames === []) {
+                $storedExecutorName = trim((string) $preparation['executed_by_name']);
+                $executorNames[] = $storedExecutorName !== '' && $storedExecutorName !== '—' ? $storedExecutorName : $actorDisplayName;
+            }
+            $pdfLines = [
+                ['text' => (string) $company['name'], 'size' => 17, 'bold' => true],
+                ['text' => 'Protocol magistrale · ' . $pCode, 'size' => 14, 'bold' => true],
+                ['text' => 'Historiekcode: ' . ((string) ($preparation['m_code'] ?: ($typeCode((string) $preparation['preparation_type']) . '-' . $preparation['serial_number']))), 'size' => 10],
+                ['text' => 'Patiënt: ' . (string) $preparation['patient_name_snapshot'], 'size' => 10],
+                ['text' => 'Voorschrijver: ' . (string) $preparation['prescriber_name_snapshot'], 'size' => 10],
+                ['text' => 'Galenische vorm: ' . (string) $preparation['galenic_form']
+                    . ($preparation['galenic_quantity'] !== null && $preparation['galenic_unit'] !== ''
+                        ? ' · ' . $formatQuantity($preparation['galenic_quantity']) . ' ' . (string) $preparation['galenic_unit'] : ''), 'size' => 10],
+                ['text' => 'Ingevoerd door: ' . (string) $preparation['created_by_name'], 'size' => 10],
+                ['text' => 'Protocol opgesteld door: ' . $protocolAuthorName, 'size' => 10],
+                ['text' => 'Uitgevoerd door: ' . implode(', ', $executorNames), 'size' => 10],
+                ['text' => 'Gevalideerd door: ' . $validatorName, 'size' => 10],
+                ['text' => 'Leeggoed: ' . (string) $preparation['packaging_description_snapshot']
+                    . ($preparation['packaging_price_snapshot'] !== null ? ' · € ' . (string) $preparation['packaging_price_snapshot'] : ''), 'size' => 10],
+                ['text' => ''],
+                ['text' => 'Voorgeschreven kopij', 'size' => 12, 'bold' => true],
+            ];
+            foreach (explode("\n", (string) $preparation['prescribed_copy']) as $copyLine) $pdfLines[] = ['text' => $copyLine];
+            $pdfLines[] = ['text' => ''];
+            $pdfLines[] = ['text' => 'Protocol en werkelijk gewogen hoeveelheden', 'size' => 12, 'bold' => true];
             foreach ($pdfProtocolLines as $pdfProtocolLine) {
                 $pdfLines[] = ['text' => $pdfProtocolLine['ingredient'] . ' · gepland '
                     . ($formatQuantity($pdfProtocolLine['planned']) ?: '—') . ' ' . $pdfProtocolLine['unit'], 'bold' => true];
-                $pdfLines[] = ['text' => 'Werkelijk: ' . ($pdfProtocolLine['actuals'] !== [] ? implode('; ', $pdfProtocolLine['actuals']) : '—')];
+                $actualDisplay = $pdfProtocolLine['actuals'] !== []
+                    ? implode('; ', array_column($pdfProtocolLine['actuals'], 'display')) : '—';
+                $plannedQuantity = is_numeric($pdfProtocolLine['planned']) ? (float) $pdfProtocolLine['planned'] : 0.0;
+                $actualQuantity = array_sum(array_column($pdfProtocolLine['actuals'], 'quantity'));
+                $deviation = $plannedQuantity > 0 ? (($actualQuantity - $plannedQuantity) / $plannedQuantity) * 100 : null;
+                $deviationText = $deviation === null ? '—' : (($deviation >= 0 ? '+' : '') . number_format($deviation, 2, '.', '') . '%');
+                $pdfLines[] = ['text' => 'Werkelijk: ' . $actualDisplay . ' · afwijking: ' . $deviationText];
             }
             $pdfLines[] = ['text' => 'Posologie: ' . (string) $preparation['posology_text']];
             $privateRoot = trim((string) getenv('GROMPIL_PRIVATE_STORAGE_DIR'));
@@ -1001,7 +1049,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 db_query_params('company_compounding.finalize',
                     'UPDATE dt_company_compounding_preparations
                      SET status=\'validated\', p_code=$1, protocol_pdf_path=$2, protocol_pdf_created_at=now(),
-                         executed_by_user_code=COALESCE(executed_by_user_code,$3), checked_by_user_code=COALESCE(checked_by_user_code,$3),
+                         executed_by_user_code=COALESCE(executed_by_user_code,
+                             (SELECT weight.weighed_by_user_code FROM dt_company_compounding_weighings weight
+                              WHERE weight.company_id=$4 AND weight.preparation_id=$5
+                              ORDER BY weight.weighed_at,weight.id LIMIT 1),$3),
+                         checked_by_user_code=COALESCE(checked_by_user_code,$3),
                          validated_by_user_code=$3, validated_at=now(), updated_at=now()
                      WHERE company_id=$4 AND id=$5 AND status <> \'cancelled\'',
                     [$pCode, $pdfPath, $actorCode, $companyId, $preparationId]);

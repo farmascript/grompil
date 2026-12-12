@@ -395,6 +395,13 @@ The recent preparations list shows the creation date and creator's acronym.
 Company administrators can permanently delete a preparation after a browser
 confirmation; its weighings, events, ingredient lines, and stored protocol PDF
 are deleted with it. Clicking an M-code opens its read-only detail modal.
+The validated protocol PDF separates the packaging from the prescribed copy
+and the prescribed copy from the protocol with blank spacer lines. Each
+ingredient shows the signed percentage deviation of the summed actual weight
+from its planned protocol quantity, after its recorded pot number. The PDF also
+identifies who entered the preparation, created the protocol, performed the
+weighings, and validated it; when more than one person weighed ingredients,
+all distinct weighing users are listed as executors.
 
 ## Official references to verify during implementation
 
