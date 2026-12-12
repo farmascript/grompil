@@ -159,6 +159,15 @@ if (isset($_GET['api']) && (string) $_GET['api'] === 'materials') {
             echo '[]';
             exit;
         }
+        $pageSizeResult = db_query_params(
+            'company_compounding.chemical_search_page_size',
+            'SELECT COALESCE((SELECT chemical_results_per_page FROM ct_company_compounding_settings WHERE company_id=$1),20) AS page_size',
+            [$companyId]
+        );
+        $pageSize = min(100, max(5, (int) pg_fetch_result($pageSizeResult, 0, 'page_size')));
+        $requestedPage = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT);
+        $pageNumber = is_int($requestedPage) && $requestedPage > 0 ? min($requestedPage, 1000000) : 1;
+        $pageOffset = ($pageNumber - 1) * $pageSize;
         $chemicals = db_query_params(
             'company_compounding.chemical_search',
             'WITH matches AS (
@@ -177,7 +186,7 @@ if (isset($_GET['api']) && (string) $_GET['api'] === 'materials') {
                 ORDER BY CASE WHEN chemical.cnk = $1 AND $1 <> \'\' THEN 0 ELSE 1 END,
                          lower(COALESCE(MAX(chemical.omschr) FILTER (WHERE chemical.standaard = \'Y\'), MAX(chemical.omschr))),
                          chemical.cnk
-                LIMIT 12
+                LIMIT $3 OFFSET $4
             )
             SELECT matches.cnk, matches.name, matches.total_count, linked.raw_material_id
             FROM matches
@@ -197,7 +206,7 @@ if (isset($_GET['api']) && (string) $_GET['api'] === 'materials') {
             ) linked ON TRUE
             ORDER BY CASE WHEN matches.cnk = $1 AND $1 <> \'\' THEN 0 ELSE 1 END,
                      lower(matches.name), matches.cnk',
-            [$isCnk ? $compactCode : '', $isCnk ? '' : $likePattern]
+            [$isCnk ? $compactCode : '', $isCnk ? '' : $likePattern, $pageSize, $pageOffset]
         );
         $items = [];
         while ($row = pg_fetch_assoc($chemicals)) {
@@ -516,13 +525,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($action === 'save_settings') {
             $tolerance = $cleanDecimal($_POST['tolerance_percent'] ?? '', 2);
-            if ($tolerance === false || $tolerance === null || (float) $tolerance > 10) redirect($baseUrl . '?tab=settings&result=invalid');
+            $chemicalResultsPerPage = filter_var($_POST['chemical_results_per_page'] ?? null, FILTER_VALIDATE_INT);
+            if ($tolerance === false || $tolerance === null || (float) $tolerance > 10 || $chemicalResultsPerPage === false || $chemicalResultsPerPage < 5 || $chemicalResultsPerPage > 100) redirect($baseUrl . '?tab=settings&result=invalid');
             db_query_params(
                 'company_compounding.settings_save',
-                'INSERT INTO ct_company_compounding_settings (company_id, tolerance_percent, updated_by_user_code, updated_at)
-                 VALUES ($1,$2::NUMERIC,$3,now()) ON CONFLICT (company_id) DO UPDATE
-                 SET tolerance_percent=EXCLUDED.tolerance_percent, updated_by_user_code=EXCLUDED.updated_by_user_code, updated_at=now()',
-                [$companyId, $tolerance, $actorCode]
+                'INSERT INTO ct_company_compounding_settings (company_id, tolerance_percent, chemical_results_per_page, updated_by_user_code, updated_at)
+                 VALUES ($1,$2::NUMERIC,$3::INTEGER,$4,now()) ON CONFLICT (company_id) DO UPDATE
+                 SET tolerance_percent=EXCLUDED.tolerance_percent, chemical_results_per_page=EXCLUDED.chemical_results_per_page, updated_by_user_code=EXCLUDED.updated_by_user_code, updated_at=now()',
+                [$companyId, $tolerance, $chemicalResultsPerPage, $actorCode]
             );
             redirect($baseUrl . '?tab=settings&result=settings_saved');
         }
@@ -885,8 +895,10 @@ try {
     $purchaseOrderLines = [];
     while ($row = pg_fetch_assoc($purchaseLinesResult)) $purchaseOrderLines[] = $row;
     $settingsResult = db_query_params('company_compounding.settings_load',
-        'SELECT COALESCE((SELECT tolerance_percent::TEXT FROM ct_company_compounding_settings WHERE company_id=$1),\'10.00\') AS tolerance', [$companyId]);
+        'SELECT COALESCE((SELECT tolerance_percent::TEXT FROM ct_company_compounding_settings WHERE company_id=$1),\'10.00\') AS tolerance,
+                COALESCE((SELECT chemical_results_per_page FROM ct_company_compounding_settings WHERE company_id=$1),20) AS chemical_results_per_page', [$companyId]);
     $toleranceValue = (string) pg_fetch_result($settingsResult, 0, 'tolerance');
+    $chemicalResultsPerPage = min(100, max(5, (int) pg_fetch_result($settingsResult, 0, 'chemical_results_per_page')));
     $galenicFormsResult = db_query_params('company_compounding.galenic_forms_list',
         'SELECT form_code, description_nl, description_fr FROM public.xt_compounding_galenic_forms
          WHERE is_active ORDER BY form_code');
@@ -919,7 +931,7 @@ $materialsWidget = static function (string $idPrefix, string $name, string $hidd
         . ($textFieldName !== null ? ' name="' . e($textFieldName) . '" maxlength="500"' : '')
         . ' placeholder="' . e(fn_t('compounding_material_search')) . '">'
         . '<input id="' . e($idPrefix . '-id') . '" type="hidden" name="' . e($hiddenName) . '" data-material-id>'
-        . '<div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-material-results style="z-index:5"></div></div>';
+        . '<div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-material-results style="z-index:5;max-height:min(60vh,24rem);overflow-y:auto"></div></div>';
 };
 $unitSelect = static function (string $id, string $name, string $selected = '') use ($unitValues): string {
     $html = '<select class="form-select" id="' . e($id) . '" name="' . e($name) . '" aria-label="' . e(fn_t('compounding_unit')) . '"><option value="">—</option>';
@@ -1041,7 +1053,7 @@ if ($tab === 'analysis') {
 }
 
 if ($tab === 'settings') {
-    $content .= '<div class="card mb-4"><div class="card-header fw-semibold">' . e(fn_t('compounding_settings')) . '</div><div class="card-body"><form method="post" class="row g-3 align-items-end">' . csrf_field() . '<input id="settings-action" type="hidden" name="action" value="save_settings"><div class="col-auto"><label class="form-label" for="compounding-tolerance">' . e(fn_t('compounding_tolerance')) . '</label><div class="input-group"><input id="compounding-tolerance" class="form-control" name="tolerance_percent" inputmode="decimal" value="' . e($toleranceValue) . '" required><span class="input-group-text">%</span></div></div><div class="col-auto"><button class="btn btn-primary" type="submit">' . e(fn_t('save')) . '</button></div></form></div></div>';
+    $content .= '<div class="card mb-4"><div class="card-header fw-semibold">' . e(fn_t('compounding_settings')) . '</div><div class="card-body"><form method="post" class="row g-3 align-items-end">' . csrf_field() . '<input id="settings-action" type="hidden" name="action" value="save_settings"><div class="col-auto"><label class="form-label" for="compounding-tolerance">' . e(fn_t('compounding_tolerance')) . '</label><div class="input-group"><input id="compounding-tolerance" class="form-control" name="tolerance_percent" inputmode="decimal" value="' . e($toleranceValue) . '" required><span class="input-group-text">%</span></div></div><div class="col-auto"><label class="form-label" for="chemical-results-per-page">' . e(fn_t('compounding_chemical_results_per_page')) . '</label><input id="chemical-results-per-page" class="form-control" type="number" name="chemical_results_per_page" min="5" max="100" step="1" value="' . $chemicalResultsPerPage . '" required></div><div class="col-auto"><button class="btn btn-primary" type="submit">' . e(fn_t('save')) . '</button></div></form></div></div>';
     $content .= '<div class="card"><div class="card-header fw-semibold">' . e(fn_t('compounding_packaging')) . '</div><div class="card-body"><form method="post" class="row g-3 align-items-end">' . csrf_field() . '<input id="packaging-action" type="hidden" name="action" value="save_packaging"><div class="col-md-7"><label class="form-label" for="packaging-description">' . e(fn_t('compounding_packaging_description')) . '</label><input id="packaging-description" class="form-control" name="description" maxlength="160" required></div><div class="col-md-3"><label class="form-label" for="packaging-price">' . e(fn_t('compounding_charge_price')) . '</label><input id="packaging-price" class="form-control" name="charge_price" inputmode="decimal" required></div><div class="col-md-2"><button class="btn btn-primary" type="submit">' . e(fn_t('compounding_packaging_add')) . '</button></div></form><hr><div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>' . e(fn_t('compounding_packaging_description')) . '</th><th>' . e(fn_t('compounding_charge_price')) . '</th><th></th></tr></thead><tbody>';
     foreach ($packagingRows as $item) {
         $packagingId = (int) $item['id'];
@@ -1112,8 +1124,10 @@ $content .= '</main><script>
       'actual' => fn_t('compounding_actual'),
       'pot' => fn_t('compounding_pot_id'),
       'wrongPot' => fn_t('compounding_wrong_pot'),
-      'productsFoundNarrow' => fn_t('compounding_products_found_narrow'),
+      'previous' => fn_t('compounding_previous'),
+      'next' => fn_t('compounding_next'),
   ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
+  const chemicalResultsPerPage = ' . $chemicalResultsPerPage . ';
   const unitOptions = ' . json_encode($unitValues, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
   const escapeHtml = value => String(value).replace(/[&<>"]/g, character => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[character])).replaceAll(String.fromCharCode(39), "&#39;");
   const unitSelectMarkup = (id, name, selected = "") => `<select id="${id}" class="form-select" name="${name}" aria-label="${escapeHtml(labels.unit)}"><option value="">—</option>${unitOptions.map(unit => `<option value="${escapeHtml(unit)}"${unit === selected ? " selected" : ""}>${escapeHtml(unit)}</option>`).join("")}</select>`;
@@ -1139,6 +1153,39 @@ $content .= '</main><script>
   document.getElementById("posology-template")?.addEventListener("change", event => { const input=document.getElementById("posology"); if(input && event.target.value) input.value=event.target.value; });
   const entitySearchTimers = new WeakMap();
   const materialSearchTimers = new WeakMap();
+  const materialSearchPages = new WeakMap();
+  const loadMaterialPage = (input, requestedPage = 1) => {
+    const picker=input.closest("[data-material-picker]"), box=picker?.querySelector("[data-material-results]"), hidden=picker?.querySelector("[data-material-id]");
+    const term=input.value.replace(/\s+$/, ""), searchText=term.trim(), compactCode=searchText.replace(/[ .-]/g, ""), isCnk=/^05[0-9]{5}$/.test(compactCode);
+    const isNumeric=/^[0-9 .-]+$/.test(searchText), page=Math.max(1,requestedPage);
+    if(!box||!hidden||(!isCnk&&(searchText.length<3||isNumeric))) return;
+    clearTimeout(materialSearchTimers.get(input));
+    materialSearchPages.set(input,page);
+    materialSearchTimers.set(input,window.setTimeout(async()=>{
+      try {
+        const response=await fetch(searchUrl+encodeURIComponent(term)+"&page="+page,{credentials:"same-origin",headers:{"Accept":"application/json"},cache:"no-store"});
+        if(!response.ok) throw new Error("search");
+        const items=await response.json();
+        if(input.value.replace(/\s+$/, "")!==term||materialSearchPages.get(input)!==page) return;
+        box.replaceChildren();box.dataset.activeIndex="-1";
+        const total=items.length?Number(items[0].total_count):0;
+        for(const item of items){
+          const option=document.createElement("button");option.type="button";option.className="list-group-item list-group-item-action";
+          option.textContent=(item.cnk?item.cnk+" · ":"")+item.name;option.dataset.id=item.id;
+          option.addEventListener("click",()=>{input.value=item.name;hidden.value=item.id||"";box.classList.add("d-none");});box.append(option);
+        }
+        if(total>chemicalResultsPerPage){
+          const pager=document.createElement("div");pager.className="list-group-item d-flex justify-content-between align-items-center gap-2 small bg-light";
+          const range=document.createElement("span");range.textContent=((page-1)*chemicalResultsPerPage+1)+"–"+Math.min(page*chemicalResultsPerPage,total)+" / "+total;
+          const controls=document.createElement("span");controls.className="d-flex gap-1";
+          const previous=document.createElement("button");previous.type="button";previous.className="btn btn-sm btn-outline-secondary";previous.textContent=labels.previous;previous.disabled=page<=1;previous.addEventListener("click",()=>{input.focus();loadMaterialPage(input,page-1);});
+          const next=document.createElement("button");next.type="button";next.className="btn btn-sm btn-outline-secondary";next.textContent=labels.next;next.disabled=page*chemicalResultsPerPage>=total;next.addEventListener("click",()=>{input.focus();loadMaterialPage(input,page+1);});
+          controls.append(previous,next);pager.append(range,controls);box.append(pager);
+        }
+        box.classList.toggle("d-none",items.length===0);
+      } catch { box.classList.add("d-none"); }
+    },isCnk?100:250));
+  };
   document.addEventListener("input", async event => {
     const entityInput = event.target.closest("[data-compounding-entity-search]");
     if (entityInput) {
@@ -1167,27 +1214,7 @@ $content .= '</main><script>
     const isNumeric = /^[0-9 .-]+$/.test(searchText);
     clearTimeout(materialSearchTimers.get(input));
     if ((!isCnk && (searchText.length < 3 || isNumeric))) { box.classList.add("d-none"); box.replaceChildren(); return; }
-    materialSearchTimers.set(input, window.setTimeout(async () => {
-      try {
-        const response = await fetch(searchUrl + encodeURIComponent(term), {credentials:"same-origin", headers:{"Accept":"application/json"}, cache:"no-store"});
-        if (!response.ok) throw new Error("search");
-        const items = await response.json();
-        if (input.value.replace(/\s+$/, "") !== term) return;
-        box.replaceChildren();box.dataset.activeIndex="-1";
-        if(items.length && Number(items[0].total_count)>items.length){
-          const notice=document.createElement("div");notice.className="list-group-item text-secondary";notice.textContent=Number(items[0].total_count)+" "+labels.productsFoundNarrow;box.append(notice);box.classList.remove("d-none");return;
-        }
-        for (const item of items) {
-          const option = document.createElement("button"); option.type="button"; option.className="list-group-item list-group-item-action";
-          option.textContent=(item.cnk ? item.cnk + " · " : "") + item.name; option.dataset.id=item.id;
-          option.addEventListener("click", () => {
-            input.value=item.name; hidden.value=item.id || "";
-            box.classList.add("d-none");
-          }); box.append(option);
-        }
-        box.classList.toggle("d-none", items.length === 0);
-      } catch { box.classList.add("d-none"); }
-    }, isCnk ? 100 : 250));
+    loadMaterialPage(input,1);
   });
   document.addEventListener("click", event => { if (!event.target.closest("[data-material-picker]")) document.querySelectorAll("[data-material-results]").forEach(box=>box.classList.add("d-none")); });
   document.addEventListener("click", event => { if (!event.target.closest("[data-compounding-entity-picker]")) document.querySelectorAll("[data-compounding-entity-results]").forEach(box=>box.classList.add("d-none")); });
@@ -1219,7 +1246,7 @@ $content .= '</main><script>
   const appendIngredientRow = () => {
     const host=document.querySelector("[data-ingredient-lines]"); if(!host) return;
     const i=host.children.length+1, row=document.createElement("div"); row.className="row g-2 align-items-center py-2 border-bottom"; row.dataset.ingredientRow="";
-    row.innerHTML=`<div class="col-12 col-lg-7 position-relative" data-material-picker><label class="visually-hidden" for="material-search-${i}">${labels.ingredient}</label><input class="form-control" id="material-search-${i}" type="search" name="ingredient_text[]" maxlength="500" autocomplete="off" data-material-search placeholder="${labels.materialSearch}"><input id="material-search-${i}-id" type="hidden" name="raw_material_id[]" data-material-id><div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-material-results style="z-index:5"></div></div><div class="col-6 col-lg-1"><label class="visually-hidden" for="ingredient-instruction-${i}">${labels.instruction}</label><select class="form-select" id="ingredient-instruction-${i}" name="instruction_key[]" aria-label="${labels.instruction}"><option value="">—</option><option value="ad">ad</option><option value="ana">ana</option><option value="ana_ad">ana ad</option></select></div><div class="col-6 col-lg-2"><label class="visually-hidden" for="ingredient-quantity-${i}">${labels.quantity}</label><input class="form-control" id="ingredient-quantity-${i}" name="prescribed_quantity[]" inputmode="decimal" aria-label="${labels.quantity}"></div><div class="col-6 col-lg-2"><label class="visually-hidden" for="ingredient-unit-${i}">${labels.unit}</label>${unitSelectMarkup(`ingredient-unit-${i}`, "prescribed_unit[]")}</div>`;
+    row.innerHTML=`<div class="col-12 col-lg-7 position-relative" data-material-picker><label class="visually-hidden" for="material-search-${i}">${labels.ingredient}</label><input class="form-control" id="material-search-${i}" type="search" name="ingredient_text[]" maxlength="500" autocomplete="off" data-material-search placeholder="${labels.materialSearch}"><input id="material-search-${i}-id" type="hidden" name="raw_material_id[]" data-material-id><div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-material-results style="z-index:5;max-height:min(60vh,24rem);overflow-y:auto"></div></div><div class="col-6 col-lg-1"><label class="visually-hidden" for="ingredient-instruction-${i}">${labels.instruction}</label><select class="form-select" id="ingredient-instruction-${i}" name="instruction_key[]" aria-label="${labels.instruction}"><option value="">—</option><option value="ad">ad</option><option value="ana">ana</option><option value="ana_ad">ana ad</option></select></div><div class="col-6 col-lg-2"><label class="visually-hidden" for="ingredient-quantity-${i}">${labels.quantity}</label><input class="form-control" id="ingredient-quantity-${i}" name="prescribed_quantity[]" inputmode="decimal" aria-label="${labels.quantity}"></div><div class="col-6 col-lg-2"><label class="visually-hidden" for="ingredient-unit-${i}">${labels.unit}</label>${unitSelectMarkup(`ingredient-unit-${i}`, "prescribed_unit[]")}</div>`;
     host.append(row);
   };
   const addNextIngredientIfReady = event => {

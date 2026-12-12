@@ -322,10 +322,12 @@ the values are submitted as snapshots. In that context, preparation type is
 fixed to individual prescription; source, source reference and prescription
 number controls are omitted, while their existing defaults are retained for
 storage. Ingredient lookup turns spaces between terms into `%` wildcards and
-retains the leading-space behavior for searching inside descriptions. If more
-than 12 chemicals match, the suggestion list shows the total match count and
-asks the user to narrow the search. Patient, prescriber and ingredient
-suggestions support Up/Down, Enter and Escape keys.
+retains the leading-space behavior for searching inside descriptions. Long
+result lists use previous/next pagination. The page size defaults to 20 and is
+configurable per company by an administrator (5–100); existing databases need
+`migrations/20261212_132020_compounding_chemical_results_per_page.sql`.
+Patient, prescriber and ingredient suggestions support Up/Down, Enter and
+Escape keys.
 The protocol screen displays quantities to at most three decimal places. Pot
 IDs are checked against the ingredient when scanned, and the scan field comes
 before the actual-weight field. Selecting “Pot is leeg” adds another pot and
