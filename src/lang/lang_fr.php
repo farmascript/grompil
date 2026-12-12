@@ -1512,5 +1512,7 @@ $arrSubst = array (
   'company_products_price_add' => 'Ajouter un prix',
   'company_products_price_end' => 'Terminer le prix',
   'company_products_no_prices' => 'Aucun prix n’a encore été enregistré.',
+  'compounding_excipients_header' => 'Excipients',
+  'compounding_no_excipients' => 'aucun',
   'you' => 'Vous',
 );

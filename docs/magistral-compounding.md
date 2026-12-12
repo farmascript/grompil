@@ -352,6 +352,10 @@ instruction before the prescribed quantity. The exact prescription copy places
 the instruction after its ingredient and before its quantity, separates
 ingredients with semicolons and ends with a period.
 
+Prescribed ingredients and excipients are displayed in separate groups.
+Excipients appear below a thin “Excipients” divider and use their own sequence
+starting at 1. If no excipients have been added, the group displays `0. none`.
+
 When a new preparation is started from the dispensing screen with F9, closing
 its modal returns to `dispense.php`, preserving the active dispensing status
 and selected patient when available.

@@ -717,16 +717,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($quantity === false) throw new InvalidArgumentException('quantity');
                     $newMaterialId = filter_var($_POST['new_line_raw_material_id'] ?? null, FILTER_VALIDATE_INT);
                     $newMaterialId = $newMaterialId && $newMaterialId > 0 ? $newMaterialId : null;
-                    $lastOrderResult = db_query_params('company_compounding.protocol_first_order',
-                        'SELECT COALESCE(MIN(protocol_sort_order),1)-1 FROM dt_company_compounding_preparation_lines WHERE company_id=$1 AND preparation_id=$2',
+                    $lastOrderResult = db_query_params('company_compounding.protocol_excipient_last_order',
+                        'SELECT COALESCE(MAX(protocol_sort_order),0)+1 FROM dt_company_compounding_preparation_lines WHERE company_id=$1 AND preparation_id=$2 AND line_type=\'excipient\'',
                         [$companyId, $preparationId]);
-                    $firstOrder = (int) pg_fetch_result($lastOrderResult, 0, 0);
+                    $excipientOrder = (int) pg_fetch_result($lastOrderResult, 0, 0);
                     db_query_params('company_compounding.protocol_line_add',
                         'INSERT INTO dt_company_compounding_preparation_lines
                             (company_id, preparation_id, source_line_order, protocol_sort_order, line_type,
                              is_prescribed, raw_material_id, ingredient_text, protocol_quantity, protocol_unit)
                          VALUES ($1,$2,0,$3,\'excipient\',FALSE,$4,$5,$6::NUMERIC,$7)',
-                        [$companyId, $preparationId, $firstOrder, $newMaterialId, $newLineName, $quantity, trim((string) ($_POST['new_line_unit'] ?? ''))]);
+                        [$companyId, $preparationId, $excipientOrder, $newMaterialId, $newLineName, $quantity, trim((string) ($_POST['new_line_unit'] ?? ''))]);
                 }
                 foreach ((array) ($_POST['weighings'] ?? []) as $lineIdKey => $records) {
                     $lineId = filter_var($lineIdKey, FILTER_VALIDATE_INT);
@@ -968,7 +968,8 @@ try {
                     JOIN dt_company_compounding_analysis_register pot ON pot.company_id=w.company_id AND pot.id=w.analysis_register_id
                     WHERE w.company_id=line.company_id AND w.preparation_id=line.preparation_id AND w.preparation_line_id=line.id
                  ) weighing ON TRUE
-                 WHERE line.company_id=$1 AND line.preparation_id=$2 ORDER BY line.protocol_sort_order,line.id', [$companyId,$targetId]);
+                 WHERE line.company_id=$1 AND line.preparation_id=$2
+                 ORDER BY CASE WHEN line.line_type=\'excipient\' THEN 1 ELSE 0 END,line.protocol_sort_order,line.id', [$companyId,$targetId]);
             while ($line = pg_fetch_assoc($lineResult)) $preparationLines[] = $line;
         }
     }
@@ -1212,14 +1213,33 @@ if ($requestedProtocolId > 0 && $currentPreparation !== null) {
         . '<div class="alert alert-light border"><strong>' . e(fn_t('compounding_prescribed_copy')) . '</strong><pre class="mb-0 mt-2 text-wrap">' . e($prescribedCopyDisplay) . '</pre></div>';
     if (!$isFinal) {
         $content .= '<form method="post" class="table-responsive"><input id="protocol-id" type="hidden" name="preparation_id" value="' . $requestedProtocolId . '">' . csrf_field() . '<table class="table table-bordered align-middle"><thead><tr><th>' . e(fn_t('compounding_ingredient')) . '</th><th>AAA</th><th>' . e(fn_t('compounding_planned')) . '</th><th>' . e(fn_t('compounding_protocol_quantity')) . '</th><th>' . e(fn_t('compounding_pot_id')) . '</th><th>' . e(fn_t('compounding_actual')) . '</th></tr></thead><tbody>';
-        foreach ($preparationLines as $index => $line) {
+        $prescribedProtocolLines = array_values(array_filter($preparationLines, static fn(array $line): bool => (string) ($line['line_type'] ?? '') !== 'excipient'));
+        $excipientProtocolLines = array_values(array_filter($preparationLines, static fn(array $line): bool => (string) ($line['line_type'] ?? '') === 'excipient'));
+        $protocolRows = [];
+        foreach ($prescribedProtocolLines as $index => $line) {
+            $line['_display_order'] = $index + 1;
+            $protocolRows[] = $line;
+        }
+        $protocolRows[] = ['_section' => 'excipients'];
+        foreach ($excipientProtocolLines as $index => $line) {
+            $line['_display_order'] = $index + 1;
+            $protocolRows[] = $line;
+        }
+        foreach ($protocolRows as $line) {
+            if (($line['_section'] ?? '') === 'excipients') {
+                $content .= '<tr class="table-light"><td colspan="6" class="border-top border-secondary-subtle"><strong>' . e(fn_t('compounding_excipients_header')) . '</strong></td></tr>';
+                if ($excipientProtocolLines === []) {
+                    $content .= '<tr><td colspan="6"><span class="compounding-order-input d-inline-block text-center me-2">0.</span>' . e(fn_t('compounding_no_excipients')) . '</td></tr>';
+                }
+                continue;
+            }
             $planned = is_numeric($line['protocol_quantity']) ? (float) $line['protocol_quantity'] : 0.0;
             $actual = is_numeric($line['actual_quantity']) ? (float) $line['actual_quantity'] : 0.0;
             $unitsMatch = in_array(strtolower((string) $line['units_match']), ['t','true','1'], true);
             $within = $planned > 0 && $actual > 0 && $unitsMatch && abs($actual-$planned)/$planned*100 <= (float) $toleranceValue;
             $colorClass = $actual > 0 ? ($within ? 'is-within-tolerance' : 'is-outside-tolerance') : '';
             $aaa = strtoupper(str_replace('_', ' ', trim((string) ($line['instruction_key'] ?? ''))));
-            $content .= '<tr><td><input id="line-id-' . (int) $line['id'] . '" type="hidden" name="line_id[]" value="' . (int) $line['id'] . '"><div class="d-flex align-items-start gap-2"><input id="line-order-' . (int) $line['id'] . '" type="number" class="form-control form-control-sm compounding-order-input" name="protocol_sort_order[]" value="' . (int) $line['protocol_sort_order'] . '" aria-label="' . e(fn_t('compounding_order')) . '"><strong class="pt-1">' . e((string) $line['ingredient_text']) . '</strong></div></td>'
+            $content .= '<tr><td><input id="line-id-' . (int) $line['id'] . '" type="hidden" name="line_id[]" value="' . (int) $line['id'] . '"><div class="d-flex align-items-start gap-2"><input id="line-order-' . (int) $line['id'] . '" type="number" class="form-control form-control-sm compounding-order-input" name="protocol_sort_order[]" value="' . (int) $line['_display_order'] . '" aria-label="' . e(fn_t('compounding_order')) . '"><strong class="pt-1">' . e((string) $line['ingredient_text']) . '</strong></div></td>'
                 . '<td>' . e($aaa !== '' ? $aaa : '—') . '</td>'
                 . '<td>' . e(trim(($formatQuantity($line['prescribed_quantity'] ?? null) ?: '—') . ' ' . (string) $line['prescribed_unit'])) . '</td>'
                 . '<td><div class="input-group input-group-sm compounding-quantity-group"><input type="number" step="0.001" id="protocol-quantity-' . (int) $line['id'] . '" class="form-control" name="protocol_quantity[]" value="' . e($formatQuantity($line['protocol_quantity'] ?? null)) . '" inputmode="decimal" data-protocol-quantity>' . $unitSelect('protocol-unit-' . (int) $line['id'], 'protocol_unit[]', (string) $line['protocol_unit']) . '</div></td>'
