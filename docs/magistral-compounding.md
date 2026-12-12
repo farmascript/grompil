@@ -392,6 +392,9 @@ the form description for later quantity calculations. The unit list comes from
 `migrations/20261212_134623_compounding_galenic_quantity.sql`.
 
 The recent preparations list shows the creation date and creator's acronym.
+Its creator column is labelled “Invoer”. For validated preparations, an
+accessible PDF icon sits beside the M-code instead of displaying the P-code;
+the icon opens the stored protocol PDF. The protocol card uses the same icon.
 Company administrators can permanently delete a preparation after a browser
 confirmation; its weighings, events, ingredient lines, and stored protocol PDF
 are deleted with it. Clicking an M-code opens its read-only detail modal.
