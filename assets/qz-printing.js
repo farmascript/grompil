@@ -111,30 +111,12 @@
     await qz.print(config, [{ type: 'pixel', format: 'pdf', flavor: 'base64', data: base64 }]);
   };
 
-  const printAnalysisLabel = async () => {
-    const printer = assignedPrinter('analysis_label');
-    if (!printer) throw new Error(text.printerNotSelected);
-    const qz = await connect();
-    const label = document.querySelector('[data-qz-analysis-label]');
-    if (!label) throw new Error(text.printerFailed);
-    const labelStyle = `@page{size:89mm 36mm;margin:0}*{box-sizing:border-box}html,body{width:89mm;height:36mm;margin:0;padding:0;overflow:hidden;background:#fff;font:14px Arial,sans-serif;color:#111}.label{position:relative;width:88.5mm;height:35.5mm;padding:2mm 3mm;border:0;display:flex;flex-direction:column;gap:1.5mm;overflow:hidden}.label-head{display:flex;gap:2mm;align-items:flex-start;min-height:12mm}.number{font-size:16pt;line-height:1;font-weight:700;white-space:nowrap;width:20mm;flex:none}.material{font-size:9pt;line-height:1.08;font-weight:700;overflow-wrap:anywhere;max-height:12mm;overflow:hidden}.details{display:grid;grid-template-columns:1fr 1fr;gap:1mm 3mm;font-size:7.5pt;line-height:1.1}.detail{min-width:0;overflow-wrap:anywhere}.detail strong{font-weight:700}`;
-    const html = `<!doctype html><html><head><meta charset="utf-8"><style>${labelStyle}</style></head><body>${label.outerHTML}</body></html>`;
-    const config = qz.configs.create(printer, {
-      jobName: text.printerAnalysis || 'Grompil analysis label', units: 'in',
-      size: { width: 89 / 25.4, height: 36 / 25.4 }, orientation: 'landscape', margins: 0, scaleContent: false,
-    });
-    await qz.print(config, [{
-      type: 'pixel', format: 'html', flavor: 'plain', data: html,
-      options: { pageWidth: 89 / 25.4, pageHeight: 36 / 25.4 },
-    }]);
-  };
-
   document.querySelectorAll('[data-qz-print]').forEach((button) => {
     button.addEventListener('click', async () => {
       button.disabled = true;
       try {
         const type = button.dataset.qzPrint;
-        if (type === 'analysis_label') await printAnalysisLabel();
+        if (type === 'analysis_label') await printPdf(type, button.dataset.pdfBase64 || '', text.printerAnalysis || 'Grompil analysis label');
         else if (type === 'dispensing_receipt') await printPdf(type, button.dataset.pdfBase64 || '', text.printerReceipt || 'Grompil dispensing receipt');
         else throw new Error(text.printerFailed);
         setStatus(text.printerSent);

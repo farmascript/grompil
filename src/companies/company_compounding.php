@@ -129,6 +129,47 @@ $makePdf = static function (array $lines) use ($pdfEscape): string {
     for ($id = 1; $id <= count($objects); $id++) $pdf .= sprintf('%010d 00000 n ', $offsets[$id]) . "\n";
     return $pdf . 'trailer << /Size ' . (count($objects) + 1) . " /Root 1 0 R >>\nstartxref\n" . $xref . "\n%%EOF";
 };
+$makeAnalysisLabelPdf = static function (array $label) use ($pdfEscape): string {
+    $pageWidth = 89 * 72 / 25.4;
+    $pageHeight = 36 * 72 / 25.4;
+    $commands = [];
+    $write = static function (string $value, float $x, float $y, float $size, bool $bold = false) use (&$commands, $pdfEscape): void {
+        $commands[] = sprintf('BT /%s %.2F Tf 1 0 0 1 %.2F %.2F Tm (%s) Tj ET', $bold ? 'F2' : 'F1', $size, $x, $y, $pdfEscape($value));
+    };
+    $number = '#' . (int) ($label['serial_number'] ?? 0);
+    $material = trim((string) ($label['preferred_name_nl'] ?? ''));
+    $write($number, 8, 76, 15, true);
+    $materialLines = explode("\n", wordwrap($material, 40, "\n", true));
+    foreach (array_slice($materialLines, 0, 3) as $index => $line) {
+        $write($line, 72, 88 - (10 * $index), 8.5, true);
+    }
+    $lot = trim((string) ($label['supplier_lot_number'] ?? ''));
+    $expiry = trim((string) ($label['expires_on'] ?? ''));
+    $location = trim((string) ($label['location_code'] ?? '')) ?: '—';
+    $write('Lotnummer: ' . ($lot !== '' ? $lot : '—'), 8, 35, 7.5);
+    $write('Vervaldatum: ' . ($expiry !== '' ? $expiry : '—'), 132, 35, 7.5);
+    $write('Locatiecode: ' . $location, 8, 20, 7.5);
+    $content = implode("\n", $commands);
+    $objects = [
+        1 => '<< /Type /Catalog /Pages 2 0 R >>',
+        2 => '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        3 => '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' . sprintf('%.2F %.2F', $pageWidth, $pageHeight)
+            . '] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>',
+        4 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+        5 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+        6 => '<< /Length ' . strlen($content) . ">>\nstream\n" . $content . "\nendstream",
+    ];
+    $pdf = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
+    $offsets = [0];
+    foreach ($objects as $id => $object) {
+        $offsets[$id] = strlen($pdf);
+        $pdf .= $id . " 0 obj\n" . $object . "\nendobj\n";
+    }
+    $xref = strlen($pdf);
+    $pdf .= "xref\n0 " . (count($objects) + 1) . "\n0000000000 65535 f \n";
+    for ($id = 1; $id <= count($objects); $id++) $pdf .= sprintf('%010d 00000 n ', $offsets[$id]) . "\n";
+    return $pdf . 'trailer << /Size ' . (count($objects) + 1) . " /Root 1 0 R >>\nstartxref\n" . $xref . "\n%%EOF";
+};
 $flashKey = (string) ($_GET['result'] ?? '');
 $flashMap = [
     'created' => ['success', 'compounding_created'],
@@ -428,7 +469,7 @@ if (isset($_GET['label'])) {
             . '<div class="details"><div class="detail"><strong>' . e(fn_t('compounding_lot')) . ':</strong> ' . e((string) $label['supplier_lot_number']) . '</div>'
             . '<div class="detail"><strong>' . e(fn_t('compounding_expiry')) . ':</strong> ' . e((string) ($label['expires_on'] ?? '—')) . '</div>'
             . '<div class="detail"><strong>' . e(fn_t('compounding_location')) . ':</strong> ' . e((string) ($label['location_code'] ?: '—')) . '</div></div></main>'
-            . '<button class="print-button" type="button" data-qz-print="analysis_label">' . e(fn_t('qz_print_label_direct')) . '</button>'
+            . '<button class="print-button" type="button" data-qz-print="analysis_label" data-pdf-base64="' . e(base64_encode($makeAnalysisLabelPdf($label))) . '">' . e(fn_t('qz_print_label_direct')) . '</button>'
             . '<button class="print-button" type="button" onclick="window.print()">' . e(fn_t('compounding_print_label')) . '</button>'
             . grompil_qz_printing_widget(true) . '</body></html>';
     } catch (GrompilDatabaseQueryException) {
