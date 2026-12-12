@@ -836,6 +836,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $tab = $isSettingsPage ? 'settings' : ($isAnalysisPage ? 'analysis' : 'preparations');
 $startModal = !$isSettingsPage && !$isAnalysisPage && (string) ($_GET['start'] ?? '') === '1';
+$returnStatus = strtolower(trim((string) ($_GET['return_status'] ?? 'v')));
+if (preg_match('/^[a-z][a-z0-9_-]{0,79}$/D', $returnStatus) !== 1) $returnStatus = 'v';
+$returnPatient = strtoupper(trim((string) ($_GET['return_patient'] ?? '')));
+if (preg_match('/^[A-Z0-9]{6}$/D', $returnPatient) !== 1) $returnPatient = '';
+$dispenseReturnUrl = fn_appBaseHref() . 'dispense.php'
+    . ($returnPatient !== '' ? '?patient=' . rawurlencode($returnPatient) . '&' : '?')
+    . 'dispense_status=' . rawurlencode($returnStatus);
 $prefillCustomerCode = preg_match('/^[A-Z0-9]{6}$/D', strtoupper(trim((string) ($_GET['customer_code'] ?? '')))) === 1
     ? strtoupper(trim((string) $_GET['customer_code'])) : '';
 $prefillPatientName = is_scalar($_GET['patient_name'] ?? null) ? trim((string) $_GET['patient_name']) : '';
@@ -1028,7 +1035,7 @@ if ($tab === 'preparations') {
         $content .= '</tbody></table></div>';
     }
     if ($requestedProtocolId === 0) {
-    $content .= ($startModal ? '<div class="modal fade show" tabindex="-1" role="dialog" aria-modal="true" style="display:block;background:rgba(0,0,0,.58)"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content" style="background:#eef1f3"><div class="modal-header"><h2 class="modal-title h5">' . e(fn_t('compounding_new')) . '</h2><a class="btn-close" href="company-compounding.php" aria-label="' . e(fn_t('close')) . '"></a></div><div class="modal-body" style="background:#eef1f3">' : '')
+    $content .= ($startModal ? '<div class="modal fade show" tabindex="-1" role="dialog" aria-modal="true" style="display:block;background:rgba(0,0,0,.58)"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content" style="background:#eef1f3"><div class="modal-header"><h2 class="modal-title h5">' . e(fn_t('compounding_new')) . '</h2><a class="btn-close" href="' . e($dispenseReturnUrl) . '" aria-label="' . e(fn_t('close')) . '"></a></div><div class="modal-body" style="background:#eef1f3">' : '')
         . '<section class="card mt-4" id="new-preparation"' . ($startModal ? ' style="background:#e5e9ec;border-color:#c8d0d6"' : '') . '>'
         . ($startModal ? '' : '<div class="card-header fw-semibold">' . e(fn_t('compounding_new')) . '</div>')
         . '<div class="card-body"' . ($startModal ? ' style="background:#e5e9ec"' : '') . '><form method="post" class="row g-3">' . csrf_field() . '<input id="compounding-action" type="hidden" name="action" value="create">'

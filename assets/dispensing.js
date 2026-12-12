@@ -3737,8 +3737,10 @@
                             || caregiverByParty.get(String(activePartyId));
                         const url = new URL('company-compounding.php', window.location.href);
                         url.searchParams.set('start', '1');
+                        url.searchParams.set('return_status', dispenseStatusSelect?.value || page.dataset.dispenseStatus || 'v');
                         if (party?.type === 'customer' && party.customer_code) {
                             url.searchParams.set('customer_code', party.customer_code);
+                            url.searchParams.set('return_patient', party.customer_code);
                         }
                         if (caregiver?.caregiver_code) {
                             url.searchParams.set('prescriber_code', caregiver.caregiver_code);

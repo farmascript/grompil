@@ -337,6 +337,10 @@ IDs are checked against the ingredient when scanned, and the scan field comes
 before the actual-weight field. Selecting “Pot is leeg” adds another pot and
 weight pair for that ingredient.
 
+When a new preparation is started from the dispensing screen with F9, closing
+its modal returns to `dispense.php`, preserving the active dispensing status
+and selected patient when available.
+
 ## Official references to verify during implementation
 
 - [RIZIV: reimbursement of magistral preparations](https://www.riziv.fgov.be/nl/thema-s/verzorging-kosten-en-terugbetaling/wat-het-ziekenfonds-terugbetaalt/geneesmiddelen/geneesmiddel-terugbetalen/magistrale-bereidingen)
