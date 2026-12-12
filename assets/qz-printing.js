@@ -39,8 +39,13 @@
         fetch(text.signatureUrl, {
           method: 'POST', credentials: 'same-origin', cache: 'no-store',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body,
-        }).then((response) => response.ok ? response.text() : Promise.reject(new Error(text.printerFailed)))
-          .then(resolve, reject);
+        }).then(async (response) => {
+          if (!response.ok) throw new Error((await response.text()) || `${text.printerFailed} (HTTP ${response.status})`);
+          return response.text();
+        }).then(resolve).catch((error) => {
+          setStatus(error instanceof Error ? error.message : text.printerFailed, true);
+          reject(error);
+        });
       });
     }
     qz.__grompilSigningInstalled = true;
@@ -73,8 +78,8 @@
       });
       status.textContent = printers.length ? `${printers.length} ${text.printerFound}`.trim() : text.printerUnavailable;
       if (!printers.length) setStatus(text.printerUnavailable, true, status);
-    } catch {
-      setStatus(text.printerUnavailable, true, status);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : text.printerUnavailable, true, status);
     }
   };
 

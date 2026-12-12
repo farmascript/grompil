@@ -17,19 +17,16 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 verify_csrf('qz_signature');
 $request = (string) ($_POST['request'] ?? '');
-if ($request === '' || strlen($request) > 500000) {
+if ($request === '' || strlen($request) > 10000) {
     http_response_code(400);
-    exit;
-}
-$requestData = json_decode($request, true);
-if (!is_array($requestData) || !in_array($requestData['call'] ?? '', ['qz.print', 'qz.printers.find'], true)) {
-    http_response_code(400);
+    echo 'Invalid signing request.';
     exit;
 }
 $qzSettings = grompil_qz_printing_settings();
 $privateKeyPath = $qzSettings['private_key_path'];
 if ($privateKeyPath === '' || !is_file($privateKeyPath) || !is_readable($privateKeyPath)) {
     http_response_code(503);
+    echo 'QZ signing key is not configured.';
     exit;
 }
 $privateKeyContents = file_get_contents($privateKeyPath);
@@ -37,11 +34,13 @@ $privateKeyPassphrase = $qzSettings['private_key_passphrase'];
 $privateKey = is_string($privateKeyContents) ? openssl_pkey_get_private($privateKeyContents, $privateKeyPassphrase) : false;
 if ($privateKey === false) {
     http_response_code(503);
+    echo 'QZ signing key could not be opened.';
     exit;
 }
 $signature = '';
 if (!openssl_sign($request, $signature, $privateKey, OPENSSL_ALGO_SHA512)) {
     http_response_code(503);
+    echo 'QZ request signing failed.';
     exit;
 }
 echo base64_encode($signature);

@@ -51,8 +51,8 @@ fallback beschikbaar voor hosts die PHP-FPM zelf beheren.
 
 Geef de private sleutel alleen leesrechten voor het PHP-serviceaccount. Het
 certificaat wordt alleen aan een ingelogde gebruiker met bedrijfscontext
-aangeboden. De ondertekeningsendpoint accepteert alleen de QZ-aanroepen die de
-printintegratie gebruikt. Zonder certificaat en sleutel kan QZ Tray bij een
+aangeboden. De ondertekeningsendpoint controleert de sessie en CSRF-token en
+ondertekent de hash die QZ Tray van de opdracht aanlevert. Zonder certificaat en sleutel kan QZ Tray bij een
 opdracht een vertrouwensvraag tonen; de bestaande browserafdruk blijft dan
 beschikbaar.
 
