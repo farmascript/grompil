@@ -332,10 +332,12 @@ instruction field is labeled “AAA”. Ingredient suggestions show the company'
 analysis-register location codes after each CNK. An optional “Plaatscode”
 checkbox filters to chemicals with at least one nonblank location code; it is
 off by default.
-The protocol screen and read-only preparation details display quantities to
-at most three decimal places. Pot IDs are checked against the ingredient when
-scanned, and the scan field comes before the actual-weight field. Selecting
-“Pot is leeg” adds another pot and weight pair for that ingredient.
+Displayed magistral quantities and measurements use at most three decimal
+places across the protocol screen, read-only details, protocol PDF, and analysis
+register. Stored values retain their calculation precision. Pot IDs are checked
+against the ingredient when scanned, and the scan field comes before the
+actual-weight field. Selecting “Pot is leeg” adds another pot and weight pair
+for that ingredient.
 
 When a new preparation is started from the dispensing screen with F9, closing
 its modal returns to `dispense.php`, preserving the active dispensing status

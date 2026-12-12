@@ -873,6 +873,7 @@
 - Het optionele vrije veld onder de galenische vorm is vervangen door verplichte velden voor bereide hoeveelheid en eenheid. De waarden worden apart opgeslagen en getoond in de bereidingsoverzichten, protocolweergave en PDF; `stuks` is toegevoegd als eenheid voor onder meer gelulen. Voer migratie `migrations/20261212_134623_compounding_galenic_quantity.sql` uit. Versie verhoogd naar `0.18.240`.
 - De recente magistrale bereidingen tonen nu de lokale invoerdatum en het acroniem van de invoerder. De M-code opent de detailsweergave weer via de normale paginalink. Beheerders kunnen een bereiding met bevestiging verwijderen; gekoppelde wegingen, gebeurtenissen, lijnen en het bijbehorende protocol-PDF worden verwijderd. Geen databasemigratie nodig; versie verhoogd naar `0.18.241`.
 - De hoeveelheden in de alleen-lezen detailmodal worden nu, net als in protocol en uitvoering, op maximaal drie decimalen afgerond weergegeven. Versie verhoogd naar `0.18.242`.
+- Dezelfde weergaveregel geldt nu ook voor de protocol-PDF, ontvangen hoeveelheden bij de analyseregisterselectie en sterkte-, conversie- en dichtheidswaarden in het analyseregister. Rekenwaarden blijven ongewijzigd in de database. Geen migratie nodig; versie verhoogd naar `0.18.243`.
 
 ### Volgende stap
 
