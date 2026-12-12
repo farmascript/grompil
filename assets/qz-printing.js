@@ -182,8 +182,9 @@
     const pngBase64 = analysisLabelPng(label);
     const config = qz.configs.create(printer, {
       jobName: text.printerAnalysis || 'Grompil analysis label', units: 'in',
-      // The explicit landscape flag can rotate a custom DYMO media size twice;
-      // width > height already defines this 99012 label as landscape.
+      // The DYMO driver otherwise treats the image as portrait and scales it
+      // to the label's short edge. Force the 99012 page orientation explicitly.
+      orientation: 'landscape',
       size: { width: 89 / 25.4, height: 36 / 25.4 },
       margins: 0, scaleContent: true, colorType: 'grayscale', interpolation: 'nearest-neighbor',
     });

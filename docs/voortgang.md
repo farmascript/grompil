@@ -903,3 +903,4 @@
 - Controleer de dubbele-registratiewaarschuwing met dezelfde naam/adres, met een afwijkend adres en met twee personen met dezelfde naam op hetzelfde adres.
 - Valideer de volledige functietoetsbalk op een tablet met alleen touchscreen en op een desktop met toetsenbord. Controleer daarbij alle drie de lagen, openen van URLs in dezelfde/nieuwe tab en dat een toegangsbeperkte modulepagina haar eigen controle blijft toepassen.
 
+- QZ Tray stuurde het 89 × 36 mm analyselabel zonder expliciete oriëntatie als portrait naar de DYMO-driver, waardoor de inhoud microscopisch op de korte zijde belandde. De printconfig forceert nu `landscape` naast het 99012-papierformaat. Versie verhoogd naar `0.18.265`.
