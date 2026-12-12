@@ -417,9 +417,9 @@ if (isset($_GET['label'])) {
                 .detail{min-width:0;overflow-wrap:anywhere}
                 .detail strong{font-weight:700}
                 @media print{
-                    html,body{width:89mm;height:36mm;margin:0;padding:0;background:#fff}
+                    html,body{width:89mm;height:36mm;min-height:0;max-height:36mm;margin:0;padding:0;overflow:hidden!important;background:#fff}
                     .print-help,.print-button{display:none!important}
-                    .label{width:89mm;height:36mm;margin:0;border:0;padding:2mm 3mm}
+                    .label{position:absolute;inset:0 auto auto 0;width:88.5mm;height:35.5mm;margin:0;border:0;padding:2mm 3mm;break-inside:avoid;page-break-inside:avoid}
                 }
             </style></head><body>'
             . '<p class="print-help">' . e(fn_t('compounding_label_print_setup')) . '</p>'

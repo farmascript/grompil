@@ -358,10 +358,15 @@ filter; it is off by default.
 
 Analysis-register labels print at the DYMO LabelWriter 450's 99012 Large
 Address label size (89 × 36 mm). The browser print stylesheet sets that page
-size, removes page margins and provides a compact layout for pot serial,
+size, removes page margins, and keeps the printed content within an 88.5 ×
+35.5 mm area to avoid browser/driver rounding from advancing a second blank
+label. It provides a compact layout for pot serial,
 chemical name, supplier lot, expiry date and location. The operator selects
 the printer and 99012 media in the print dialog, uses 100% scaling and disables
 headers and footers. DYMO lists 99012 as compatible with the LabelWriter 450.
+Standard browser printing still requires the print dialog. Sending jobs
+silently requires a managed kiosk-printing setup or a locally installed print
+bridge/driver; the application does not currently include such a local agent.
 
 In the protocol table, quantity inputs are about half their former width and
 unit selectors stay compact but wide enough to show short codes such as `mg`,
