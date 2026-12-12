@@ -70,6 +70,12 @@ Keep the existing source and reference tables in their current roles:
   `xt_compounding_raw_material_sources` and
   `xt_compounding_reimbursement_codes` represent shared canonical material
   identity, source identifiers and dated RIZIV rules.
+- `ct_company_compounding_raw_material_synonyms` stores one or more pharmacy-
+  specific search aliases per canonical raw material. An alias can map to only
+  one material within that company; different companies may use the same alias
+  for different materials. Run migration
+  `migrations/20261212_163942_company_compounding_raw_material_synonyms.sql`
+  on existing databases.
 - `xt_chem` is an imported chemical source. Link its records to canonical
   materials while retaining its original identifier and data; do not make a
   second canonical master merely to copy the same chemicals.

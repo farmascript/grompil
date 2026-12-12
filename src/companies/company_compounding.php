@@ -133,6 +133,9 @@ $flashMap = [
     'created' => ['success', 'compounding_created'],
     'deleted' => ['success', 'compounding_deleted'],
     'saved' => ['success', 'compounding_saved'],
+    'synonym_saved' => ['success', 'compounding_synonym_saved'],
+    'synonym_deleted' => ['success', 'compounding_synonym_deleted'],
+    'synonym_exists' => ['warning', 'compounding_synonym_exists'],
     'pot_saved' => ['success', 'compounding_pot_saved'],
     'settings_saved' => ['success', 'compounding_settings_saved'],
     'packaging_saved' => ['success', 'compounding_packaging_saved'],
@@ -186,7 +189,19 @@ if (isset($_GET['api']) && (string) $_GET['api'] === 'materials') {
                 FROM public.xt_chem chemical
                 WHERE chemical.taalcode IN (\'N\', \'F\')
                   AND (($1 <> \'\' AND chemical.cnk = $1)
-                    OR ($1 = \'\' AND lower(chemical.omschr) LIKE lower($2)))
+                    OR ($1 = \'\' AND (
+                        lower(chemical.omschr) LIKE lower($2)
+                        OR EXISTS (
+                            SELECT 1 FROM ct_company_compounding_raw_material_synonyms company_alias
+                            WHERE company_alias.company_id=$5 AND lower(company_alias.synonym) LIKE lower($2)
+                              AND (
+                                  EXISTS (SELECT 1 FROM public.xt_compounding_raw_material_sources source
+                                          WHERE source.raw_material_id=company_alias.raw_material_id AND source.external_id=chemical.cnk)
+                                  OR EXISTS (SELECT 1 FROM public.xt_compounding_reimbursement_codes reimbursement
+                                             WHERE reimbursement.raw_material_id=company_alias.raw_material_id AND reimbursement.reimbursement_code=chemical.cnk)
+                              )
+                        )
+                    )))
                 GROUP BY chemical.cnk
             ),
             mapped AS (
@@ -401,7 +416,7 @@ if (isset($_GET['label'])) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf('company_compounding');
     $action = (string) ($_POST['action'] ?? '');
-    if (in_array($action, ['save_settings', 'save_packaging', 'deactivate_packaging', 'delete_preparation'], true) && !$isCompanyAdmin) {
+    if (in_array($action, ['save_settings', 'save_packaging', 'deactivate_packaging', 'save_synonym', 'delete_synonym', 'delete_preparation'], true) && !$isCompanyAdmin) {
         grompil_show_error(403, 40152, fn_t('access_denied'), 'Geen toegang');
     }
     try {
@@ -606,6 +621,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 [$companyId, $tolerance, $chemicalResultsPerPage, $actorCode]
             );
             redirect($baseUrl . '?tab=settings&result=settings_saved');
+        }
+
+        if ($action === 'save_synonym') {
+            $rawMaterialId = filter_var($_POST['raw_material_id'] ?? null, FILTER_VALIDATE_INT);
+            $synonym = trim((string) ($_POST['synonym'] ?? ''));
+            if (!$rawMaterialId || $rawMaterialId < 1 || $synonym === '' || mb_strlen($synonym, 'UTF-8') > 120) {
+                redirect($baseUrl . '?tab=settings&result=invalid');
+            }
+            $catalogMaterial = db_query_params('company_compounding.synonym_material_validate',
+                'SELECT 1 FROM public.xt_compounding_raw_materials WHERE id=$1 AND is_active', [$rawMaterialId]);
+            if (pg_num_rows($catalogMaterial) === 0) redirect($baseUrl . '?tab=settings&result=invalid');
+            $insertedSynonym = db_query_params('company_compounding.synonym_insert',
+                'INSERT INTO ct_company_compounding_raw_material_synonyms
+                    (company_id, raw_material_id, synonym, created_by_user_code, updated_by_user_code)
+                 VALUES ($1,$2,$3,$4,$4)
+                 ON CONFLICT DO NOTHING
+                 RETURNING id', [$companyId, $rawMaterialId, $synonym, $actorCode]);
+            redirect($baseUrl . '?tab=settings&result=' . (pg_num_rows($insertedSynonym) > 0 ? 'synonym_saved' : 'synonym_exists'));
+        }
+
+        if ($action === 'delete_synonym') {
+            $synonymId = filter_var($_POST['synonym_id'] ?? null, FILTER_VALIDATE_INT);
+            if (!$synonymId || $synonymId < 1) redirect($baseUrl . '?tab=settings&result=invalid');
+            db_query_params('company_compounding.synonym_delete',
+                'DELETE FROM ct_company_compounding_raw_material_synonyms WHERE company_id=$1 AND id=$2',
+                [$companyId, $synonymId]);
+            redirect($baseUrl . '?tab=settings&result=synonym_deleted');
         }
 
         if ($action === 'save_packaging') {
@@ -1087,6 +1129,14 @@ try {
         'SELECT id,description,charge_price::TEXT,is_active FROM ct_company_compounding_packaging WHERE company_id=$1 ORDER BY is_active DESC,sort_order,lower(description),id', [$companyId]);
     $packagingRows = [];
     while ($row = pg_fetch_assoc($packagingResult)) $packagingRows[] = $row;
+    $synonymsResult = db_query_params('company_compounding.synonyms_list',
+        'SELECT synonym.id, synonym.synonym, material.preferred_name_nl
+         FROM ct_company_compounding_raw_material_synonyms synonym
+         JOIN public.xt_compounding_raw_materials material ON material.id=synonym.raw_material_id
+         WHERE synonym.company_id=$1
+         ORDER BY lower(material.preferred_name_nl), lower(synonym.synonym), synonym.id', [$companyId]);
+    $companySynonyms = [];
+    while ($row = pg_fetch_assoc($synonymsResult)) $companySynonyms[] = $row;
 } catch (GrompilDatabaseQueryException) {
     grompil_show_error(503, 72011, fn_t('compounding_unavailable'), 'Magistrale module niet beschikbaar');
 }
@@ -1241,6 +1291,18 @@ if ($tab === 'analysis') {
 
 if ($tab === 'settings') {
     $content .= '<div class="card mb-4"><div class="card-header fw-semibold">' . e(fn_t('compounding_settings')) . '</div><div class="card-body"><form method="post" class="row g-3 align-items-end">' . csrf_field() . '<input id="settings-action" type="hidden" name="action" value="save_settings"><div class="col-auto"><label class="form-label" for="compounding-tolerance">' . e(fn_t('compounding_tolerance')) . '</label><div class="input-group"><input id="compounding-tolerance" class="form-control" name="tolerance_percent" inputmode="decimal" value="' . e($toleranceValue) . '" required><span class="input-group-text">%</span></div></div><div class="col-auto"><label class="form-label" for="chemical-results-per-page">' . e(fn_t('compounding_chemical_results_per_page')) . '</label><input id="chemical-results-per-page" class="form-control" type="number" name="chemical_results_per_page" min="5" max="100" step="1" value="' . $chemicalResultsPerPage . '" required></div><div class="col-auto"><button class="btn btn-primary" type="submit">' . e(fn_t('save')) . '</button></div></form></div></div>';
+    if ($isCompanyAdmin) {
+    $content .= '<div class="card mb-4"><div class="card-header fw-semibold">' . e(fn_t('compounding_synonyms_title')) . '</div><div class="card-body"><p class="small text-secondary">' . e(fn_t('compounding_synonyms_intro')) . '</p><form method="post" class="row g-3 align-items-end">' . csrf_field() . '<input id="synonym-action" type="hidden" name="action" value="save_synonym"><div class="col-md-6">' . $materialsWidget('synonym-material-search', fn_t('compounding_material'), 'raw_material_id') . '</div><div class="col-md-4"><label class="form-label" for="material-synonym">' . e(fn_t('compounding_synonym')) . '</label><input id="material-synonym" class="form-control" name="synonym" maxlength="120" required></div><div class="col-md-2"><button class="btn btn-primary" type="submit">' . e(fn_t('compounding_synonym_add')) . '</button></div></form>';
+    if ($companySynonyms !== []) {
+        $content .= '<div class="table-responsive mt-3"><table class="table table-sm table-striped align-middle mb-0"><thead><tr><th>' . e(fn_t('compounding_material')) . '</th><th>' . e(fn_t('compounding_synonym')) . '</th><th></th></tr></thead><tbody>';
+        foreach ($companySynonyms as $synonymRow) {
+            $synonymId = (int) $synonymRow['id'];
+            $content .= '<tr><td>' . e((string) $synonymRow['preferred_name_nl']) . '</td><td>' . e((string) $synonymRow['synonym']) . '</td><td class="text-end"><form method="post" class="d-inline">' . csrf_field() . '<input id="delete-synonym-action-' . $synonymId . '" type="hidden" name="action" value="delete_synonym"><input id="delete-synonym-id-' . $synonymId . '" type="hidden" name="synonym_id" value="' . $synonymId . '"><button class="btn btn-sm btn-outline-danger" type="submit">' . e(fn_t('delete')) . '</button></form></td></tr>';
+        }
+        $content .= '</tbody></table></div>';
+    }
+    $content .= '</div></div>';
+    }
     $content .= '<div class="card"><div class="card-header fw-semibold">' . e(fn_t('compounding_packaging')) . '</div><div class="card-body"><form method="post" class="row g-3 align-items-end">' . csrf_field() . '<input id="packaging-action" type="hidden" name="action" value="save_packaging"><div class="col-md-7"><label class="form-label" for="packaging-description">' . e(fn_t('compounding_packaging_description')) . '</label><input id="packaging-description" class="form-control" name="description" maxlength="160" required></div><div class="col-md-3"><label class="form-label" for="packaging-price">' . e(fn_t('compounding_charge_price')) . '</label><input id="packaging-price" class="form-control" name="charge_price" inputmode="decimal" required></div><div class="col-md-2"><button class="btn btn-primary" type="submit">' . e(fn_t('compounding_packaging_add')) . '</button></div></form><hr><div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>' . e(fn_t('compounding_packaging_description')) . '</th><th>' . e(fn_t('compounding_charge_price')) . '</th><th></th></tr></thead><tbody>';
     foreach ($packagingRows as $item) {
         $packagingId = (int) $item['id'];
@@ -1431,7 +1493,8 @@ $content .= '</main><style>
   const loadMaterialPage = (input, requestedPage = 1) => {
     const picker=input.closest("[data-material-picker]"), box=picker?.querySelector("[data-material-results]"), hidden=picker?.querySelector("[data-material-id]");
     const term=input.value.replace(/\s+$/, ""), searchText=term.trim(), compactCode=searchText.replace(/[ .-]/g, ""), isCnk=/^05[0-9]{5}$/.test(compactCode);
-    const locationOnly=Boolean(input.closest("[data-ingredient-row]")&&document.querySelector("[data-material-location-filter]")?.checked);
+    const locationFilter=input.closest("[data-material-picker]")?.querySelector("[data-material-location-filter]")||document.querySelector("[data-material-location-filter]");
+    const locationOnly=Boolean(locationFilter?.checked);
     const isNumeric=/^[0-9 .-]+$/.test(searchText), page=Math.max(1,requestedPage);
     if(!box||!hidden||(!isCnk&&(searchText.length<3||isNumeric))) return;
     clearTimeout(materialSearchTimers.get(input));

@@ -19,6 +19,7 @@
 
 ## 12 december 2026
 
+- Beheerders kunnen nu per apotheek meerdere eigen synoniemen aan dezelfde chemicalie koppelen, bijvoorbeeld `prl` aan prednisolone. De alias is alleen uniek binnen de apotheek en wordt meegenomen in het zoeken van zowel voorgeschreven bestanddelen als hulpstoffen. Het beheer staat bij de algemene bedrijfsinstellingen. Bestaande databases voeren `migrations/20261212_163942_company_compounding_raw_material_synonyms.sql` uit; versie verhoogd naar `0.18.251`.
 - Bij terugkeer uit het analyseregister verschijnt een klein bevestigingsvenster met de grondstofomschrijving en het analysenummer van de geregistreerde pot. Het pot-ID blijft ingevuld en wordt gecontroleerd. De hulpstoffenzoeker heeft nu ook een locatiecodefilter, standaard uitgeschakeld. Geen databasemigratie nodig; versie verhoogd naar `0.18.250`.
 - Bij iedere bestanddeelregel in het protocol staat nu rechts een administratief icoon dat het analyseregister opent voor die grondstof. De grondstof is vooraf geselecteerd; bestaande potten worden gefilterd op die grondstof. Als er nog geen potten zijn, kan de eerste direct worden geregistreerd, inclusief locatiecode. Na opslaan keert het scherm terug naar hetzelfde protocol en staat het nieuwe serienummer ingevuld en gecontroleerd in het pot-ID-veld. Geen databasemigratie nodig; versie verhoogd naar `0.18.249`.
 
