@@ -1023,7 +1023,7 @@ if ($tab === 'preparations') {
         . '<div class="col-12"><section class="card" data-ingredient-card><div class="card-header fw-semibold">' . e(fn_t('compounding_ingredients')) . '</div><div class="card-body py-2"><div class="vstack gap-0" data-ingredient-lines>';
     $content .= '<div class="row g-2 align-items-center py-2 border-bottom" data-ingredient-row><div class="col-12 col-lg-7">'
         . $materialsWidget('material-search-1', fn_t('compounding_ingredient'), 'raw_material_id[]', 'ingredient_text[]')
-        . '</div><div class="col-6 col-lg-1"><label class="form-label" for="ingredient-instruction-1">' . e(fn_t('compounding_instruction')) . '</label><select class="form-select" id="ingredient-instruction-1" name="instruction_key[]"><option value="">—</option><option value="ad">ad</option><option value="ana">ana</option><option value="ana_ad">ana ad</option></select></div>'
+        . '</div><div class="col-6 col-lg-1"><label class="form-label" for="ingredient-instruction-1">AAA</label><select class="form-select" id="ingredient-instruction-1" name="instruction_key[]"><option value="">—</option><option value="ad">ad</option><option value="ana">ana</option><option value="ana_ad">ana ad</option></select></div>'
         . '<div class="col-6 col-lg-2"><label class="form-label" for="ingredient-quantity-1">' . e(fn_t('compounding_quantity')) . '</label><input class="form-control" id="ingredient-quantity-1" name="prescribed_quantity[]" inputmode="decimal"></div>'
         . '<div class="col-6 col-lg-2"><label class="form-label" for="ingredient-unit-1">' . e(fn_t('compounding_unit')) . '</label>' . $unitSelect('ingredient-unit-1', 'prescribed_unit[]') . '</div></div>';
     $content .= '</div></div></section></div>'
@@ -1120,7 +1120,7 @@ $content .= '</main><script>
       'materialSearch' => fn_t('compounding_material_search'),
       'quantity' => fn_t('compounding_quantity'),
       'unit' => fn_t('compounding_unit'),
-      'instruction' => fn_t('compounding_instruction'),
+      'instruction' => 'AAA',
       'actual' => fn_t('compounding_actual'),
       'pot' => fn_t('compounding_pot_id'),
       'wrongPot' => fn_t('compounding_wrong_pot'),
@@ -1172,7 +1172,7 @@ $content .= '</main><script>
         for(const item of items){
           const option=document.createElement("button");option.type="button";option.className="list-group-item list-group-item-action";
           option.textContent=(item.cnk?item.cnk+" · ":"")+item.name;option.dataset.id=item.id;
-          option.addEventListener("click",()=>{input.value=item.name;hidden.value=item.id||"";box.classList.add("d-none");});box.append(option);
+          option.addEventListener("click",()=>{input.value=item.name;hidden.value=item.id||"";box.classList.add("d-none");const quantity=input.closest("[data-ingredient-row]")?.querySelector("[name=\"prescribed_quantity[]\"]");if(quantity)quantity.focus();});box.append(option);
         }
         if(total>chemicalResultsPerPage){
           const pager=document.createElement("div");pager.className="list-group-item d-flex justify-content-between align-items-center gap-2 small bg-light";

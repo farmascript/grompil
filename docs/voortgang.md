@@ -867,6 +867,7 @@
 - Bij een magistrale bereiding gestart vanuit het afleverscherm staan patiënt en arts vast en worden ze bovenaan als informatie getoond; de patiëntcode blijft verborgen. Suggestielijsten ondersteunen pijltjestoetsen, Enter en Escape. Bij meer dan 12 ingrediëntmatches verschijnt het aantal resultaten met het verzoek de zoekopdracht te verfijnen. Spaties worden als `%`-wildcards verwerkt; een voorloopspatie zoekt ook binnen omschrijvingen. Geen databasemigratie nodig; versie verhoogd naar `0.18.234`.
 - In de F9-modal voor een nieuwe magistrale bereiding zijn de vaste velden soort bereiding, bron, bronreferentie en voorschriftnummer verborgen. De aanvraag wordt opgeslagen als individueel voorschrift met de bestaande standaardbron. Geen databasemigratie nodig; versie verhoogd naar `0.18.235`.
 - De chemische bestanddeelsuggesties blijven als keuzelijst beschikbaar en gebruiken vorige/volgende paginering bij lange resultatenlijsten. De beheerder stelt per apotheek de paginagrootte in (standaard 20, toegestaan 5–100). Migratie `migrations/20261212_132020_compounding_chemical_results_per_page.sql` is vereist; vertalingen staan in NL, FR, EN en DE. Versie verhoogd naar `0.18.236`.
+- Na selectie van een bestanddeel springt de focus direct naar het veld hoeveelheid. Het veldlabel ‘Instructie’ heet voortaan ‘AAA’. Geen databasemigratie nodig; versie verhoogd naar `0.18.237`.
 
 ### Volgende stap
 
