@@ -998,6 +998,7 @@ $arrSubst = array (
   'compounding_chemical_results_per_page' => 'Choix par page',
   'compounding_location_code_filter' => 'Code d’emplacement',
   'compounding_print_label' => 'Imprimer l’étiquette',
+  'compounding_label_synonyms' => 'Synonymes',
   'compounding_label_print_setup' => 'Utilisez l’imprimante d’étiquettes configurée ci-dessous pour l’impression directe. Pour l’impression du navigateur, choisissez l’étiquette 99012 (89 × 36 mm), une échelle de 100 % et désactivez les en-têtes et pieds de page.',
   'compounding_previous' => 'Précédent',
   'compounding_next' => 'Suivant',

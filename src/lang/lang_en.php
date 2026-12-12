@@ -1634,6 +1634,7 @@ $arrSubst = array (
   'compounding_read_only_details' => 'Read-only details',
   'compounding_no_packaging' => 'No packaging selected',
   'compounding_print_label' => 'Print label',
+  'compounding_label_synonyms' => 'Synonyms',
   'compounding_label_print_setup' => 'Use the configured label printer below for direct printing. For browser printing, choose label 99012 (89 × 36 mm), use 100% scale, and turn off headers and footers.',
   'compounding_mark_empty' => 'Mark pot empty',
   'compounding_saved_pot_ids' => 'Previously used pots',

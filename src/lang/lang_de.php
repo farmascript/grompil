@@ -998,6 +998,7 @@ $arrSubst = array (
   'compounding_chemical_results_per_page' => 'Treffer pro Seite',
   'compounding_location_code_filter' => 'Lagerplatzcode',
   'compounding_print_label' => 'Etikett drucken',
+  'compounding_label_synonyms' => 'Synonyme',
   'compounding_label_print_setup' => 'Verwenden Sie für den Direktdruck den unten eingerichteten Etikettendrucker. Für den Browserdruck Etikett 99012 (89 × 36 mm), Maßstab 100 % und keine Kopf- oder Fußzeilen wählen.',
   'compounding_previous' => 'Zurück',
   'compounding_next' => 'Weiter',

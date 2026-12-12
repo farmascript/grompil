@@ -138,17 +138,26 @@ $makeAnalysisLabelPdf = static function (array $label) use ($pdfEscape): string 
     };
     $number = '#' . (int) ($label['serial_number'] ?? 0);
     $material = trim((string) ($label['preferred_name_nl'] ?? ''));
-    $write($number, 16, 73, 18, true);
-    $materialLines = explode("\n", wordwrap($material, 27, "\n", true));
+    $write($number, 28, 78, 21, true);
+    $materialLines = explode("\n", wordwrap($material, 21, "\n", true));
     foreach (array_slice($materialLines, 0, 3) as $index => $line) {
-        $write($line, 78, 89 - (14 * $index), 11, true);
+        $write($line, 86, 90 - (14 * $index), 13, true);
     }
     $lot = trim((string) ($label['supplier_lot_number'] ?? ''));
     $expiry = trim((string) ($label['expires_on'] ?? ''));
     $location = trim((string) ($label['location_code'] ?? '')) ?: '—';
-    $write('Lotnummer: ' . ($lot !== '' ? $lot : '—'), 16, 40, 9.5);
-    $write('Vervaldatum: ' . ($expiry !== '' ? $expiry : '—'), 16, 26, 9.5);
-    $write('Locatiecode: ' . $location, 16, 12, 9.5);
+    $synonyms = trim((string) ($label['synonyms'] ?? ''));
+    $write('Lotnummer: ' . ($lot !== '' ? $lot : '—'), 28, 49, 10.5);
+    $write('Vervaldatum: ' . ($expiry !== '' ? $expiry : '—'), 28, 39, 10.5);
+    $write('Locatiecode: ' . $location, 28, 29, 10.5);
+    if ($synonyms !== '') {
+        $synonymLines = explode("\n", wordwrap($synonyms, 42, "\n", true));
+        $write(fn_t('compounding_label_synonyms') . ': ' . $synonymLines[0], 28, 19, 10);
+        if (isset($synonymLines[1])) {
+            $secondLine = $synonymLines[1] . (isset($synonymLines[2]) ? '…' : '');
+            $write($secondLine, 28, 9, 10);
+        }
+    }
     $content = implode("\n", $commands);
     $objects = [
         1 => '<< /Type /Catalog /Pages 2 0 R >>',
@@ -438,7 +447,12 @@ if (isset($_GET['label'])) {
     try {
         $labelResult = db_query_params('company_compounding.analysis_label_load',
             'SELECT pot.serial_number, pot.supplier_lot_number, pot.expires_on, pot.location_code,
-                    material.preferred_name_nl
+                    material.preferred_name_nl,
+                    COALESCE((
+                        SELECT string_agg(synonym.synonym, \', \' ORDER BY lower(synonym.synonym), synonym.id)
+                        FROM ct_company_compounding_raw_material_synonyms synonym
+                        WHERE synonym.company_id=pot.company_id AND synonym.raw_material_id=pot.raw_material_id
+                    ), \'\') AS synonyms
              FROM dt_company_compounding_analysis_register pot
              JOIN xt_compounding_raw_materials material ON material.id=pot.raw_material_id
              WHERE pot.company_id=$1 AND pot.serial_number=$2', [$companyId, $serial ?: 0]);
@@ -457,6 +471,7 @@ if (isset($_GET['label'])) {
                 .material{font-size:9pt;line-height:1.08;font-weight:700;overflow-wrap:anywhere;max-height:12mm;overflow:hidden}
                 .details{display:grid;grid-template-columns:1fr 1fr;gap:1mm 3mm;font-size:7.5pt;line-height:1.1}
                 .detail{min-width:0;overflow-wrap:anywhere}
+                .detail-synonyms{grid-column:1/-1}
                 .detail strong{font-weight:700}
                 @media print{
                     html,body{width:89mm;height:36mm;min-height:0;max-height:36mm;margin:0;padding:0;overflow:hidden!important;background:#fff}
@@ -468,7 +483,9 @@ if (isset($_GET['label'])) {
             . '<main class="label" data-qz-analysis-label><header class="label-head"><div class="number">#' . (int) $label['serial_number'] . '</div><div class="material">' . e((string) $label['preferred_name_nl']) . '</div></header>'
             . '<div class="details"><div class="detail"><strong>' . e(fn_t('compounding_lot')) . ':</strong> ' . e((string) $label['supplier_lot_number']) . '</div>'
             . '<div class="detail"><strong>' . e(fn_t('compounding_expiry')) . ':</strong> ' . e((string) ($label['expires_on'] ?? '—')) . '</div>'
-            . '<div class="detail"><strong>' . e(fn_t('compounding_location')) . ':</strong> ' . e((string) ($label['location_code'] ?: '—')) . '</div></div></main>'
+            . '<div class="detail"><strong>' . e(fn_t('compounding_location')) . ':</strong> ' . e((string) ($label['location_code'] ?: '—')) . '</div>'
+            . (trim((string) ($label['synonyms'] ?? '')) !== '' ? '<div class="detail detail-synonyms"><strong>' . e(fn_t('compounding_label_synonyms')) . ':</strong> ' . e((string) $label['synonyms']) . '</div>' : '')
+            . '</div></main>'
             . '<button class="print-button" type="button" data-qz-print="analysis_label" data-pdf-base64="' . e(base64_encode($makeAnalysisLabelPdf($label))) . '">' . e(fn_t('qz_print_label_direct')) . '</button>'
             . '<button class="print-button" type="button" onclick="window.print()">' . e(fn_t('compounding_print_label')) . '</button>'
             . grompil_qz_printing_widget(true) . '</body></html>';
