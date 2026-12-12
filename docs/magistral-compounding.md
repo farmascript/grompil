@@ -346,6 +346,9 @@ is ready to add its first analysis entry, including a location code. Saving a
 pot opened from a protocol returns to that protocol and preloads and validates
 the new serial in the corresponding Pot-ID field. All return links and queries
 are checked against the current company and editable preparation.
+On return, a small confirmation modal shows the ingredient description and
+analysis number. The excipient search also has the optional location-code
+filter; it is off by default.
 
 In the protocol table, quantity inputs are about half their former width and
 unit selectors stay compact but wide enough to show short codes such as `mg`,

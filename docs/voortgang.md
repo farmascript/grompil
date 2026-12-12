@@ -19,6 +19,7 @@
 
 ## 12 december 2026
 
+- Bij terugkeer uit het analyseregister verschijnt een klein bevestigingsvenster met de grondstofomschrijving en het analysenummer van de geregistreerde pot. Het pot-ID blijft ingevuld en wordt gecontroleerd. De hulpstoffenzoeker heeft nu ook een locatiecodefilter, standaard uitgeschakeld. Geen databasemigratie nodig; versie verhoogd naar `0.18.250`.
 - Bij iedere bestanddeelregel in het protocol staat nu rechts een administratief icoon dat het analyseregister opent voor die grondstof. De grondstof is vooraf geselecteerd; bestaande potten worden gefilterd op die grondstof. Als er nog geen potten zijn, kan de eerste direct worden geregistreerd, inclusief locatiecode. Na opslaan keert het scherm terug naar hetzelfde protocol en staat het nieuwe serienummer ingevuld en gecontroleerd in het pot-ID-veld. Geen databasemigratie nodig; versie verhoogd naar `0.18.249`.
 
 ## 11 december 2026
