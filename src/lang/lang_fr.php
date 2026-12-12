@@ -996,6 +996,7 @@ $arrSubst = array (
   'dispensing_shortcut_start_compounding' => 'Démarrer une préparation magistrale',
   'dispensing_shortcut_start_compounding_help' => 'Ouvre l’écran de saisie d’une préparation magistrale. Les droits de l’entreprise restent appliqués.',
   'compounding_chemical_results_per_page' => 'Choix par page',
+  'compounding_location_code_filter' => 'Code d’emplacement',
   'compounding_previous' => 'Précédent',
   'compounding_next' => 'Suivant',
   'company_general_settings' => 'Paramètres généraux',

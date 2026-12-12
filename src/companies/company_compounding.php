@@ -168,51 +168,78 @@ if (isset($_GET['api']) && (string) $_GET['api'] === 'materials') {
         $requestedPage = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT);
         $pageNumber = is_int($requestedPage) && $requestedPage > 0 ? min($requestedPage, 1000000) : 1;
         $pageOffset = ($pageNumber - 1) * $pageSize;
+        $locationOnly = is_scalar($_GET['location_only'] ?? null) && (string) $_GET['location_only'] === '1';
         $chemicals = db_query_params(
             'company_compounding.chemical_search',
-            'WITH matches AS (
+            'WITH chemical_names AS (
                 SELECT chemical.cnk,
                        COALESCE(
                            NULLIF(MAX(chemical.omschr) FILTER (WHERE chemical.standaard = \'Y\' AND chemical.taalcode = \'N\'), \'\'),
                            NULLIF(MAX(chemical.omschr) FILTER (WHERE chemical.standaard = \'Y\' AND chemical.taalcode = \'F\'), \'\'),
                            MAX(chemical.omschr)
-                       ) AS name,
-                       count(*) OVER () AS total_count
+                       ) AS name
                 FROM public.xt_chem chemical
                 WHERE chemical.taalcode IN (\'N\', \'F\')
                   AND (($1 <> \'\' AND chemical.cnk = $1)
                     OR ($1 = \'\' AND lower(chemical.omschr) LIKE lower($2)))
                 GROUP BY chemical.cnk
-                ORDER BY CASE WHEN chemical.cnk = $1 AND $1 <> \'\' THEN 0 ELSE 1 END,
-                         lower(COALESCE(MAX(chemical.omschr) FILTER (WHERE chemical.standaard = \'Y\'), MAX(chemical.omschr))),
-                         chemical.cnk
+            ),
+            mapped AS (
+                SELECT chemical_names.cnk, chemical_names.name, linked.raw_material_id
+                FROM chemical_names
+                LEFT JOIN LATERAL (
+                    SELECT source.raw_material_id
+                    FROM (
+                        SELECT reimbursement.raw_material_id, 1 AS priority, reimbursement.valid_from AS effective_date
+                        FROM public.xt_compounding_reimbursement_codes reimbursement
+                        WHERE reimbursement.reimbursement_code = chemical_names.cnk
+                        UNION ALL
+                        SELECT catalog_source.raw_material_id, 2 AS priority, catalog_source.valid_from AS effective_date
+                        FROM public.xt_compounding_raw_material_sources catalog_source
+                        WHERE catalog_source.external_id = chemical_names.cnk
+                    ) source
+                    ORDER BY source.priority, source.effective_date DESC NULLS LAST
+                    LIMIT 1
+                ) linked ON TRUE
+            ),
+            filtered AS (
+                SELECT mapped.*, count(*) OVER () AS total_count
+                FROM mapped
+                WHERE NOT $6::BOOLEAN OR EXISTS (
+                    SELECT 1
+                    FROM dt_company_compounding_analysis_register pot
+                    WHERE pot.company_id = $5
+                      AND pot.raw_material_id = mapped.raw_material_id
+                      AND btrim(pot.location_code) <> \'\'
+                )
+            ),
+            matches AS (
+                SELECT filtered.*
+                FROM filtered
+                ORDER BY CASE WHEN filtered.cnk = $1 AND $1 <> \'\' THEN 0 ELSE 1 END,
+                         lower(filtered.name), filtered.cnk
                 LIMIT $3 OFFSET $4
             )
-            SELECT matches.cnk, matches.name, matches.total_count, linked.raw_material_id
+            SELECT matches.cnk, matches.name, matches.total_count, matches.raw_material_id,
+                   locations.location_code
             FROM matches
             LEFT JOIN LATERAL (
-                SELECT source.raw_material_id
-                FROM (
-                    SELECT reimbursement.raw_material_id, 1 AS priority, reimbursement.valid_from AS effective_date
-                    FROM public.xt_compounding_reimbursement_codes reimbursement
-                    WHERE reimbursement.reimbursement_code = matches.cnk
-                    UNION ALL
-                    SELECT catalog_source.raw_material_id, 2 AS priority, catalog_source.valid_from AS effective_date
-                    FROM public.xt_compounding_raw_material_sources catalog_source
-                    WHERE catalog_source.external_id = matches.cnk
-                ) source
-                ORDER BY source.priority, source.effective_date DESC NULLS LAST
-                LIMIT 1
-            ) linked ON TRUE
+                SELECT string_agg(DISTINCT btrim(pot.location_code), \', \' ORDER BY btrim(pot.location_code)) AS location_code
+                FROM dt_company_compounding_analysis_register pot
+                WHERE pot.company_id = $5
+                  AND pot.raw_material_id = matches.raw_material_id
+                  AND btrim(pot.location_code) <> \'\'
+            ) locations ON TRUE
             ORDER BY CASE WHEN matches.cnk = $1 AND $1 <> \'\' THEN 0 ELSE 1 END,
                      lower(matches.name), matches.cnk',
-            [$isCnk ? $compactCode : '', $isCnk ? '' : $likePattern, $pageSize, $pageOffset]
+            [$isCnk ? $compactCode : '', $isCnk ? '' : $likePattern, $pageSize, $pageOffset, $companyId, $locationOnly ? 'true' : 'false']
         );
         $items = [];
         while ($row = pg_fetch_assoc($chemicals)) {
             $items[] = ['id' => $row['raw_material_id'] !== null ? (int) $row['raw_material_id'] : null,
                 'total_count' => (int) $row['total_count'],
-                'cnk' => (string) $row['cnk'], 'name' => (string) $row['name']];
+                'cnk' => (string) $row['cnk'], 'location_code' => (string) ($row['location_code'] ?? ''),
+                'name' => (string) $row['name']];
         }
         echo json_encode($items, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     } catch (Throwable) {
@@ -925,8 +952,10 @@ $alert = isset($flashMap[$flashKey])
     : '';
 $tabs = '';
 
-$materialsWidget = static function (string $idPrefix, string $name, string $hiddenName = 'raw_material_id[]', ?string $textFieldName = null): string {
-    return '<div class="position-relative" data-material-picker><label class="form-label" for="' . e($idPrefix) . '">' . e($name) . '</label>'
+$materialsWidget = static function (string $idPrefix, string $name, string $hiddenName = 'raw_material_id[]', ?string $textFieldName = null, bool $showLocationFilter = false): string {
+    return '<div class="position-relative" data-material-picker><div class="d-flex justify-content-between align-items-center gap-2"><label class="form-label mb-1" for="' . e($idPrefix) . '">' . e($name) . '</label>'
+        . ($showLocationFilter ? '<div class="form-check form-check-inline mb-1"><input class="form-check-input" id="material-location-filter" type="checkbox" data-material-location-filter><label class="form-check-label" for="material-location-filter">' . e(fn_t('compounding_location_code_filter')) . '</label></div>' : '')
+        . '</div>'
         . '<input class="form-control" id="' . e($idPrefix) . '" type="search" autocomplete="off" data-material-search'
         . ($textFieldName !== null ? ' name="' . e($textFieldName) . '" maxlength="500"' : '')
         . ' placeholder="' . e(fn_t('compounding_material_search')) . '">'
@@ -1022,7 +1051,7 @@ if ($tab === 'preparations') {
             : '<div class="col-12 col-md-6"><label class="form-label" for="prescriber-name">' . e(fn_t('compounding_prescriber')) . '</label><div class="position-relative" data-compounding-entity-picker="caregivers"><input id="prescriber-name" class="form-control" name="prescriber_name" maxlength="260" value="' . e($prefillPrescriberName) . '" autocomplete="off" data-compounding-entity-search="caregivers" data-prescriber-code="' . e($prefillPrescriberCode) . '"><div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-compounding-entity-results style="z-index:6"></div></div></div>')
         . '<div class="col-12"><section class="card" data-ingredient-card><div class="card-header fw-semibold">' . e(fn_t('compounding_ingredients')) . '</div><div class="card-body py-2"><div class="vstack gap-0" data-ingredient-lines>';
     $content .= '<div class="row g-2 align-items-center py-2 border-bottom" data-ingredient-row><div class="col-12 col-lg-7">'
-        . $materialsWidget('material-search-1', fn_t('compounding_ingredient'), 'raw_material_id[]', 'ingredient_text[]')
+        . $materialsWidget('material-search-1', fn_t('compounding_ingredient'), 'raw_material_id[]', 'ingredient_text[]', true)
         . '</div><div class="col-6 col-lg-1"><label class="form-label" for="ingredient-instruction-1">AAA</label><select class="form-select" id="ingredient-instruction-1" name="instruction_key[]"><option value="">—</option><option value="ad">ad</option><option value="ana">ana</option><option value="ana_ad">ana ad</option></select></div>'
         . '<div class="col-6 col-lg-2"><label class="form-label" for="ingredient-quantity-1">' . e(fn_t('compounding_quantity')) . '</label><input class="form-control" id="ingredient-quantity-1" name="prescribed_quantity[]" inputmode="decimal"></div>'
         . '<div class="col-6 col-lg-2"><label class="form-label" for="ingredient-unit-1">' . e(fn_t('compounding_unit')) . '</label>' . $unitSelect('ingredient-unit-1', 'prescribed_unit[]') . '</div></div>';
@@ -1157,13 +1186,14 @@ $content .= '</main><script>
   const loadMaterialPage = (input, requestedPage = 1) => {
     const picker=input.closest("[data-material-picker]"), box=picker?.querySelector("[data-material-results]"), hidden=picker?.querySelector("[data-material-id]");
     const term=input.value.replace(/\s+$/, ""), searchText=term.trim(), compactCode=searchText.replace(/[ .-]/g, ""), isCnk=/^05[0-9]{5}$/.test(compactCode);
+    const locationOnly=Boolean(input.closest("[data-ingredient-row]")&&document.querySelector("[data-material-location-filter]")?.checked);
     const isNumeric=/^[0-9 .-]+$/.test(searchText), page=Math.max(1,requestedPage);
     if(!box||!hidden||(!isCnk&&(searchText.length<3||isNumeric))) return;
     clearTimeout(materialSearchTimers.get(input));
     materialSearchPages.set(input,page);
     materialSearchTimers.set(input,window.setTimeout(async()=>{
       try {
-        const response=await fetch(searchUrl+encodeURIComponent(term)+"&page="+page,{credentials:"same-origin",headers:{"Accept":"application/json"},cache:"no-store"});
+        const response=await fetch(searchUrl+encodeURIComponent(term)+"&page="+page+"&location_only="+(locationOnly?"1":"0"),{credentials:"same-origin",headers:{"Accept":"application/json"},cache:"no-store"});
         if(!response.ok) throw new Error("search");
         const items=await response.json();
         if(input.value.replace(/\s+$/, "")!==term||materialSearchPages.get(input)!==page) return;
@@ -1171,7 +1201,7 @@ $content .= '</main><script>
         const total=items.length?Number(items[0].total_count):0;
         for(const item of items){
           const option=document.createElement("button");option.type="button";option.className="list-group-item list-group-item-action";
-          option.textContent=(item.cnk?item.cnk+" · ":"")+item.name;option.dataset.id=item.id;
+          option.textContent=(item.cnk?item.cnk+(item.location_code?" · "+item.location_code:"")+" · ":"")+item.name;option.dataset.id=item.id;
           option.addEventListener("click",()=>{input.value=item.name;hidden.value=item.id||"";box.classList.add("d-none");const quantity=input.closest("[data-ingredient-row]")?.querySelector("[name=\"prescribed_quantity[]\"]");if(quantity)quantity.focus();});box.append(option);
         }
         if(total>chemicalResultsPerPage){
@@ -1215,6 +1245,12 @@ $content .= '</main><script>
     clearTimeout(materialSearchTimers.get(input));
     if ((!isCnk && (searchText.length < 3 || isNumeric))) { box.classList.add("d-none"); box.replaceChildren(); return; }
     loadMaterialPage(input,1);
+  });
+  document.addEventListener("change", event => {
+    if(!event.target.matches("[data-material-location-filter]")) return;
+    document.querySelectorAll("[data-ingredient-row] [data-material-search]").forEach(input=>{
+      if(input.value.trim().length>=3) loadMaterialPage(input,1);
+    });
   });
   document.addEventListener("click", event => { if (!event.target.closest("[data-material-picker]")) document.querySelectorAll("[data-material-results]").forEach(box=>box.classList.add("d-none")); });
   document.addEventListener("click", event => { if (!event.target.closest("[data-compounding-entity-picker]")) document.querySelectorAll("[data-compounding-entity-results]").forEach(box=>box.classList.add("d-none")); });

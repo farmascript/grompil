@@ -328,7 +328,10 @@ configurable per company by an administrator (5–100); existing databases need
 `migrations/20261212_132020_compounding_chemical_results_per_page.sql`.
 Patient, prescriber and ingredient suggestions support Up/Down, Enter and
 Escape keys. Selecting an ingredient moves focus to its quantity field; the
-instruction field is labeled “AAA”.
+instruction field is labeled “AAA”. Ingredient suggestions show the company's
+analysis-register location codes after each CNK. An optional “Plaatscode”
+checkbox filters to chemicals with at least one nonblank location code; it is
+off by default.
 The protocol screen displays quantities to at most three decimal places. Pot
 IDs are checked against the ingredient when scanned, and the scan field comes
 before the actual-weight field. Selecting “Pot is leeg” adds another pot and

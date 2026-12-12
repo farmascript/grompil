@@ -996,6 +996,7 @@ $arrSubst = array (
   'dispensing_shortcut_start_compounding' => 'Magistrale Zubereitung starten',
   'dispensing_shortcut_start_compounding_help' => 'Öffnet die Eingabeseite für eine magistrale Zubereitung. Die Unternehmensberechtigungen bleiben aktiv.',
   'compounding_chemical_results_per_page' => 'Treffer pro Seite',
+  'compounding_location_code_filter' => 'Lagerplatzcode',
   'compounding_previous' => 'Zurück',
   'compounding_next' => 'Weiter',
   'company_general_settings' => 'Allgemeine Einstellungen',

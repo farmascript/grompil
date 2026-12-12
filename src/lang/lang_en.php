@@ -1546,6 +1546,7 @@ $arrSubst = array (
   'compounding_material_search' => 'Search ingredients',
   'compounding_doctor_label' => 'doctor',
   'compounding_chemical_results_per_page' => 'Choices per page',
+  'compounding_location_code_filter' => 'Location code',
   'compounding_previous' => 'Previous',
   'compounding_next' => 'Next',
   'compounding_prescribed_text' => 'Prescribed text',

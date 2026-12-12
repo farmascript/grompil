@@ -1546,6 +1546,7 @@ $arrSubst = array (
   'compounding_material_search' => 'Zoek een bestanddeel',
   'compounding_doctor_label' => 'arts',
   'compounding_chemical_results_per_page' => 'Aantal keuzes per pagina',
+  'compounding_location_code_filter' => 'Plaatscode',
   'compounding_previous' => 'Vorige',
   'compounding_next' => 'Volgende',
   'compounding_prescribed_text' => 'Voorgeschreven tekst',
