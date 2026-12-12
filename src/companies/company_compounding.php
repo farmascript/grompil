@@ -131,6 +131,7 @@ $makePdf = static function (array $lines) use ($pdfEscape): string {
 $flashKey = (string) ($_GET['result'] ?? '');
 $flashMap = [
     'created' => ['success', 'compounding_created'],
+    'deleted' => ['success', 'compounding_deleted'],
     'saved' => ['success', 'compounding_saved'],
     'pot_saved' => ['success', 'compounding_pot_saved'],
     'settings_saved' => ['success', 'compounding_settings_saved'],
@@ -400,10 +401,44 @@ if (isset($_GET['label'])) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf('company_compounding');
     $action = (string) ($_POST['action'] ?? '');
-    if (in_array($action, ['save_settings', 'save_packaging', 'deactivate_packaging'], true) && !$isCompanyAdmin) {
+    if (in_array($action, ['save_settings', 'save_packaging', 'deactivate_packaging', 'delete_preparation'], true) && !$isCompanyAdmin) {
         grompil_show_error(403, 40152, fn_t('access_denied'), 'Geen toegang');
     }
     try {
+        if ($action === 'delete_preparation') {
+            $deleteId = filter_var($_POST['preparation_id'] ?? null, FILTER_VALIDATE_INT);
+            if (!$deleteId || $deleteId < 1) redirect($baseUrl . '?result=invalid');
+            $tx('BEGIN');
+            try {
+                $fileResult = db_query_params('company_compounding.delete_preparation_pdf_lookup',
+                    'SELECT protocol_pdf_path FROM dt_company_compounding_preparations WHERE company_id=$1 AND id=$2',
+                    [$companyId, $deleteId]);
+                $fileRow = pg_fetch_assoc($fileResult) ?: null;
+                if ($fileRow === null) throw new DomainException('not_found');
+                db_query_params('company_compounding.delete_preparation_weighings',
+                    'DELETE FROM dt_company_compounding_weighings WHERE company_id=$1 AND preparation_id=$2', [$companyId, $deleteId]);
+                db_query_params('company_compounding.delete_preparation_events',
+                    'DELETE FROM dt_company_compounding_events WHERE company_id=$1 AND preparation_id=$2', [$companyId, $deleteId]);
+                db_query_params('company_compounding.delete_preparation_lines',
+                    'DELETE FROM dt_company_compounding_preparation_lines WHERE company_id=$1 AND preparation_id=$2', [$companyId, $deleteId]);
+                db_query_params('company_compounding.delete_preparation',
+                    'DELETE FROM dt_company_compounding_preparations WHERE company_id=$1 AND id=$2', [$companyId, $deleteId]);
+                $tx('COMMIT');
+            } catch (Throwable $error) {
+                try { $tx('ROLLBACK'); } catch (Throwable) {}
+                throw $error;
+            }
+            $privateRoot = trim((string) getenv('GROMPIL_PRIVATE_STORAGE_DIR'));
+            if ($privateRoot === '') $privateRoot = dirname(GROMPIL_ROOT) . DIRECTORY_SEPARATOR . 'grompil_private';
+            $expectedDirectory = realpath(rtrim($privateRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'compounding' . DIRECTORY_SEPARATOR . $companyId);
+            $storedPdfPath = trim((string) ($fileRow['protocol_pdf_path'] ?? ''));
+            $storedPdfRealPath = $storedPdfPath !== '' ? realpath($storedPdfPath) : false;
+            if ($expectedDirectory !== false && $storedPdfRealPath !== false
+                && str_starts_with($storedPdfRealPath, $expectedDirectory . DIRECTORY_SEPARATOR) && is_file($storedPdfRealPath)) {
+                @unlink($storedPdfRealPath);
+            }
+            redirect($baseUrl . '?result=deleted');
+        }
         if ($action === 'create') {
             $type = (string) ($_POST['preparation_type'] ?? 'individual');
             if (!in_array($type, ['individual', 'stock', 'house_specialty', 'semi_finished'], true)) $type = 'individual';
@@ -916,10 +951,15 @@ try {
         }
     }
     $listResult = db_query_params('company_compounding.preparations_list',
-        'SELECT preparation.*, (SELECT count(*) FROM dt_company_compounding_preparation_lines line
+        'SELECT preparation.*,
+                to_char(preparation.created_at AT TIME ZONE \'Europe/Brussels\', \'DD-MM-YYYY HH24:MI\') AS created_local,
+                COALESCE(NULLIF(creator.acronym, \'\'), creator.user_code) AS creator_acronym,
+                (SELECT count(*) FROM dt_company_compounding_preparation_lines line
           WHERE line.company_id=preparation.company_id AND line.preparation_id=preparation.id) AS line_count
-         FROM dt_company_compounding_preparations preparation WHERE company_id=$1
-         ORDER BY created_at DESC,id DESC LIMIT 100', [$companyId]);
+         FROM dt_company_compounding_preparations preparation
+         LEFT JOIN bt_users creator ON creator.user_code=preparation.created_by_user_code
+         WHERE preparation.company_id=$1
+         ORDER BY preparation.created_at DESC,preparation.id DESC LIMIT 100', [$companyId]);
     $preparations = [];
     while ($row = pg_fetch_assoc($listResult)) $preparations[] = $row;
     $analysisResult = db_query_params('company_compounding.analysis_list',
@@ -1034,13 +1074,15 @@ if ($tab === 'preparations') {
     if ($preparations === []) {
         $content .= '<div class="alert alert-light border">' . e(fn_t('compounding_no_preparations')) . '</div>';
     } else {
-        $content .= '<div class="table-responsive card"><table class="table table-striped align-middle mb-0"><thead><tr><th>' . e(fn_t('compounding_code')) . '</th><th>' . e(fn_t('compounding_patient')) . '</th><th>' . e(fn_t('compounding_form')) . '</th><th>' . e(fn_t('compounding_status')) . '</th><th>' . e(fn_t('compounding_lines')) . '</th><th></th></tr></thead><tbody>';
+        $content .= '<div class="table-responsive card"><table class="table table-striped align-middle mb-0"><thead><tr><th>' . e(fn_t('compounding_code')) . '</th><th>' . e(fn_t('compounding_date')) . '</th><th>' . e(fn_t('compounding_created_by')) . '</th><th>' . e(fn_t('compounding_patient')) . '</th><th>' . e(fn_t('compounding_form')) . '</th><th>' . e(fn_t('compounding_status')) . '</th><th>' . e(fn_t('compounding_lines')) . '</th><th></th></tr></thead><tbody>';
         foreach ($preparations as $row) {
             $code = (string) ($row['m_code'] ?: ($typeCode((string) $row['preparation_type']) . '-' . $row['serial_number']));
-            $content .= '<tr><td><a class="fw-semibold" href="' . e($baseUrl . '?view=' . (int) $row['id']) . '#magistral-modal"' . ($row['m_code'] ? ' data-bs-toggle="modal" data-bs-target="#magistral-modal"' : '') . '>' . e($code) . '</a>'
+            $content .= '<tr><td><a class="fw-semibold" href="' . e($baseUrl . '?view=' . (int) $row['id']) . '#magistral-modal">' . e($code) . '</a>'
                 . (!empty($row['p_code']) ? '<div><a class="small" href="' . e($baseUrl . '?pdf=' . (int) $row['id']) . '" target="_blank" rel="noopener">' . e((string) $row['p_code']) . ' · PDF</a></div>' : '') . '</td>'
-                . '<td>' . e((string) ($row['patient_name_snapshot'] ?: '—')) . '</td><td>' . e((string) ($row['galenic_form'] ?: '—') . ($row['galenic_quantity'] !== null && $row['galenic_unit'] !== '' ? ' · ' . $formatQuantity($row['galenic_quantity']) . ' ' . (string) $row['galenic_unit'] : '')) . '</td><td>' . e(fn_t('compounding_status_' . $row['status'])) . '</td><td>' . (int) $row['line_count'] . '</td><td class="text-end">'
-                . (in_array($row['status'], ['validated','cancelled'], true) ? '' : '<a class="btn btn-sm btn-outline-primary" href="' . e($baseUrl . '?protocol=' . (int) $row['id']) . '">' . e(fn_t('compounding_open_protocol')) . '</a>') . '</td></tr>';
+                . '<td>' . e((string) $row['created_local']) . '</td><td>' . e((string) ($row['creator_acronym'] ?: $row['created_by_user_code'])) . '</td>'
+                . '<td>' . e((string) ($row['patient_name_snapshot'] ?: '—')) . '</td><td>' . e((string) ($row['galenic_form'] ?: '—') . ($row['galenic_quantity'] !== null && $row['galenic_unit'] !== '' ? ' · ' . $formatQuantity($row['galenic_quantity']) . ' ' . (string) $row['galenic_unit'] : '')) . '</td><td>' . e(fn_t('compounding_status_' . $row['status'])) . '</td><td>' . (int) $row['line_count'] . '</td><td class="text-end text-nowrap">'
+                . (in_array($row['status'], ['validated','cancelled'], true) ? '' : '<a class="btn btn-sm btn-outline-primary" href="' . e($baseUrl . '?protocol=' . (int) $row['id']) . '">' . e(fn_t('compounding_open_protocol')) . '</a>')
+                . ($isCompanyAdmin ? '<form method="post" class="d-inline" onsubmit="return confirm(this.dataset.confirm)" data-confirm="' . e(fn_t('compounding_delete_confirm')) . '">' . csrf_field() . '<input type="hidden" name="action" value="delete_preparation"><input type="hidden" name="preparation_id" value="' . (int) $row['id'] . '"><button class="btn btn-sm btn-outline-danger ms-1" type="submit" aria-label="' . e(fn_t('compounding_delete')) . '" title="' . e(fn_t('compounding_delete')) . '"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4m2.5 0-.6 9.2a1 1 0 0 1-1 .8H5.1a1 1 0 0 1-1-.8L3.5 4m2.8 2.2v5.4m3.4-5.4v5.4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.3"/></svg></button></form>' : '') . '</td></tr>';
         }
         $content .= '</tbody></table></div>';
     }

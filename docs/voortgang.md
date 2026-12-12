@@ -871,6 +871,7 @@
 - Chemische suggesties tonen nu de plaatscodes van geregistreerde analysepotten direct na de CNK. Het vinkje ‘Plaatscode’ filtert desgewenst op chemicaliën met minstens één ingevulde plaatscode en staat standaard uit. De filter geldt voor de ingrediëntzoeking; locatiecodes blijven bedrijfsspecifiek. Geen databasemigratie nodig; versie verhoogd naar `0.18.238`.
 - Het kruisje in de F9-modal voor een nieuwe magistrale bereiding keert nu terug naar het afleverscherm, met behoud van de actieve afleverstatus en patiënt wanneer die geselecteerd is. Geen databasemigratie nodig; versie verhoogd naar `0.18.239`.
 - Het optionele vrije veld onder de galenische vorm is vervangen door verplichte velden voor bereide hoeveelheid en eenheid. De waarden worden apart opgeslagen en getoond in de bereidingsoverzichten, protocolweergave en PDF; `stuks` is toegevoegd als eenheid voor onder meer gelulen. Voer migratie `migrations/20261212_134623_compounding_galenic_quantity.sql` uit. Versie verhoogd naar `0.18.240`.
+- De recente magistrale bereidingen tonen nu de lokale invoerdatum en het acroniem van de invoerder. De M-code opent de detailsweergave weer via de normale paginalink. Beheerders kunnen een bereiding met bevestiging verwijderen; gekoppelde wegingen, gebeurtenissen, lijnen en het bijbehorende protocol-PDF worden verwijderd. Geen databasemigratie nodig; versie verhoogd naar `0.18.241`.
 
 ### Volgende stap
 

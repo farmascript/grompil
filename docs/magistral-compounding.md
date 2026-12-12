@@ -347,6 +347,11 @@ the form description for later quantity calculations. The unit list comes from
 `dd_varia`; `stuks` is seeded by migration
 `migrations/20261212_134623_compounding_galenic_quantity.sql`.
 
+The recent preparations list shows the creation date and creator's acronym.
+Company administrators can permanently delete a preparation after a browser
+confirmation; its weighings, events, ingredient lines, and stored protocol PDF
+are deleted with it. Clicking an M-code opens its read-only detail modal.
+
 ## Official references to verify during implementation
 
 - [RIZIV: reimbursement of magistral preparations](https://www.riziv.fgov.be/nl/thema-s/verzorging-kosten-en-terugbetaling/wat-het-ziekenfonds-terugbetaalt/geneesmiddelen/geneesmiddel-terugbetalen/magistrale-bereidingen)
