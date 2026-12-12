@@ -889,6 +889,7 @@
 - De QZ-printerinstellingen zijn zelfstandig vormgegeven, zodat ze ook op de losse etiketpagina leesbaar zijn. Die pagina toont alleen de keuze voor de analyselabelprinter en benoemt die expliciet. Versie verhoogd naar `0.18.258`.
 - De QZ HTML-labelafdruk gaf per ongeluk de millimeterwaarden als inches door aan de renderer, wat meerdere lege pagina's/etiketten kon veroorzaken. De renderafmetingen worden nu omgerekend naar inches; het ingestelde printerpapier blijft 89 × 36 mm. Versie verhoogd naar `0.18.259`.
 - De QZ-labelafdruk gebruikt nu een 300-dpi PNG-afbeelding van exact 89 × 36 mm in plaats van HTML-pixelrendering. Daarmee vermijden we verschillen in de HTML-renderer van QZ Tray. De browserafdruk blijft beschikbaar. Versie verhoogd naar `0.18.260`.
+- De certificaat- en sleutelbestandslocaties voor QZ Tray kunnen nu per deployment in `settings_local.php` worden ingesteld; PHP-FPM-omgevingsvariabelen blijven als fallback werken. De sleutelinhoud blijft buiten de webroot. Versie verhoogd naar `0.18.261`.
 
 ### Volgende stap
 

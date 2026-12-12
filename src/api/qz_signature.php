@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require dirname(__DIR__, 2) . '/includes/bootstrap.php';
+require_once dirname(__DIR__, 2) . '/includes/qz_printing.php';
 $user = require_login();
 if (require_company_context($user) === null) {
     http_response_code(403);
@@ -25,13 +26,14 @@ if (!is_array($requestData) || !in_array($requestData['call'] ?? '', ['qz.print'
     http_response_code(400);
     exit;
 }
-$privateKeyPath = trim((string) getenv('GROMPIL_QZ_PRIVATE_KEY_PATH'));
+$qzSettings = grompil_qz_printing_settings();
+$privateKeyPath = $qzSettings['private_key_path'];
 if ($privateKeyPath === '' || !is_file($privateKeyPath) || !is_readable($privateKeyPath)) {
     http_response_code(503);
     exit;
 }
 $privateKeyContents = file_get_contents($privateKeyPath);
-$privateKeyPassphrase = (string) getenv('GROMPIL_QZ_PRIVATE_KEY_PASSPHRASE');
+$privateKeyPassphrase = $qzSettings['private_key_passphrase'];
 $privateKey = is_string($privateKeyContents) ? openssl_pkey_get_private($privateKeyContents, $privateKeyPassphrase) : false;
 if ($privateKey === false) {
     http_response_code(503);

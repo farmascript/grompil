@@ -34,11 +34,20 @@ Latere printtypes kunnen als aparte printercategorie worden toegevoegd.
 Voor QZ Tray-vertrouwde, stille opdrachten moet Grompil iedere QZ-opdracht
 digitaal ondertekenen. Plaats het certificaat en de private sleutel buiten de
 publieke webroot, bijvoorbeeld in een map die alleen de PHP-service kan lezen.
-Bewaar ze niet in Git of in de webmap. Stel in de serveromgeving in:
+Bewaar ze niet in Git of in de webmap. Voeg de paden toe aan de array in
+`settings_local.php`:
 
-- `GROMPIL_QZ_CERT_PATH`: absoluut pad naar het publieke PEM-certificaat.
-- `GROMPIL_QZ_PRIVATE_KEY_PATH`: absoluut pad naar de PEM-private sleutel.
-- `GROMPIL_QZ_PRIVATE_KEY_PASSPHRASE`: optioneel wachtwoord van de sleutel.
+```php
+'qz_printing' => [
+    'certificate_path' => '/home/grompilc/grompil_private/qz/digital-certificate.txt',
+    'private_key_path' => '/home/grompilc/grompil_private/qz/private-key.pem',
+    'private_key_passphrase' => '', // optioneel; leeg laten voor een onversleutelde sleutel
+],
+```
+
+De omgevingsvariabelen `GROMPIL_QZ_CERT_PATH`,
+`GROMPIL_QZ_PRIVATE_KEY_PATH` en `GROMPIL_QZ_PRIVATE_KEY_PASSPHRASE` blijven als
+fallback beschikbaar voor hosts die PHP-FPM zelf beheren.
 
 Geef de private sleutel alleen leesrechten voor het PHP-serviceaccount. Het
 certificaat wordt alleen aan een ingelogde gebruiker met bedrijfscontext

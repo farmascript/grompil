@@ -13,9 +13,8 @@ function grompil_qz_printing_widget(bool $analysisOnly = false): string
 {
     $base = fn_appBaseHref();
     $version = rawurlencode(fn_appVersion());
-    $certificatePath = trim((string) getenv('GROMPIL_QZ_CERT_PATH'));
-    $privateKeyPath = trim((string) getenv('GROMPIL_QZ_PRIVATE_KEY_PATH'));
-    $signed = $certificatePath !== '' && $privateKeyPath !== '';
+    $qzSettings = grompil_qz_printing_settings();
+    $signed = $qzSettings['certificate_path'] !== '' && $qzSettings['private_key_path'] !== '';
     $settingsLabel = fn_t($analysisOnly ? 'qz_printer_analysis_settings' : 'qz_printer_settings');
     $receiptField = $analysisOnly ? ''
         : '<div class="qz-print-dialog__field"><label for="qz-printer-receipt">' . e(fn_t('qz_printer_receipt')) . '</label>'
@@ -60,4 +59,34 @@ function grompil_qz_printing_widget(bool $analysisOnly = false): string
         . '<link rel="stylesheet" href="' . e($base . 'assets/qz-printing.css?v=' . $version) . '">'
         . '<script src="' . e($base . 'assets/qz-tray.js?v=2.3.0') . '"></script>'
         . '<script src="' . e($base . 'assets/qz-printing.js?v=' . $version) . '" defer></script>';
+}
+
+/**
+ * Read QZ signing paths from deployment-specific settings, with environment
+ * variables retained as a fallback for hosts that manage PHP-FPM themselves.
+ *
+ * @return array{certificate_path:string,private_key_path:string,private_key_passphrase:string}
+ */
+function grompil_qz_printing_settings(): array
+{
+    try {
+        $settings = grompil_deployment_settings(dirname(__DIR__));
+    } catch (Throwable) {
+        $settings = [];
+    }
+    $qzSettings = $settings['qz_printing'] ?? [];
+    if (!is_array($qzSettings)) {
+        $qzSettings = [];
+    }
+
+    $read = static function (string $settingsKey, string $environmentKey) use ($qzSettings): string {
+        $value = $qzSettings[$settingsKey] ?? getenv($environmentKey);
+        return is_string($value) ? trim($value) : '';
+    };
+
+    return [
+        'certificate_path' => $read('certificate_path', 'GROMPIL_QZ_CERT_PATH'),
+        'private_key_path' => $read('private_key_path', 'GROMPIL_QZ_PRIVATE_KEY_PATH'),
+        'private_key_passphrase' => $read('private_key_passphrase', 'GROMPIL_QZ_PRIVATE_KEY_PASSPHRASE'),
+    ];
 }

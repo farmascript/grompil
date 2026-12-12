@@ -2,12 +2,13 @@
 declare(strict_types=1);
 
 require dirname(__DIR__, 2) . '/includes/bootstrap.php';
+require_once dirname(__DIR__, 2) . '/includes/qz_printing.php';
 $user = require_login();
 if (require_company_context($user) === null) {
     http_response_code(403);
     exit;
 }
-$certificatePath = trim((string) getenv('GROMPIL_QZ_CERT_PATH'));
+$certificatePath = grompil_qz_printing_settings()['certificate_path'];
 if ($certificatePath === '' || !is_file($certificatePath) || !is_readable($certificatePath)) {
     http_response_code(503);
     header('Cache-Control: no-store');
