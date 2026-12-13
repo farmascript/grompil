@@ -19,6 +19,8 @@
 
 ## 13 december 2026
 
+- Na de linkermarge is nu ook de bovenmarge van het pot-ID gecorrigeerd. De ID en productomschrijving staan 3,2 mm lager in zowel de QZ-PDF als de browserafdruk; de wijziging staat in het DYMO-layoutprofiel met dezelfde terugvalwaarden. Geen migratie nodig; versie verhoogd naar `0.18.288`.
+
 - De DYMO-labelinhoud was op de nieuwe proefafdruk links nog afgesneden. De veilige linkermarge is verder vergroot van 5,5 naar 10 mm; nummer, omschrijving, details en barcodeposities zijn daarop afgestemd. Ook de terugvallayout bij ontbrekende JSON-profielen gebruikt dezelfde instellingen. Geen migratie nodig; versie verhoogd naar `0.18.287`.
 
 - Het analyseregister viel uit wanneer een deployment het JSON-layoutprofiel nog niet bevatte. Het profiel wordt nu alleen gelezen als het bestand bestaat en leesbaar is; anders gebruikt de pagina een ingebouwde DYMO-terugvallayout en blijft het analyseregister beschikbaar. De JSON-bestanden moeten wel mee gedeployed worden om het profiel buiten de broncode aanpasbaar te houden. Geen migratie nodig; versie verhoogd naar `0.18.286`.
