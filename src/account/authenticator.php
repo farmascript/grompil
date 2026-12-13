@@ -311,7 +311,14 @@ echo fn_templateRender('login_authenticator.html', [
     '_code_input_html' => ($isVerifiedSetup || $needsCompanyAcronym)
         ? ''
         : '<div class="mb-3"><label class="form-label" for="authenticator-code">' . e(fn_t('platform_mfa_code_label'))
-                . '</label><input class="form-control form-control-lg" id="authenticator-code" name="code" type="text" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" pattern="[0-9A-Fa-f ]{6,16}" maxlength="16" required autofocus></div>',
+                . '</label><div class="auth-code-entry" data-auth-code-entry><div class="auth-code-entry__slots" aria-hidden="true">'
+                . '<span class="auth-code-entry__slot"><span></span></span><span class="auth-code-entry__slot"><span></span></span>'
+                . '<span class="auth-code-entry__slot"><span></span></span><span class="auth-code-entry__slot"><span></span></span>'
+                . '<span class="auth-code-entry__slot"><span></span></span><span class="auth-code-entry__slot"><span></span></span>'
+                . '</div><input class="form-control form-control-lg auth-code-entry__input" id="authenticator-code" name="code" type="text" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" pattern="[0-9A-Fa-f ]{6,16}" maxlength="16" required autofocus></div>'
+                . '<button class="btn btn-link p-0 mt-2 auth-code-entry__toggle" type="button" data-auth-code-mode-toggle hidden'
+                . ' data-recovery-label="' . e(fn_t('platform_mfa_use_recovery_code')) . '" data-totp-label="' . e(fn_t('platform_mfa_use_authenticator_code')) . '">'
+                . e(fn_t('platform_mfa_use_recovery_code')) . '</button></div>',
     '_csrf_field_html' => csrf_field(),
     '_error_html' => $errorHtml,
     '_setup_html' => $setupHtml,
