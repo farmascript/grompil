@@ -107,7 +107,7 @@ $renderConversionUnitOptions = static function (array $allowedOptions) use ($con
 $conversionUnitLabel = static fn(mixed $value): string => $conversionUnitLabels[(string) $value] ?? (string) $value;
 $tooltipLabel = static function (string $label, string $tooltip): string {
     return '<span>' . e($label) . ' <span class="text-secondary" role="img" tabindex="0" aria-label="' . e($tooltip)
-        . '" title="' . e($tooltip) . '" data-bs-toggle="tooltip" data-bs-placement="top" data-compounding-tooltip>ⓘ</span></span>';
+        . '" title="' . e($tooltip) . '" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="' . e($tooltip) . '" data-compounding-tooltip>ⓘ</span></span>';
 };
 $formatQuantity = static function (mixed $value): string {
     if (!is_numeric($value)) return '';
@@ -1665,7 +1665,6 @@ $content .= '</main><style>
 #protocol [data-weighing-list].is-outside-tolerance .form-control,#protocol [data-weighing-list].is-outside-tolerance .form-select{background-color:#f8d7da!important}
 </style><script>
 (() => {
-  document.querySelectorAll("[data-compounding-tooltip]").forEach(element => window.bootstrap?.Tooltip?.getOrCreateInstance(element, {trigger:"hover focus"}));
   const searchUrl = ' . json_encode($baseUrl . '?api=materials&q=', JSON_UNESCAPED_SLASHES) . ';
   const entitySearchUrl = ' . json_encode($baseUrl . '?api=', JSON_UNESCAPED_SLASHES) . ';
   const startModal = ' . ($startModal ? 'true' : 'false') . ';

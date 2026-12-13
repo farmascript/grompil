@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-10-22 21:20:11
- * @date_mut: Wed 2026-12-02
+ * @date_mut: Sun 2026-12-13
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -1002,6 +1002,32 @@ $arrSubst = array (
   'dispensing_shortcut_open_module_help' => 'Öffnet die angegebene Modulseite; die normalen Zugriffskontrollen bleiben aktiv.',
   'dispensing_shortcut_start_compounding' => 'Magistrale Zubereitung starten',
   'dispensing_shortcut_start_compounding_help' => 'Öffnet die Eingabeseite für eine magistrale Zubereitung. Die Unternehmensberechtigungen bleiben aktiv.',
+  'compounding_title' => 'Magistrale Zubereitungen',
+  'compounding_analysis_register' => 'Analysenregister',
+  'compounding_intro' => 'Magistrale Zubereitungen erfassen, Protokolle erstellen und ausgeführte Wägungen dokumentieren.',
+  'compounding_register_add' => 'Topf im Analysenregister erfassen',
+  'compounding_register_intro' => 'Jeder eingegangene Topf erhält eine eigene Seriennummer. Hier Analyse- und Lagerortdaten eintragen.',
+  'compounding_register_save' => 'Topf erfassen',
+  'compounding_register_title' => 'Erfasste Töpfe',
+  'compounding_register_empty_for_material' => 'Für diesen Rohstoff wurden noch keine Töpfe erfasst.',
+  'compounding_material' => 'Rohstoff',
+  'compounding_material_search' => 'Rohstoffe suchen',
+  'compounding_purchase_order_line' => 'Eingegangene Bestellposition',
+  'compounding_order_line_none' => 'Keiner Bestellposition zugeordnet',
+  'compounding_supplier' => 'Lieferant',
+  'compounding_lot' => 'Chargennummer',
+  'compounding_expiry' => 'Verfallsdatum',
+  'compounding_activity_conversion' => 'Aktivitätsumrechnung',
+  'compounding_activity_conversion_help' => 'Aktuelle Aktivität oder Gehaltsbestimmung dieser Charge laut Analysenzertifikat, zum Beispiel 5.620 IE/mg. Damit lässt sich die verordnete Aktivität in die einzuwiegende Menge umrechnen.',
+  'compounding_salt_conversion' => 'Salz/Base-Umrechnung',
+  'compounding_salt_conversion_help' => 'Stöchiometrischer Faktor, um die verordnete Menge der Base oder Wirkform in die benötigte Menge der Salzform umzurechnen, zum Beispiel 1,107. Das Verhältnis hängt von der chemischen Form des Rohstoffs ab.',
+  'compounding_density' => 'Dichte',
+  'compounding_unit' => 'Einheit',
+  'compounding_location' => 'Lagerplatzcode',
+  'compounding_purchase_price' => 'Einkaufspreis',
+  'compounding_pot_id' => 'Topf-ID',
+  'compounding_mark_empty' => 'Topf ist leer',
+  'compounding_inactive' => 'Inaktiv',
   'compounding_chemical_results_per_page' => 'Treffer pro Seite',
   'compounding_location_code_filter' => 'Lagerplatzcode',
   'compounding_print_label' => 'Etikett drucken',

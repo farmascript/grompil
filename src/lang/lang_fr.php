@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-10-22 21:20:11
- * @date_mut: Wed 2026-12-02
+ * @date_mut: Sun 2026-12-13
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -1002,6 +1002,32 @@ $arrSubst = array (
   'dispensing_shortcut_open_module_help' => 'Ouvre la page indiquée ; ses contrôles d’accès habituels restent actifs.',
   'dispensing_shortcut_start_compounding' => 'Démarrer une préparation magistrale',
   'dispensing_shortcut_start_compounding_help' => 'Ouvre l’écran de saisie d’une préparation magistrale. Les droits de l’entreprise restent appliqués.',
+  'compounding_title' => 'Préparations magistrales',
+  'compounding_analysis_register' => 'Registre d’analyse',
+  'compounding_intro' => 'Saisissez les préparations magistrales, établissez leur protocole et enregistrez les pesées effectuées.',
+  'compounding_register_add' => 'Ajouter un pot au registre d’analyse',
+  'compounding_register_intro' => 'Chaque pot reçu reçoit son propre numéro de série. Saisissez ici les données d’analyse et de localisation.',
+  'compounding_register_save' => 'Enregistrer le pot',
+  'compounding_register_title' => 'Pots enregistrés',
+  'compounding_register_empty_for_material' => 'Aucun pot n’est encore enregistré pour cette matière première.',
+  'compounding_material' => 'Matière première',
+  'compounding_material_search' => 'Rechercher des matières premières',
+  'compounding_purchase_order_line' => 'Ligne de commande réceptionnée',
+  'compounding_order_line_none' => 'Aucune ligne de commande liée',
+  'compounding_supplier' => 'Fournisseur',
+  'compounding_lot' => 'Numéro de lot',
+  'compounding_expiry' => 'Date de péremption',
+  'compounding_activity_conversion' => 'Conversion d’activité',
+  'compounding_activity_conversion_help' => 'Activité ou teneur actuelle de ce lot selon son certificat d’analyse, par exemple 5 620 UI/mg. Permet de convertir l’activité prescrite en quantité à peser.',
+  'compounding_salt_conversion' => 'Conversion sel/base',
+  'compounding_salt_conversion_help' => 'Facteur stœchiométrique pour convertir la quantité prescrite de base ou de forme active en quantité nécessaire de la forme saline, par exemple 1,107. Ce rapport dépend de la forme chimique de la matière première.',
+  'compounding_density' => 'Densité',
+  'compounding_unit' => 'Unité',
+  'compounding_location' => 'Code d’emplacement',
+  'compounding_purchase_price' => 'Prix d’achat',
+  'compounding_pot_id' => 'ID du pot',
+  'compounding_mark_empty' => 'Pot vide',
+  'compounding_inactive' => 'Inactif',
   'compounding_chemical_results_per_page' => 'Choix par page',
   'compounding_location_code_filter' => 'Code d’emplacement',
   'compounding_print_label' => 'Imprimer l’étiquette',
