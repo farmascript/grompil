@@ -950,3 +950,4 @@
 - Op basis van de label-foto is de witte bovenstrook herkend als de ingestelde PDF-linkermarge (de afdruk staat liggend). Die marge is voorzichtig verkleind van circa 10 mm naar 8 mm om ruimte te winnen en clipping te voorkomen. Versie verhoogd naar `0.18.273`.
 - De analyse-etiketinhoud krijgt nu één expliciete verschuiving van 3 mm naar boven, toegepast op alle onderdelen in zowel het QZ-PDF als de browserafdruk. Versie verhoogd naar `0.18.292`.
 - De bestaande DYMO-layout blijft behouden. Er is een apart Brother QL-720NW-profiel voor DK-22205-tape toegevoegd; het profiel kan op de etiketpagina worden gekozen en wordt per browser onthouden. Printer en profiel worden afzonderlijk ingesteld. Versie verhoogd naar `0.18.293`.
+- Het Brother-profiel gebruikt voorlopig 62 × 50 mm (50 mm snijlengte) en geeft die aangepaste media-afmeting expliciet aan QZ door; DYMO blijft op de bestaande QZ-instellingen. Versie verhoogd naar `0.18.294`.

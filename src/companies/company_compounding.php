@@ -652,6 +652,17 @@ if (isset($_GET['label'])) {
         $labelDetails = $analysisLabelLayout['details'] ?? [];
         $labelHeaderTopShiftMm = (float) ($labelHeader['html_top_shift_mm'] ?? 3.2);
         $labelContentShiftUpMm = (float) ($analysisLabelLayout['content_shift_up_mm'] ?? 0);
+        $labelQzPrint = is_array($analysisLabelLayout['qz_print'] ?? null) ? $analysisLabelLayout['qz_print'] : [];
+        $labelQzPrintAttributes = '';
+        if ($labelQzPrint !== []) {
+            $labelQzPrintAttributes = ' data-qz-page-width-mm="' . number_format($labelWidthMm, 2, '.', '') . '"'
+                . ' data-qz-page-height-mm="' . number_format($labelHeightMm, 2, '.', '') . '"'
+                . ' data-qz-units="' . e((string) ($labelQzPrint['units'] ?? 'mm')) . '"'
+                . ' data-qz-orientation="' . e((string) ($labelQzPrint['orientation'] ?? '')) . '"'
+                . ' data-qz-margins-mm="' . number_format((float) ($labelQzPrint['margins_mm'] ?? 0), 2, '.', '') . '"'
+                . ' data-qz-scale-content="' . (!empty($labelQzPrint['scale_content']) ? 'true' : 'false') . '"'
+                . ' data-qz-size-custom="' . (!empty($labelQzPrint['custom_size']) ? 'true' : 'false') . '"';
+        }
         $profileOptions = '';
         foreach ($analysisLabelProfiles as $profileSlug => $profileData) {
             $profileTitle = trim((string) ($profileData['printer'] ?? $profileSlug)) . ' — ' . trim((string) ($profileData['media'] ?? ''));
@@ -693,7 +704,7 @@ if (isset($_GET['label'])) {
             . '</div>' . $makeAnalysisBarcodeSvg((string) (int) $label['serial_number']) . '</div>'
             . (trim((string) ($label['synonyms'] ?? '')) !== '' ? '<div class="detail detail-synonyms"><strong>' . e(fn_t('compounding_label_synonyms_short')) . ':</strong> ' . e((string) $label['synonyms']) . '</div>' : '')
             . '</main>'
-            . '<button class="print-button" type="button" data-qz-print="analysis_label" data-pdf-base64="' . e(base64_encode($makeAnalysisLabelPdf($label))) . '">' . e(fn_t('qz_print_label_direct')) . '</button>'
+            . '<button class="print-button" type="button" data-qz-print="analysis_label" data-pdf-base64="' . e(base64_encode($makeAnalysisLabelPdf($label))) . '"' . $labelQzPrintAttributes . '>' . e(fn_t('qz_print_label_direct')) . '</button>'
             . '<button class="print-button" type="button" onclick="window.print()">' . e(fn_t('compounding_print_label')) . '</button>'
             . grompil_qz_printing_widget(true) . '</body></html>';
     } catch (GrompilDatabaseQueryException) {

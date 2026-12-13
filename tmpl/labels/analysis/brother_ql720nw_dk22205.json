@@ -47,5 +47,12 @@
     "height_mm": 9,
     "html_column_mm": 25,
     "html_shift_right_mm": 0
+  },
+  "qz_print": {
+    "units": "mm",
+    "orientation": "landscape",
+    "margins_mm": 0,
+    "scale_content": false,
+    "custom_size": true
   }
 }
