@@ -24,7 +24,7 @@ Company-instellingen overschrijven alleen Shift-toetsen, en alleen binnen die co
 
 ### Propageren
 
-Het vinkje **Propageren** staat per functietoetsrij naast Tooltip. Als het is aangevinkt, past **Opslaan** dezelfde actie, bestemming, titel en tooltip toe op dezelfde toets op andere geregistreerde pagina’s, maar alleen waar de toets effectief op **Geen functie** staat. Bestaande bruikbare toewijzingen blijven behouden. Voor company-instellingen geldt dezelfde regel na toepassing van de platformterugval.
+Het vinkje **Propageren** staat per functietoetsrij naast Tooltip. Als het is aangevinkt, past **Opslaan** dezelfde actie, bestemming, titel en tooltip toe op dezelfde toets op andere geregistreerde pagina’s waar de toets effectief op **Geen functie** staat. Een eerder gepropageerde instelling wordt bij een volgende opslag mee bijgewerkt zolang actie, bestemming en labels nog gelijk zijn aan de vorige broninstelling. Een afwijkende toewijzing blijft behouden. Voor company-instellingen geldt dezelfde regel na toepassing van de platformterugval. De actiekeuzelijst blijft de vaste actienaam tonen; een modulepad, URL of element-id staat alleen in het aparte bestemmingsveld.
 
 Een actie die op een bepaalde pagina niet beschikbaar is, wordt daar als **Geen functie** behandeld. Zo kan een generieke actie, zoals **Modulepagina openen**, een eerder opgeslagen maar op die pagina onbruikbare afleveractie vervangen. Afleveracties zoals **Vrije verkoop** en **Voorschrift** zijn alleen zinvol in `dispense.php`.
 

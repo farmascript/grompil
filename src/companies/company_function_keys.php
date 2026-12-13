@@ -185,7 +185,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $currentCompanyAction = fn_dispensingShortcutActionAvailableOnPage($currentCompanyRawAction, $targetModulePath)
                         ? $currentCompanyRawAction
                         : 'none';
-                    if ($currentCompanyAction !== 'none') {
+                    $sourceBefore = $existing[$keyCode] ?? null;
+                    $isPreviousPropagation = $companyOverride !== null
+                        && $sourceBefore !== null
+                        && (string) ($companyOverride['action_key'] ?? '') === (string) ($sourceBefore['action_key'] ?? '')
+                        && ($companyOverride['action_config'] ?? []) == ($sourceBefore['action_config'] ?? [])
+                        && ($companyOverride['labels'] ?? []) == ($sourceBefore['labels'] ?? []);
+                    if ($currentCompanyAction !== 'none' && !$isPreviousPropagation) {
                         continue;
                     }
                     $replaceableAction = $companyOverride === null ? 'none' : $currentCompanyRawAction;
@@ -273,7 +279,7 @@ foreach ($slots as $slot) {
     foreach ($actions as $optionKey => $action) {
         $selected = $optionKey === $actionKey ? ' selected' : '';
         $selectedOptions .= '<option value="' . e($optionKey) . '" data-default-title="' . e(fn_t($action['title']))
-            . '" data-default-tooltip="' . e(fn_t($action['tooltip'])) . '" data-action-display="' . e(fn_t($action['title']))
+            . '" data-default-tooltip="' . e(fn_t($action['tooltip']))
             . '"' . $selected . '>' . e(fn_t($action['title'])) . '</option>';
     }
     $rows .= fn_templateRender('platform_dispensing_shortcut_row.html', [

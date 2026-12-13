@@ -144,9 +144,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $targetModulePaths = $validated[$keyCode]['propagate'] ? $moduleTargets : [$modulePath];
             foreach ($targetModulePaths as $targetModulePath) {
                 if ($targetModulePath !== $modulePath) {
-                    $targetAction = (string) ($propagationConfigurations[$targetModulePath][$keyCode]['action_key'] ?? 'none');
+                    $sourceBefore = $configuration[$keyCode] ?? ['action_key' => 'none', 'action_config' => [], 'labels' => []];
+                    $targetBefore = $propagationConfigurations[$targetModulePath][$keyCode] ?? ['action_key' => 'none', 'action_config' => [], 'labels' => []];
+                    $targetAction = (string) ($targetBefore['action_key'] ?? 'none');
                     if (fn_dispensingShortcutActionAvailableOnPage($targetAction, $targetModulePath)) {
-                        if ($targetAction !== 'none') {
+                        $isPreviousPropagation = $targetAction === (string) ($sourceBefore['action_key'] ?? 'none')
+                            && ($targetBefore['action_config'] ?? []) == ($sourceBefore['action_config'] ?? [])
+                            && ($targetBefore['labels'] ?? []) == ($sourceBefore['labels'] ?? []);
+                        if ($targetAction !== 'none' && !$isPreviousPropagation) {
                             continue;
                         }
                     } else {
@@ -226,22 +231,15 @@ foreach ($slots as $slot) {
         $selected = $optionKey === $actionKey ? ' selected' : '';
         $optionLabel = match ($optionKey) {
             'none' => fn_t($action['title']),
-            'open_module' => $optionKey === $actionKey && $storedModuleTarget !== null
-                ? $storedModuleTarget
-                : fn_t($action['title']),
-            'open_url' => $optionKey === $actionKey && ($storedActionConfig['url'] ?? '') !== ''
-                ? (string) $storedActionConfig['url']
-                : fn_t($action['title']),
+            'open_module' => fn_t($action['title']),
+            'open_url' => fn_t($action['title']),
             'open_company_website' => 'index.php?c={company_slug}',
-            'focus_element', 'click_element' => $optionKey === $actionKey && ($storedActionConfig['element_id'] ?? '') !== ''
-                ? (string) $storedActionConfig['element_id']
-                : fn_t($action['title']),
+            'focus_element', 'click_element' => fn_t($action['title']),
             default => 'assets/dispensing.js · ' . $optionKey,
         };
         $selectedOptions .= '<option value="' . e($optionKey) . '"'
             . ' data-default-title="' . e(fn_t($action['title']))
             . '" data-default-tooltip="' . e(fn_t($action['tooltip']))
-            . '" data-action-display="' . e(fn_t($action['title']))
             . '"' . $selected . '>' . e($optionLabel) . '</option>';
     }
     $rowsByLayer[$slot['layer']] .= fn_templateRender('platform_dispensing_shortcut_row.html', [

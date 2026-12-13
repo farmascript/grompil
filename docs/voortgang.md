@@ -17,6 +17,10 @@
 
 # Voortgang Grompil
 
+## 13 december 2026
+
+- De functietoetseditor houdt actienamen zoals **Modulepagina openen** vast in de keuzelijst; de ingestelde module blijft in het aparte bestemmingsveld staan. Bij opnieuw propageren worden eerdere identieke kopieën op andere pagina’s bijgewerkt, terwijl aangepaste toewijzingen behouden blijven. Geldt voor platform- en bedrijfsinstellingen. Geen databasemigratie nodig; versie verhoogd naar `0.18.274`.
+
 ## 12 december 2026
 
 - Beheerders kunnen nu per apotheek meerdere eigen synoniemen aan dezelfde chemicalie koppelen, bijvoorbeeld `prl` aan prednisolone. De alias is alleen uniek binnen de apotheek en wordt meegenomen in het zoeken van zowel voorgeschreven bestanddelen als hulpstoffen. Het beheer staat bij de algemene bedrijfsinstellingen. Bestaande databases voeren `migrations/20261212_163942_company_compounding_raw_material_synonyms.sql` uit; versie verhoogd naar `0.18.251`.

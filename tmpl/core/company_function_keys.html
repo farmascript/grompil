@@ -49,9 +49,6 @@
             elementWrap.classList.toggle('d-none', !isElement);
             title.placeholder = option.dataset.defaultTitle || '';
             tooltip.placeholder = option.dataset.defaultTooltip || '';
-            if (isModule) option.textContent = modulePath.value.trim() || option.dataset.actionDisplay || '';
-            else if (isUrl) option.textContent = urlInput.value.trim() || option.dataset.actionDisplay || '';
-            else if (isElement) option.textContent = elementId.value.trim() || option.dataset.actionDisplay || '';
         };
         action.addEventListener('change', update);
         modulePath.addEventListener('input', update);
