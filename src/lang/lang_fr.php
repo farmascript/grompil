@@ -1036,6 +1036,7 @@ $arrSubst = array (
   'compounding_label_expiry_short' => 'péremp.',
   'compounding_label_location_short' => 'loc.',
   'compounding_label_synonyms_short' => 'syn.',
+  'compounding_label_activity_short' => 'act.',
   'compounding_label_print_setup' => 'Utilisez l’imprimante d’étiquettes configurée ci-dessous pour l’impression directe. Pour l’impression du navigateur, choisissez l’étiquette 99012 (89 × 36 mm), une échelle de 100 % et désactivez les en-têtes et pieds de page.',
   'compounding_previous' => 'Précédent',
   'compounding_next' => 'Suivant',

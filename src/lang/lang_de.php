@@ -1036,6 +1036,7 @@ $arrSubst = array (
   'compounding_label_expiry_short' => 'MHD',
   'compounding_label_location_short' => 'Ort',
   'compounding_label_synonyms_short' => 'Syn.',
+  'compounding_label_activity_short' => 'Akt.',
   'compounding_label_print_setup' => 'Verwenden Sie für den Direktdruck den unten eingerichteten Etikettendrucker. Für den Browserdruck Etikett 99012 (89 × 36 mm), Maßstab 100 % und keine Kopf- oder Fußzeilen wählen.',
   'compounding_previous' => 'Zurück',
   'compounding_next' => 'Weiter',

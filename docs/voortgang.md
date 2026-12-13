@@ -19,6 +19,8 @@
 
 ## 13 december 2026
 
+- Het analyselabel heeft nu een grotere barcode rechts van de lot-, vervaldatum-, locatie- en eventueel activiteitsregels. Activiteitsconversie verschijnt alleen als er een waarde is geregistreerd. De bovenmarge is kleiner en synoniemen staan hoger. De omschrijving krijgt bijna de hele bovenregel; de PDF forceert geen afbreking meer na een vaste tekenlengte. Browser- en QZ-afdruk gebruiken dezelfde gegevens. Geen migratie nodig; versie verhoogd naar `0.18.284`.
+
 - Het analyselabel geeft nu extra ruimte boven de productomschrijving om afsnijden te voorkomen. De detailtitels zijn verkort naar **lot**, **vvd**, **loc.** en **syn.**. Zowel browserafdruk als QZ-directafdruk tonen onder het potnummer een Code 128-barcode; even lange cijferreeksen gebruiken Set C voor een compactere barcode. Geen migratie nodig; versie verhoogd naar `0.18.283`.
 
 - De analyse-registervelden en schermteksten zijn aangevuld in Frans en Duits, zodat de labels de actieve taalcode volgen. De activiteits- en zoutconversie-iconen dragen nu ook `data-bs-title`; daardoor initialiseert de gedeelde footer ze als Bootstrap-tooltips nadat Bootstrap is geladen. Versie verhoogd naar `0.18.282`.

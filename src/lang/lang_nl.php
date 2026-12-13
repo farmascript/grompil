@@ -1650,6 +1650,7 @@ $arrSubst = array (
   'compounding_label_expiry_short' => 'vvd',
   'compounding_label_location_short' => 'loc.',
   'compounding_label_synonyms_short' => 'syn.',
+  'compounding_label_activity_short' => 'act.',
   'compounding_label_print_setup' => 'Kies hieronder rechtstreeks de ingestelde labelprinter. Voor browserafdruk: gebruik etiket 99012 (89 × 36 mm), schaal 100% en schakel kop- en voetteksten uit.',
   'compounding_mark_empty' => 'Pot is leeg',
   'compounding_saved_pot_ids' => 'Eerder gebruikte potten',

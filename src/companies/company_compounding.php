@@ -222,9 +222,13 @@ $makeAnalysisBarcodeSvg = static function (string $value) use ($code128Runs): st
         if ($run['bar']) $bars .= '<rect x="' . $x . '" y="0" width="' . $run['width'] . '" height="24"/>';
         $x += $run['width'];
     }
-    return '<svg class="analysis-barcode" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' . $moduleCount . ' 24" width="' . number_format($moduleCount * 0.23, 2, '.', '') . 'mm" height="6mm" role="img" aria-label="Barcode analysenummer ' . (int) $value . '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/>' . $bars . '</svg>';
+    return '<svg class="analysis-barcode" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' . $moduleCount . ' 24" width="' . number_format($moduleCount * 0.36, 2, '.', '') . 'mm" height="8.5mm" role="img" aria-label="Barcode analysenummer ' . (int) $value . '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/>' . $bars . '</svg>';
 };
-$makeAnalysisLabelPdf = static function (array $label) use ($pdfEscape, $code128Runs): string {
+$formatLabelQuantity = static function (mixed $value): string {
+    if (!is_numeric($value)) return '';
+    return rtrim(rtrim(number_format((float) $value, 3, '.', ''), '0'), '.');
+};
+$makeAnalysisLabelPdf = static function (array $label) use ($pdfEscape, $code128Runs, $formatLabelQuantity): string {
     $pageWidth = 89 * 72 / 25.4;
     $pageHeight = 36 * 72 / 25.4;
     $commands = [];
@@ -238,16 +242,15 @@ $makeAnalysisLabelPdf = static function (array $label) use ($pdfEscape, $code128
     };
     $number = '#' . (int) ($label['serial_number'] ?? 0);
     $material = trim((string) ($label['preferred_name_nl'] ?? ''));
-    $write($number, 22, 70, 22, true);
-    $materialLines = explode("\n", wordwrap($material, 18, "\n", true));
-    foreach (array_slice($materialLines, 0, 3) as $index => $line) {
-        $write($line, 104, 78 - (14 * $index), 14, true);
-    }
+    $write($number, 8, 91, 14, true);
+    // Keep the description on one line whenever it fits; a fixed character
+    // wrap wasted available width on label names that fit on a single line.
+    $write($material, 46, 90, 11, true, $pageWidth - 54);
     $barcodeRuns = $code128Runs((string) (int) ($label['serial_number'] ?? 0));
-    $barcodeModule = 0.58;
-    $barcodeX = 22 + (5 * $barcodeModule);
-    $barcodeY = 52;
-    $barcodeHeight = 16;
+    $barcodeModule = 0.9;
+    $barcodeX = 154 + (5 * $barcodeModule);
+    $barcodeY = 42;
+    $barcodeHeight = 30;
     $barcodeCursor = $barcodeX;
     foreach ($barcodeRuns as $run) {
         if ($run['bar']) $commands[] = sprintf('%.2F %.2F %.2F %.2F re f', $barcodeCursor, $barcodeY, $run['width'] * $barcodeModule, $barcodeHeight);
@@ -257,11 +260,14 @@ $makeAnalysisLabelPdf = static function (array $label) use ($pdfEscape, $code128
     $expiry = trim((string) ($label['expires_on'] ?? ''));
     $location = trim((string) ($label['location_code'] ?? '')) ?: '—';
     $synonyms = trim((string) ($label['synonyms'] ?? ''));
-    $write(fn_t('compounding_label_lot_short') . ': ' . ($lot !== '' ? $lot : '—'), 22, 40, 11.5);
-    $write(fn_t('compounding_label_expiry_short') . ': ' . ($expiry !== '' ? $expiry : '—'), 22, 28, 11.5);
-    $write(fn_t('compounding_label_location_short') . ': ' . $location, 22, 16, 11.5);
+    $activity = $formatLabelQuantity($label['activity_value'] ?? null);
+    $activityText = $activity !== '' ? $activity . ' ' . trim((string) ($label['activity_unit'] ?? '')) : '';
+    $write(fn_t('compounding_label_lot_short') . ': ' . ($lot !== '' ? $lot : '—'), 8, 74, 10.5);
+    $write(fn_t('compounding_label_expiry_short') . ': ' . ($expiry !== '' ? $expiry : '—'), 8, 63, 10.5);
+    $write(fn_t('compounding_label_location_short') . ': ' . $location, 8, 52, 10.5);
+    if ($activityText !== '') $write(fn_t('compounding_label_activity_short') . ': ' . $activityText, 8, 41, 10.5);
     if ($synonyms !== '') {
-        $write(fn_t('compounding_label_synonyms_short') . ': ' . $synonyms, 22, 4, 11.5, false, $pageWidth - 38);
+        $write(fn_t('compounding_label_synonyms_short') . ': ' . $synonyms, 8, 15, 9.5, false, $pageWidth - 16);
     }
     $content = implode("\n", $commands);
     $objects = [
@@ -552,6 +558,7 @@ if (isset($_GET['label'])) {
     try {
         $labelResult = db_query_params('company_compounding.analysis_label_load',
             'SELECT pot.serial_number, pot.supplier_lot_number, pot.expires_on, pot.location_code,
+                    pot.pot_strength::TEXT AS activity_value, pot.pot_strength_unit AS activity_unit,
                     material.preferred_name_nl,
                     COALESCE((
                         SELECT string_agg(synonym.synonym, \', \' ORDER BY lower(synonym.synonym), synonym.id)
@@ -570,28 +577,31 @@ if (isset($_GET['label'])) {
                 *{box-sizing:border-box}
                 body{font:14px Arial,sans-serif;color:#111;margin:1.5rem;background:#f3f4f6}
                 .print-help{margin:0 0 1rem;color:#374151;font-size:14px}
-                .label{width:89mm;height:36mm;padding:3mm 3mm 2mm;background:#fff;border:1px solid #aaa;display:flex;flex-direction:column;gap:1mm;overflow:hidden}
-                .label-head{display:grid;grid-template-columns:33mm 1fr;gap:1.5mm;align-items:start;min-height:14mm}
-                .number{font-size:16pt;line-height:1;font-weight:700;white-space:nowrap;display:flex;flex-direction:column;align-items:flex-start;gap:1mm}
-                .analysis-barcode{display:block;width:auto;max-width:31mm;height:6mm;background:#fff}
-                .material{font-size:9pt;line-height:1.08;font-weight:700;overflow-wrap:anywhere;max-height:14mm;overflow:hidden;padding-top:.4mm}
-                .details{display:grid;grid-template-columns:1fr 1fr;gap:1mm 3mm;font-size:7.5pt;line-height:1.1}
+                .label{width:89mm;height:36mm;padding:1.5mm 2mm 1mm;background:#fff;border:1px solid #aaa;display:flex;flex-direction:column;gap:.7mm;overflow:hidden}
+                .label-head{display:grid;grid-template-columns:14mm minmax(0,1fr);gap:1mm;align-items:start;min-height:7mm}
+                .number{font-size:14pt;line-height:1;font-weight:700;white-space:nowrap}
+                .material{font-size:10pt;line-height:1.05;font-weight:700;overflow-wrap:anywhere;max-height:8mm;overflow:hidden}
+                .label-body{display:grid;grid-template-columns:minmax(0,1fr) 30mm;gap:1mm;align-items:center;min-height:19mm}
+                .details{display:flex;flex-direction:column;gap:.6mm;font-size:7.5pt;line-height:1.05;min-width:0}
                 .detail{min-width:0;overflow-wrap:anywhere}
-                .detail-synonyms{grid-column:1/-1}
+                .detail-synonyms{max-height:5mm;overflow:hidden}
+                .analysis-barcode{display:block;width:auto;max-width:29mm;height:10mm;background:#fff;justify-self:end}
                 .detail strong{font-weight:700}
                 @media print{
                     html,body{width:89mm;height:36mm;min-height:0;max-height:36mm;margin:0;padding:0;overflow:hidden!important;background:#fff}
                     .print-help,.print-button,.qz-printing{display:none!important}
-                    .label{position:absolute;inset:0 auto auto 0;width:88.5mm;height:35.5mm;margin:0;border:0;padding:3mm 3mm 2mm;break-inside:avoid;page-break-inside:avoid}
+                    .label{position:absolute;inset:0 auto auto 0;width:88.5mm;height:35.5mm;margin:0;border:0;padding:1.5mm 2mm 1mm;break-inside:avoid;page-break-inside:avoid}
                 }
             </style></head><body>'
             . '<p class="print-help">' . e(fn_t('compounding_label_print_setup')) . '</p>'
-            . '<main class="label" data-qz-analysis-label><header class="label-head"><div class="number">#' . (int) $label['serial_number'] . $makeAnalysisBarcodeSvg((string) (int) $label['serial_number']) . '</div><div class="material">' . e((string) $label['preferred_name_nl']) . '</div></header>'
-            . '<div class="details"><div class="detail"><strong>' . e(fn_t('compounding_label_lot_short')) . ':</strong> ' . e((string) $label['supplier_lot_number']) . '</div>'
+            . '<main class="label" data-qz-analysis-label><header class="label-head"><div class="number">#' . (int) $label['serial_number'] . '</div><div class="material">' . e((string) $label['preferred_name_nl']) . '</div></header>'
+            . '<div class="label-body"><div class="details"><div class="detail"><strong>' . e(fn_t('compounding_label_lot_short')) . ':</strong> ' . e((string) $label['supplier_lot_number']) . '</div>'
             . '<div class="detail"><strong>' . e(fn_t('compounding_label_expiry_short')) . ':</strong> ' . e((string) ($label['expires_on'] ?? '—')) . '</div>'
             . '<div class="detail"><strong>' . e(fn_t('compounding_label_location_short')) . ':</strong> ' . e((string) ($label['location_code'] ?: '—')) . '</div>'
+            . ($formatLabelQuantity($label['activity_value'] ?? null) !== '' ? '<div class="detail"><strong>' . e(fn_t('compounding_label_activity_short')) . ':</strong> ' . e($formatLabelQuantity($label['activity_value'])) . ' ' . e(trim((string) ($label['activity_unit'] ?? ''))) . '</div>' : '')
+            . '</div>' . $makeAnalysisBarcodeSvg((string) (int) $label['serial_number']) . '</div>'
             . (trim((string) ($label['synonyms'] ?? '')) !== '' ? '<div class="detail detail-synonyms"><strong>' . e(fn_t('compounding_label_synonyms_short')) . ':</strong> ' . e((string) $label['synonyms']) . '</div>' : '')
-            . '</div></main>'
+            . '</main>'
             . '<button class="print-button" type="button" data-qz-print="analysis_label" data-pdf-base64="' . e(base64_encode($makeAnalysisLabelPdf($label))) . '">' . e(fn_t('qz_print_label_direct')) . '</button>'
             . '<button class="print-button" type="button" onclick="window.print()">' . e(fn_t('compounding_print_label')) . '</button>'
             . grompil_qz_printing_widget(true) . '</body></html>';

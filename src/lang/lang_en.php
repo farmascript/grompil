@@ -1650,6 +1650,7 @@ $arrSubst = array (
   'compounding_label_expiry_short' => 'exp.',
   'compounding_label_location_short' => 'loc.',
   'compounding_label_synonyms_short' => 'syn.',
+  'compounding_label_activity_short' => 'act.',
   'compounding_label_print_setup' => 'Use the configured label printer below for direct printing. For browser printing, choose label 99012 (89 × 36 mm), use 100% scale, and turn off headers and footers.',
   'compounding_mark_empty' => 'Mark pot empty',
   'compounding_saved_pot_ids' => 'Previously used pots',
