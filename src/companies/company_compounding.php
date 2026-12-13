@@ -216,7 +216,20 @@ $analysisLabelDefaultPath = $analysisLabelProfileRoot . 'default.json';
 $analysisLabelDefault = is_file($analysisLabelDefaultPath) && is_readable($analysisLabelDefaultPath)
     ? json_decode((string) file_get_contents($analysisLabelDefaultPath), true)
     : null;
-$analysisLabelProfile = is_array($analysisLabelDefault) ? (string) ($analysisLabelDefault['profile'] ?? '') : '';
+$analysisLabelDefaultProfile = is_array($analysisLabelDefault) ? (string) ($analysisLabelDefault['profile'] ?? '') : '';
+$analysisLabelProfiles = [];
+foreach (glob($analysisLabelProfileRoot . '*.json') ?: [] as $profilePath) {
+    $profileSlug = basename($profilePath, '.json');
+    if ($profileSlug === 'default' || preg_match('/^[a-z0-9_-]+$/D', $profileSlug) !== 1 || !is_readable($profilePath)) continue;
+    $profileData = json_decode((string) file_get_contents($profilePath), true);
+    if (is_array($profileData) && isset($profileData['width_mm'], $profileData['height_mm'])) {
+        $analysisLabelProfiles[$profileSlug] = $profileData;
+    }
+}
+$requestedAnalysisLabelProfile = (string) ($_GET['profile'] ?? '');
+$analysisLabelProfile = isset($analysisLabelProfiles[$requestedAnalysisLabelProfile])
+    ? $requestedAnalysisLabelProfile
+    : $analysisLabelDefaultProfile;
 $analysisLabelProfilePath = preg_match('/^[a-z0-9_-]+$/D', $analysisLabelProfile) === 1
     ? $analysisLabelProfileRoot . $analysisLabelProfile . '.json'
     : '';
@@ -639,13 +652,20 @@ if (isset($_GET['label'])) {
         $labelDetails = $analysisLabelLayout['details'] ?? [];
         $labelHeaderTopShiftMm = (float) ($labelHeader['html_top_shift_mm'] ?? 3.2);
         $labelContentShiftUpMm = (float) ($analysisLabelLayout['content_shift_up_mm'] ?? 0);
+        $profileOptions = '';
+        foreach ($analysisLabelProfiles as $profileSlug => $profileData) {
+            $profileTitle = trim((string) ($profileData['printer'] ?? $profileSlug)) . ' — ' . trim((string) ($profileData['media'] ?? ''));
+            $profileOptions .= '<option value="' . e($profileSlug) . '"' . ($profileSlug === $analysisLabelProfile ? ' selected' : '') . '>' . e($profileTitle) . '</option>';
+        }
         header('Content-Type: text/html; charset=utf-8');
         echo '<!doctype html><html lang="' . e(strtolower((string) ($_SESSION['language'] ?? 'NL'))) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . e(fn_t('compounding_pot_id')) . ' #' . (int) $label['serial_number'] . '</title>'
             . '<style>
                 @page{size:' . number_format($labelWidthMm, 2, '.', '') . 'mm ' . number_format($labelHeightMm, 2, '.', '') . 'mm;margin:0}
                 *{box-sizing:border-box}
                 body{font:14px Arial,sans-serif;color:#111;margin:1.5rem;background:#f3f4f6}
-                .print-help{margin:0 0 1rem;color:#374151;font-size:14px}
+                .print-help{margin:0 0 .75rem;color:#374151;font-size:14px}
+                .label-profile-selector{display:flex;align-items:center;gap:.5rem;margin:0 0 .75rem;color:#374151;font-size:14px}
+                .label-profile-selector select{min-height:2rem;padding:.2rem .4rem;border:1px solid #9ca3af;border-radius:.25rem;background:#fff;font:inherit}
                 .label{width:' . number_format($labelWidthMm, 2, '.', '') . 'mm;height:' . number_format($labelHeightMm, 2, '.', '') . 'mm;padding:' . number_format((float) ($labelPadding['top'] ?? 1.5), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['right'] ?? 2), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['bottom'] ?? 1), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['left'] ?? 10), 2, '.', '') . 'mm;background:#fff;border:1px solid #aaa;display:flex;flex-direction:column;gap:' . number_format((float) ($analysisLabelLayout['label_gap_mm'] ?? 0.7), 2, '.', '') . 'mm;overflow:hidden}
                 .label-head{display:grid;grid-template-columns:' . number_format($labelNumberColumnMm, 2, '.', '') . 'mm minmax(0,1fr);gap:' . number_format((float) ($labelHeader['gap_mm'] ?? 1), 2, '.', '') . 'mm;align-items:start;min-height:' . number_format((float) ($labelHeader['min_height_mm'] ?? 7), 2, '.', '') . 'mm;position:relative;top:' . number_format($labelHeaderTopShiftMm, 2, '.', '') . 'mm}
                 .label>*{transform:translateY(-' . number_format($labelContentShiftUpMm, 2, '.', '') . 'mm)}
@@ -659,11 +679,12 @@ if (isset($_GET['label'])) {
                 .detail strong{font-weight:700}
                 @media print{
                     html,body{width:' . number_format($labelWidthMm, 2, '.', '') . 'mm;height:' . number_format($labelHeightMm, 2, '.', '') . 'mm;min-height:0;max-height:' . number_format($labelHeightMm, 2, '.', '') . 'mm;margin:0;padding:0;overflow:hidden!important;background:#fff}
-                    .print-help,.print-button,.qz-printing{display:none!important}
+                    .print-help,.label-profile-selector,.print-button,.qz-printing{display:none!important}
                     .label{position:absolute;inset:0 auto auto 0;width:' . number_format($labelPrintWidthMm, 2, '.', '') . 'mm;height:' . number_format($labelPrintHeightMm, 2, '.', '') . 'mm;margin:0;border:0;padding:' . number_format((float) ($labelPadding['top'] ?? 1.5), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['right'] ?? 2), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['bottom'] ?? 1), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['left'] ?? 10), 2, '.', '') . 'mm;break-inside:avoid;page-break-inside:avoid}
                 }
             </style></head><body>'
             . '<p class="print-help">' . e(fn_t('compounding_label_print_setup')) . '</p>'
+            . '<div class="label-profile-selector"><label for="analysis-label-profile">' . e(fn_t('compounding_label_profile')) . '</label><select id="analysis-label-profile" data-analysis-label-profile data-selected-profile="' . e($analysisLabelProfile) . '">' . $profileOptions . '</select><span>' . e(fn_t('compounding_label_profile_help')) . '</span></div>'
             . '<main class="label" data-qz-analysis-label><header class="label-head"><div class="number">#' . (int) $label['serial_number'] . '</div><div class="material">' . e((string) $label['preferred_name_nl']) . '</div></header>'
             . '<div class="label-body"><div class="details"><div class="detail"><strong>' . e(fn_t('compounding_label_lot_short')) . ':</strong> ' . e((string) $label['supplier_lot_number']) . '</div>'
             . '<div class="detail"><strong>' . e(fn_t('compounding_label_expiry_short')) . ':</strong> ' . e((string) ($label['expires_on'] ?? '—')) . '</div>'

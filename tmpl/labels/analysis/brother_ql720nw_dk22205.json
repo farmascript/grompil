@@ -1,0 +1,51 @@
+{
+  "profile": "brother_ql720nw_dk22205",
+  "printer": "Brother QL-720NW",
+  "media": "DK-22205 · 62 mm · 50 mm cut length",
+  "width_mm": 62,
+  "height_mm": 50,
+  "print_width_mm": 59,
+  "print_height_mm": 49,
+  "content_shift_up_mm": 0,
+  "safe_padding_mm": {
+    "top": 2,
+    "right": 2,
+    "bottom": 2,
+    "left": 2.5
+  },
+  "header": {
+    "number_column_mm": 9,
+    "gap_mm": 1,
+    "min_height_mm": 8,
+    "number_font_pt": 13,
+    "number_x_mm": 2.5,
+    "number_baseline_from_top_mm": 6,
+    "description_x_mm": 13,
+    "description_font_pt": 9.5,
+    "description_baseline_from_top_mm": 6.2,
+    "html_top_shift_mm": 0,
+    "description_line_height": 1.05,
+    "description_max_height_mm": 10
+  },
+  "label_gap_mm": 0.5,
+  "details": {
+    "x_mm": 2.5,
+    "font_pt": 8.5,
+    "gap_mm": 0.4,
+    "line_height": 1.05,
+    "baselines_from_top_mm": [14, 18, 22, 26],
+    "synonyms_font_pt": 8,
+    "synonyms_baseline_from_top_mm": 47,
+    "synonyms_max_height_mm": 4,
+    "body_min_height_mm": 27
+  },
+  "barcode": {
+    "x_mm": 36,
+    "top_mm": 31,
+    "max_width_mm": 22,
+    "module_mm": 0.28,
+    "height_mm": 9,
+    "html_column_mm": 25,
+    "html_shift_right_mm": 0
+  }
+}

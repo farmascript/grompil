@@ -949,3 +949,4 @@
 - De lettergrootte op het QZ-PDF-analyselabel is opnieuw verhoogd: #ID 23 pt, productnaam 15 pt en gegevens 11,5 pt. De volledige synoniemenregel past zich horizontaal aan de beschikbare ruimte aan. Versie verhoogd naar `0.18.272`.
 - Op basis van de label-foto is de witte bovenstrook herkend als de ingestelde PDF-linkermarge (de afdruk staat liggend). Die marge is voorzichtig verkleind van circa 10 mm naar 8 mm om ruimte te winnen en clipping te voorkomen. Versie verhoogd naar `0.18.273`.
 - De analyse-etiketinhoud krijgt nu één expliciete verschuiving van 3 mm naar boven, toegepast op alle onderdelen in zowel het QZ-PDF als de browserafdruk. Versie verhoogd naar `0.18.292`.
+- De bestaande DYMO-layout blijft behouden. Er is een apart Brother QL-720NW-profiel voor DK-22205-tape toegevoegd; het profiel kan op de etiketpagina worden gekozen en wordt per browser onthouden. Printer en profiel worden afzonderlijk ingesteld. Versie verhoogd naar `0.18.293`.

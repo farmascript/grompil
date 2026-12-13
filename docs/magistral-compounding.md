@@ -380,12 +380,13 @@ silently requires a managed kiosk-printing setup or a locally installed print
 bridge/driver; the application does not currently include such a local agent.
 
 Printer-specific analysis-label geometry is stored as data profiles under
-`tmpl/labels/analysis/`. `default.json` selects the active profile, currently
-`dymo_450_99012.json`; dimensions, safe margins, text positions and barcode
-size are configured there rather than embedded in the company page. A different
-printer or label stock can get a separate profile without changing the general
-page code. Automatic selection of a layout based on the locally selected QZ
-printer is not yet configured.
+`tmpl/labels/analysis/`. `default.json` selects the default profile, currently
+`dymo_450_99012.json`; the label page also offers the available profiles and
+remembers the selected profile in that browser. The Brother QL-720NW profile
+uses a 62 mm DK-22205 continuous roll with a 50 mm cut length. Printer and
+profile are selected separately; confirm that the selected profile matches the
+printer chosen in QZ Tray. Dimensions, safe margins, text positions and barcode
+size are configured in each profile rather than embedded in the company page.
 
 In the protocol table, quantity inputs are about half their former width and
 unit selectors stay compact but wide enough to show short codes such as `mg`,

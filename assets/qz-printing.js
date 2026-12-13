@@ -6,6 +6,27 @@
   const widget = widgets[0];
   const text = widget.dataset;
   const storageKey = `grompil.qz-printers.v1:${window.location.origin}`;
+  const analysisProfileSelect = document.querySelector('[data-analysis-label-profile]');
+  if (analysisProfileSelect) {
+    const profileStorageKey = `grompil.analysis-label-profile.v1:${window.location.origin}`;
+    const selectedProfile = analysisProfileSelect.dataset.selectedProfile || '';
+    const url = new URL(window.location.href);
+    const requestedProfile = url.searchParams.get('profile') || '';
+    const savedProfile = localStorage.getItem(profileStorageKey) || '';
+    const profileExists = (value) => Array.from(analysisProfileSelect.options).some((option) => option.value === value);
+    if (!requestedProfile && profileExists(savedProfile) && savedProfile !== selectedProfile) {
+      url.searchParams.set('profile', savedProfile);
+      window.location.replace(url.toString());
+      return;
+    }
+    if (requestedProfile === selectedProfile && selectedProfile) localStorage.setItem(profileStorageKey, selectedProfile);
+    analysisProfileSelect.addEventListener('change', () => {
+      if (!analysisProfileSelect.value) return;
+      localStorage.setItem(profileStorageKey, analysisProfileSelect.value);
+      url.searchParams.set('profile', analysisProfileSelect.value);
+      window.location.assign(url.toString());
+    });
+  }
   const categories = ['dispensing_receipt', 'analysis_label'];
   let connectionPromise = null;
 
