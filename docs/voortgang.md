@@ -19,6 +19,8 @@
 
 ## 13 december 2026
 
+- Het analyseregister viel uit wanneer een deployment het JSON-layoutprofiel nog niet bevatte. Het profiel wordt nu alleen gelezen als het bestand bestaat en leesbaar is; anders gebruikt de pagina een ingebouwde DYMO-terugvallayout en blijft het analyseregister beschikbaar. De JSON-bestanden moeten wel mee gedeployed worden om het profiel buiten de broncode aanpasbaar te houden. Geen migratie nodig; versie verhoogd naar `0.18.286`.
+
 - De DYMO-afdruk stond links nog te dicht bij de niet-bedrukbare rand. De hele labelinhoud is enkele millimeters naar rechts verschoven. Printerspecifieke afmetingen, marges, barcode- en tekstposities staan nu in `tmpl/labels/analysis/dymo_450_99012.json`; `default.json` kiest het actieve profiel. Een ander printer- of mediaformaat kan zo een eigen profielbestand krijgen zonder de algemene paginacode aan te passen. De huidige printerkeuze koppelt nog niet automatisch een andere QZ-printer aan een ander profiel. Geen migratie nodig; versie verhoogd naar `0.18.285`.
 
 - Het analyselabel heeft nu een grotere barcode rechts van de lot-, vervaldatum-, locatie- en eventueel activiteitsregels. Activiteitsconversie verschijnt alleen als er een waarde is geregistreerd. De bovenmarge is kleiner en synoniemen staan hoger. De omschrijving krijgt bijna de hele bovenregel; de PDF forceert geen afbreking meer na een vaste tekenlengte. Browser- en QZ-afdruk gebruiken dezelfde gegevens. Geen migratie nodig; versie verhoogd naar `0.18.284`.

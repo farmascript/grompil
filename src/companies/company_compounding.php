@@ -212,13 +212,40 @@ $code128Runs = static function (string $value): array {
     return $runs;
 };
 $analysisLabelProfileRoot = dirname(__DIR__, 2) . '/tmpl/labels/analysis/';
-$analysisLabelDefault = json_decode((string) file_get_contents($analysisLabelProfileRoot . 'default.json'), true);
+$analysisLabelDefaultPath = $analysisLabelProfileRoot . 'default.json';
+$analysisLabelDefault = is_file($analysisLabelDefaultPath) && is_readable($analysisLabelDefaultPath)
+    ? json_decode((string) file_get_contents($analysisLabelDefaultPath), true)
+    : null;
 $analysisLabelProfile = is_array($analysisLabelDefault) ? (string) ($analysisLabelDefault['profile'] ?? '') : '';
-$analysisLabelLayout = preg_match('/^[a-z0-9_-]+$/D', $analysisLabelProfile) === 1
-    ? json_decode((string) file_get_contents($analysisLabelProfileRoot . $analysisLabelProfile . '.json'), true)
+$analysisLabelProfilePath = preg_match('/^[a-z0-9_-]+$/D', $analysisLabelProfile) === 1
+    ? $analysisLabelProfileRoot . $analysisLabelProfile . '.json'
+    : '';
+$analysisLabelLayout = $analysisLabelProfilePath !== '' && is_file($analysisLabelProfilePath) && is_readable($analysisLabelProfilePath)
+    ? json_decode((string) file_get_contents($analysisLabelProfilePath), true)
     : null;
 if (!is_array($analysisLabelLayout)) {
-    throw new RuntimeException('Analysis label layout profile is unavailable.');
+    // Keep label printing and the analysis register available during a partial
+    // deployment; the JSON profile remains the editable source of the layout.
+    $analysisLabelLayout = [
+        'width_mm' => 89, 'height_mm' => 36, 'print_width_mm' => 88.5, 'print_height_mm' => 35.5,
+        'safe_padding_mm' => ['top' => 1.5, 'right' => 2, 'bottom' => 1, 'left' => 5.5],
+        'header' => [
+            'number_column_mm' => 12, 'gap_mm' => 1, 'min_height_mm' => 7, 'number_font_pt' => 14,
+            'number_x_mm' => 5.5, 'number_baseline_from_top_mm' => 4.2, 'description_x_mm' => 19,
+            'description_font_pt' => 11, 'description_baseline_from_top_mm' => 4.5,
+            'description_line_height' => 1.05, 'description_max_height_mm' => 8,
+        ],
+        'label_gap_mm' => 0.7,
+        'details' => [
+            'x_mm' => 5.5, 'font_pt' => 10.5, 'gap_mm' => 0.6, 'line_height' => 1.05,
+            'baselines_from_top_mm' => [10.1, 14, 17.9, 21.8], 'synonyms_font_pt' => 9.5,
+            'synonyms_baseline_from_top_mm' => 31.7, 'synonyms_max_height_mm' => 5, 'body_min_height_mm' => 19,
+        ],
+        'barcode' => [
+            'x_mm' => 57.5, 'top_mm' => 10, 'max_width_mm' => 27, 'module_mm' => 0.36,
+            'height_mm' => 10, 'html_column_mm' => 30, 'html_shift_right_mm' => 1.5,
+        ],
+    ];
 }
 $labelMmToPt = static fn(float $value): float => $value * 72 / 25.4;
 $makeAnalysisBarcodeSvg = static function (string $value) use ($code128Runs, $analysisLabelLayout): string {
