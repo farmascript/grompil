@@ -427,6 +427,7 @@ $flashMap = [
     'created' => ['success', 'compounding_created'],
     'deleted' => ['success', 'compounding_deleted'],
     'saved' => ['success', 'compounding_saved'],
+    'formula_reopened' => ['warning', 'compounding_formula_reopened'],
     'excipient_deleted' => ['success', 'compounding_excipient_deleted'],
     'synonym_saved' => ['success', 'compounding_synonym_saved'],
     'synonym_deleted' => ['success', 'compounding_synonym_deleted'],
@@ -661,6 +662,38 @@ if (isset($_GET['api']) && in_array((string) $_GET['api'], ['patients', 'caregiv
     exit;
 }
 
+if (isset($_GET['pdf_revision'])) {
+    $pdfRevisionId = filter_var($_GET['pdf_revision'], FILTER_VALIDATE_INT);
+    try {
+        $revisionResult = db_query_params('company_compounding.pdf_revision_load',
+            'SELECT preparation.id, event.event_data->>\'previous_pdf_path\' AS pdf_path,
+                    event.event_data->>\'previous_p_code\' AS p_code
+             FROM dt_company_compounding_events event
+             JOIN dt_company_compounding_preparations preparation
+               ON preparation.company_id=event.company_id AND preparation.id=event.preparation_id
+             WHERE event.company_id=$1 AND event.id=$2 AND event.event_key=\'formula_reopened\'',
+            [$companyId, $pdfRevisionId ?: 0]);
+        $revisionPdf = pg_fetch_assoc($revisionResult) ?: null;
+        $pdfPath = trim((string) ($revisionPdf['pdf_path'] ?? ''));
+        $privateRoot = trim((string) getenv('GROMPIL_PRIVATE_STORAGE_DIR'));
+        if ($privateRoot === '') $privateRoot = dirname(GROMPIL_ROOT) . DIRECTORY_SEPARATOR . 'grompil_private';
+        $expectedDirectory = realpath(rtrim($privateRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'compounding' . DIRECTORY_SEPARATOR . $companyId);
+        $realPdfPath = $pdfPath !== '' ? realpath($pdfPath) : false;
+        if ($revisionPdf === null || $expectedDirectory === false || $realPdfPath === false
+            || !str_starts_with($realPdfPath, $expectedDirectory . DIRECTORY_SEPARATOR)
+            || !is_file($realPdfPath) || !is_readable($realPdfPath)) {
+            grompil_show_error(404, 22826, fn_t('compounding_pdf_unavailable'), 'Historische protocol-PDF niet beschikbaar');
+        }
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: inline; filename="' . preg_replace('/[^A-Z0-9._-]/i', '_', (string) $revisionPdf['p_code']) . '-historisch.pdf"');
+        header('Content-Length: ' . (string) filesize($realPdfPath));
+        header('Cache-Control: private, no-store');
+        readfile($realPdfPath);
+    } catch (GrompilDatabaseQueryException) {
+        grompil_show_error(503, 72011, fn_t('compounding_unavailable'), 'Magistrale module niet beschikbaar');
+    }
+    exit;
+}
 if (isset($_GET['pdf'])) {
     $pdfId = filter_var($_GET['pdf'], FILTER_VALIDATE_INT);
     try {
@@ -918,7 +951,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($lines === [] || count($lines) > 40 || strlen($patientName) > 260 || strlen($prescriber) > 260) {
                 redirect($baseUrl . '?result=invalid#new-preparation');
             }
-            $copy = implode('; ', $copyLines);
+            $copy = $type === 'semi_finished' ? '' : implode('; ', $copyLines);
             if ($copy !== '') $copy .= '.';
             $tx('BEGIN');
             try {
@@ -968,14 +1001,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 if ($preparationId < 1) throw new RuntimeException('code_collision');
                 foreach ($lines as $index => $line) {
+                    $isPrescribedLine = $type !== 'semi_finished';
                     db_query_params(
                         'company_compounding.create_line',
                         'INSERT INTO dt_company_compounding_preparation_lines
                             (company_id, preparation_id, source_line_order, protocol_sort_order, line_type, is_prescribed,
                              raw_material_id, ingredient_text, instruction_key, prescribed_quantity, prescribed_unit,
                              protocol_quantity, protocol_unit, created_at, updated_at)
-                         VALUES ($1,$2,$3,$3,\'ingredient\',TRUE,$4,$5,$6,$7::NUMERIC,$8,$7::NUMERIC,$8,now(),now())',
-                        [$companyId, $preparationId, $index + 1, $line['material_id'], $line['name'], $line['instruction'], $line['quantity'], $line['unit']]
+                         VALUES ($1,$2,$3,$3,\'ingredient\',$4::BOOLEAN,$5,$6,$7,$8::NUMERIC,$9,$8::NUMERIC,$9,now(),now())',
+                        [$companyId, $preparationId, $index + 1, $isPrescribedLine ? 'true' : 'false', $line['material_id'], $line['name'], $line['instruction'], $line['quantity'], $line['unit']]
                     );
                 }
                 if ($savePosologyTemplate) {
@@ -1165,12 +1199,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $preparationId = filter_var($_POST['preparation_id'] ?? null, FILTER_VALIDATE_INT);
         if (!$preparationId || $preparationId < 1) redirect($baseUrl . '?result=invalid');
-        if (in_array($action, ['save_protocol', 'finalize'], true)) {
+        if (in_array($action, ['save_protocol', 'finalize', 'save_formula_changes'], true)) {
             $statusResult = db_query_params('company_compounding.preparation_editable',
                 'SELECT preparation.id, preparation.status, preparation.preparation_type, preparation.code_body,
                         preparation.m_code, preparation.patient_name_snapshot, preparation.prescriber_name_snapshot,
                         preparation.prescribed_copy, preparation.posology_text, preparation.galenic_form,
                         preparation.galenic_quantity, preparation.galenic_unit,
+                        preparation.p_code, preparation.protocol_pdf_path, preparation.protocol_pdf_created_at,
+                        preparation.executed_by_user_code, preparation.checked_by_user_code,
+                        preparation.validated_by_user_code, preparation.validated_at, preparation.source_reference,
                         preparation.packaging_description_snapshot, preparation.packaging_price_snapshot,
                         preparation.created_by_user_code, preparation.protocol_by_user_code,
                         preparation.executed_by_user_code, preparation.validated_by_user_code,
@@ -1185,13 +1222,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                  LEFT JOIN bt_users validator ON validator.user_code=preparation.validated_by_user_code
                  WHERE preparation.company_id=$1 AND preparation.id=$2', [$companyId, $preparationId]);
             $preparation = pg_fetch_assoc($statusResult) ?: null;
-            if ($preparation === null || in_array($preparation['status'], ['validated', 'cancelled'], true)) redirect($baseUrl . '?result=invalid');
+            $isFormulaRevision = $action === 'save_formula_changes'
+                && (string) ($_POST['formula_edit_mode'] ?? '') === '1'
+                && in_array((string) ($preparation['preparation_type'] ?? ''), ['stock', 'semi_finished', 'house_specialty'], true);
+            if ($preparation === null || $preparation['status'] === 'cancelled'
+                || ($preparation['status'] === 'validated' && !$isFormulaRevision)
+                || ($isFormulaRevision && $preparation['status'] !== 'validated')) {
+                redirect($baseUrl . '?result=invalid');
+            }
             $postedLineIds = is_array($_POST['line_id'] ?? null) ? $_POST['line_id'] : [];
             $postedAmounts = is_array($_POST['protocol_quantity'] ?? null) ? $_POST['protocol_quantity'] : [];
             $postedUnits = is_array($_POST['protocol_unit'] ?? null) ? $_POST['protocol_unit'] : [];
             $postedOrders = is_array($_POST['protocol_sort_order'] ?? null) ? $_POST['protocol_sort_order'] : [];
+            $postedNames = is_array($_POST['formula_line_name'] ?? null) ? $_POST['formula_line_name'] : [];
+            $postedMaterials = is_array($_POST['formula_raw_material_id'] ?? null) ? $_POST['formula_raw_material_id'] : [];
+            $canEditFormula = in_array($preparation['preparation_type'], ['stock', 'semi_finished', 'house_specialty'], true);
+            $formulaChanges = [];
             $tx('BEGIN');
             try {
+                if ($isFormulaRevision) {
+                    $oldLinesResult = db_query_params('company_compounding.formula_revision_lines',
+                        'SELECT id, line_type, is_prescribed, raw_material_id, ingredient_text,
+                                prescribed_quantity::TEXT, prescribed_unit, protocol_quantity::TEXT, protocol_unit
+                         FROM dt_company_compounding_preparation_lines
+                         WHERE company_id=$1 AND preparation_id=$2 ORDER BY protocol_sort_order,id',
+                        [$companyId, $preparationId]);
+                    $oldLines = [];
+                    while ($oldLinesResult && $oldLine = pg_fetch_assoc($oldLinesResult)) $oldLines[] = $oldLine;
+                    $oldWeightsResult = db_query_params('company_compounding.formula_revision_weighings',
+                        'SELECT weight.preparation_line_id, weight.analysis_register_id, weight.actual_quantity::TEXT,
+                                weight.actual_unit, weight.conversion_snapshot, weight.weighed_by_user_code,
+                                weight.weighed_at, pot.serial_number AS pot_serial
+                         FROM dt_company_compounding_weighings weight
+                         JOIN dt_company_compounding_analysis_register pot
+                           ON pot.company_id=weight.company_id AND pot.id=weight.analysis_register_id
+                         WHERE weight.company_id=$1 AND weight.preparation_id=$2 AND weight.is_current ORDER BY weight.id',
+                        [$companyId, $preparationId]);
+                    $oldWeights = [];
+                    while ($oldWeightsResult && $oldWeight = pg_fetch_assoc($oldWeightsResult)) $oldWeights[] = $oldWeight;
+                    db_query_params('company_compounding.formula_revision_event',
+                        'INSERT INTO dt_company_compounding_events (company_id, preparation_id, event_key, event_data, actor_user_code)
+                         VALUES ($1,$2,\'formula_reopened\',$3::JSONB,$4)',
+                        [$companyId, $preparationId, json_encode([
+                            'previous_p_code' => (string) $preparation['p_code'],
+                            'previous_pdf_path' => (string) $preparation['protocol_pdf_path'],
+                            'previous_pdf_created_at' => (string) $preparation['protocol_pdf_created_at'],
+                            'previous_status' => (string) $preparation['status'],
+                            'source_reference' => (string) $preparation['source_reference'],
+                            'lines' => $oldLines,
+                            'weighings' => $oldWeights,
+                        ], JSON_THROW_ON_ERROR), $actorCode]);
+                    db_query_params('company_compounding.formula_revision_deactivate_weighings',
+                        'UPDATE dt_company_compounding_weighings SET is_current=FALSE
+                         WHERE company_id=$1 AND preparation_id=$2 AND is_current',
+                        [$companyId, $preparationId]);
+                    db_query_params('company_compounding.formula_revision_reset',
+                        'UPDATE dt_company_compounding_preparations
+                         SET status=\'draft\', p_code=NULL, protocol_pdf_path=\'\', protocol_pdf_created_at=NULL,
+                             executed_by_user_code=NULL, checked_by_user_code=NULL, validated_by_user_code=NULL,
+                             validated_at=NULL, updated_at=now()
+                         WHERE company_id=$1 AND id=$2', [$companyId, $preparationId]);
+                }
                 foreach ($postedLineIds as $index => $rawLineId) {
                     $lineId = filter_var($rawLineId, FILTER_VALIDATE_INT);
                     if (!$lineId || $lineId < 1) continue;
@@ -1204,6 +1295,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                          SET protocol_quantity=$1::NUMERIC, protocol_unit=$2, protocol_sort_order=$3, updated_at=now()
                          WHERE company_id=$4 AND preparation_id=$5 AND id=$6',
                         [$quantity, $unit, $sort, $companyId, $preparationId, $lineId]);
+                    if ($canEditFormula && array_key_exists($index, $postedNames)) {
+                        $formulaName = trim(is_scalar($postedNames[$index]) ? (string) $postedNames[$index] : '');
+                        $formulaMaterialId = filter_var($postedMaterials[$index] ?? null, FILTER_VALIDATE_INT);
+                        $formulaMaterialId = is_int($formulaMaterialId) && $formulaMaterialId > 0 ? $formulaMaterialId : null;
+                        if ($formulaMaterialId !== null) {
+                            $formulaMaterialResult = db_query_params('company_compounding.formula_material_validate',
+                                'SELECT preferred_name_nl FROM public.xt_compounding_raw_materials WHERE id=$1 AND is_active',
+                                [$formulaMaterialId]);
+                            $formulaMaterial = pg_fetch_assoc($formulaMaterialResult) ?: null;
+                            if ($formulaMaterial === null) throw new DomainException('material');
+                            $formulaName = trim((string) $formulaMaterial['preferred_name_nl']);
+                        }
+                        if ($formulaName === '' || mb_strlen($formulaName, 'UTF-8') > 500) throw new DomainException('material');
+                        db_query_params('company_compounding.formula_line_update',
+                            'UPDATE dt_company_compounding_preparation_lines
+                             SET ingredient_text=$1, raw_material_id=$2,
+                                 prescribed_quantity=$3::NUMERIC, prescribed_unit=$4, updated_at=now()
+                             WHERE company_id=$5 AND preparation_id=$6 AND id=$7 AND line_type<>\'instruction\'',
+                            [$formulaName, $formulaMaterialId, $quantity, $unit, $companyId, $preparationId, $lineId]);
+                        $formulaChanges[] = ['line_id' => $lineId, 'name' => $formulaName, 'quantity' => $quantity, 'unit' => $unit];
+                    }
                 }
                 $newLineName = trim((string) ($_POST['new_line_name'] ?? ''));
                 if ($newLineName !== '') {
@@ -1222,12 +1334,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'SELECT COALESCE(MAX(protocol_sort_order),0)+1 FROM dt_company_compounding_preparation_lines WHERE company_id=$1 AND preparation_id=$2 AND line_type=\'excipient\'',
                         [$companyId, $preparationId]);
                     $excipientOrder = (int) pg_fetch_result($lastOrderResult, 0, 0);
+                    $isFormulaLine = $preparation['preparation_type'] !== 'semi_finished';
                     db_query_params('company_compounding.protocol_line_add',
                         'INSERT INTO dt_company_compounding_preparation_lines
                             (company_id, preparation_id, source_line_order, protocol_sort_order, line_type,
-                             is_prescribed, raw_material_id, ingredient_text, protocol_quantity, protocol_unit)
-                         VALUES ($1,$2,0,$3,\'excipient\',FALSE,$4,$5,$6::NUMERIC,$7)',
-                        [$companyId, $preparationId, $excipientOrder, $newMaterialId, $newLineName, $quantity, trim((string) ($_POST['new_line_unit'] ?? ''))]);
+                             is_prescribed, raw_material_id, ingredient_text, prescribed_quantity, prescribed_unit,
+                             protocol_quantity, protocol_unit)
+                         VALUES ($1,$2,0,$3,\'excipient\',$4::BOOLEAN,$5,$6,$7::NUMERIC,$8,$7::NUMERIC,$8)',
+                        [$companyId, $preparationId, $excipientOrder, $isFormulaLine ? 'true' : 'false', $newMaterialId,
+                            $newLineName, $quantity, trim((string) ($_POST['new_line_unit'] ?? ''))]);
+                    $formulaChanges[] = ['added' => $newLineName, 'quantity' => $quantity, 'unit' => trim((string) ($_POST['new_line_unit'] ?? ''))];
                 }
                 foreach ((array) ($_POST['weighings'] ?? []) as $lineIdKey => $records) {
                     $lineId = filter_var($lineIdKey, FILTER_VALIDATE_INT);
@@ -1263,7 +1379,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 (company_id, preparation_id, preparation_line_id, analysis_register_id,
                                  actual_quantity, actual_unit, conversion_snapshot, weighed_by_user_code)
                              VALUES ($1,$2,$3,$4,$5::NUMERIC,$6,$7::JSONB,$8)
-                             ON CONFLICT (company_id, preparation_line_id, analysis_register_id) DO UPDATE
+                             ON CONFLICT (company_id, preparation_line_id, analysis_register_id) WHERE is_current DO UPDATE
                              SET actual_quantity=EXCLUDED.actual_quantity, actual_unit=EXCLUDED.actual_unit,
                                  conversion_snapshot=EXCLUDED.conversion_snapshot,
                                  weighed_by_user_code=EXCLUDED.weighed_by_user_code, weighed_at=now()',
@@ -1273,13 +1389,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     'density' => $pot['density'], 'density_unit' => $pot['density_unit']], JSON_THROW_ON_ERROR), $actorCode]);
                     }
                 }
-                db_query_params('company_compounding.protocol_save',
+                if ($isFormulaRevision) {
+                    db_query_params('company_compounding.protocol_save_revision',
+                        'UPDATE dt_company_compounding_preparations
+                         SET updated_at=now(), protocol_by_user_code=COALESCE(protocol_by_user_code,$1)
+                         WHERE company_id=$2 AND id=$3', [$actorCode, $companyId, $preparationId]);
+                } else {
+                    db_query_params('company_compounding.protocol_save',
                     'UPDATE dt_company_compounding_preparations SET status=CASE
                             WHEN EXISTS (SELECT 1 FROM dt_company_compounding_weighings weight
-                                         WHERE weight.company_id=$2 AND weight.preparation_id=$3) THEN \'in_progress\'
+                                         WHERE weight.company_id=$2 AND weight.preparation_id=$3 AND weight.is_current) THEN \'in_progress\'
                             WHEN status=\'draft\' THEN \'protocol\' ELSE status END,
                         protocol_by_user_code=COALESCE(protocol_by_user_code,$1), updated_at=now()
                      WHERE company_id=$2 AND id=$3', [$actorCode, $companyId, $preparationId]);
+                }
+                if ($canEditFormula && $formulaChanges !== []) {
+                    $copyResult = db_query_params('company_compounding.formula_copy_refresh',
+                        'SELECT ingredient_text, instruction_key, prescribed_quantity::TEXT AS quantity, prescribed_unit
+                         FROM dt_company_compounding_preparation_lines
+                         WHERE company_id=$1 AND preparation_id=$2 AND is_prescribed AND line_type<>\'instruction\'
+                         ORDER BY source_line_order,protocol_sort_order,id', [$companyId, $preparationId]);
+                    $copyParts = [];
+                    while ($copyResult && $copyLine = pg_fetch_assoc($copyResult)) {
+                        $copyQuantity = $copyLine['quantity'] !== null && str_contains((string) $copyLine['quantity'], '.')
+                            ? rtrim(rtrim((string) $copyLine['quantity'], '0'), '.') : (string) ($copyLine['quantity'] ?? '');
+                        $copyParts[] = trim((string) $copyLine['ingredient_text']
+                            . ($copyLine['instruction_key'] !== '' ? ' ' . strtoupper(str_replace('_', ' ', (string) $copyLine['instruction_key'])) : '')
+                            . ($copyQuantity !== '' ? ' ' . $copyQuantity : '')
+                            . ($copyLine['prescribed_unit'] !== '' ? ' ' . (string) $copyLine['prescribed_unit'] : ''));
+                    }
+                    $formulaCopy = $copyParts === [] ? '' : implode('; ', $copyParts) . '.';
+                    db_query_params('company_compounding.formula_copy_update',
+                        'UPDATE dt_company_compounding_preparations SET prescribed_copy=$1, updated_at=now()
+                         WHERE company_id=$2 AND id=$3', [$formulaCopy, $companyId, $preparationId]);
+                    db_query_params('company_compounding.formula_updated_event',
+                        'INSERT INTO dt_company_compounding_events (company_id, preparation_id, event_key, event_data, actor_user_code)
+                         VALUES ($1,$2,\'formula_updated\',$3::JSONB,$4)',
+                        [$companyId, $preparationId, json_encode(['changes' => $formulaChanges], JSON_THROW_ON_ERROR), $actorCode]);
+                }
                 db_query_params('company_compounding.protocol_event',
                     'INSERT INTO dt_company_compounding_events (company_id, preparation_id, event_key, actor_user_code)
                      VALUES ($1,$2,\'protocol_saved\',$3)', [$companyId, $preparationId, $actorCode]);
@@ -1299,6 +1446,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw $error;
             }
             if ($action === 'save_protocol') redirect($baseUrl . '?protocol=' . $preparationId . '&result=saved');
+            if ($isFormulaRevision) redirect($baseUrl . '?protocol=' . $preparationId . '&result=formula_reopened');
 
             $toleranceResult = db_query_params('company_compounding.tolerance_load',
                 'SELECT COALESCE((SELECT tolerance_percent FROM ct_company_compounding_settings WHERE company_id=$1),10)::TEXT', [$companyId]);
@@ -1309,7 +1457,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         bool_and(weight.actual_unit = line.protocol_unit OR line.protocol_unit = \'\' OR weight.actual_unit = \'\') AS unit_ok
                  FROM dt_company_compounding_preparation_lines line
                  LEFT JOIN dt_company_compounding_weighings weight
-                   ON weight.company_id=line.company_id AND weight.preparation_id=line.preparation_id AND weight.preparation_line_id=line.id
+                   ON weight.company_id=line.company_id AND weight.preparation_id=line.preparation_id AND weight.preparation_line_id=line.id AND weight.is_current
                  WHERE line.company_id=$1 AND line.preparation_id=$2 AND line.line_type <> \'instruction\'
                  GROUP BY line.id ORDER BY line.protocol_sort_order, line.id', [$companyId, $preparationId]);
             $validWeights = true;
@@ -1335,7 +1483,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         weight.weighed_by_user_code,
                         COALESCE(NULLIF(weigher.display_name,\'\'), NULLIF(weigher.acronym,\'\'), weigher.user_code, \'—\') AS weighed_by_name
                  FROM dt_company_compounding_preparation_lines line
-                 LEFT JOIN dt_company_compounding_weighings weight ON weight.company_id=line.company_id AND weight.preparation_line_id=line.id
+                 LEFT JOIN dt_company_compounding_weighings weight ON weight.company_id=line.company_id AND weight.preparation_line_id=line.id AND weight.is_current
                  LEFT JOIN dt_company_compounding_analysis_register pot ON pot.company_id=weight.company_id AND pot.id=weight.analysis_register_id
                  LEFT JOIN bt_users weigher ON weigher.user_code=weight.weighed_by_user_code
                  WHERE line.company_id=$1 AND line.preparation_id=$2
@@ -1413,7 +1561,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($privateRoot === '') $privateRoot = dirname(GROMPIL_ROOT) . DIRECTORY_SEPARATOR . 'grompil_private';
             $directory = rtrim($privateRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'compounding' . DIRECTORY_SEPARATOR . $companyId;
             if (!is_dir($directory) && !@mkdir($directory, 0700, true) && !is_dir($directory)) redirect($baseUrl . '?protocol=' . $preparationId . '&result=storage_error');
-            $pdfPath = $directory . DIRECTORY_SEPARATOR . preg_replace('/[^A-Z0-9_-]/i', '_', $pCode) . '.pdf';
+            $pdfFileStem = preg_replace('/[^A-Z0-9_-]/i', '_', $pCode);
+            $pdfPath = $directory . DIRECTORY_SEPARATOR . $pdfFileStem . '.pdf';
+            if (is_file($pdfPath)) {
+                $revisionNumber = 2;
+                do {
+                    $pdfPath = $directory . DIRECTORY_SEPARATOR . $pdfFileStem . '-R' . $revisionNumber . '.pdf';
+                    $revisionNumber++;
+                } while (is_file($pdfPath));
+            }
             $pdfBytes = $makePdf($pdfLines);
             if (@file_put_contents($pdfPath, $pdfBytes, LOCK_EX) === false) redirect($baseUrl . '?protocol=' . $preparationId . '&result=storage_error');
             try {
@@ -1423,7 +1579,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                      SET status=\'validated\', p_code=$1, protocol_pdf_path=$2, protocol_pdf_created_at=now(),
                          executed_by_user_code=COALESCE(executed_by_user_code,
                              (SELECT weight.weighed_by_user_code FROM dt_company_compounding_weighings weight
-                              WHERE weight.company_id=$4 AND weight.preparation_id=$5
+                              WHERE weight.company_id=$4 AND weight.preparation_id=$5 AND weight.is_current
                               ORDER BY weight.weighed_at,weight.id LIMIT 1),$3),
                          checked_by_user_code=COALESCE(checked_by_user_code,$3),
                          validated_by_user_code=$3, validated_at=now(), updated_at=now()
@@ -1433,6 +1589,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'INSERT INTO dt_company_compounding_events (company_id, preparation_id, event_key, event_data, actor_user_code)
                      VALUES ($1,$2,\'validated\',$3::JSONB,$4)',
                     [$companyId, $preparationId, json_encode(['p_code' => $pCode, 'tolerance_percent' => $tolerance], JSON_THROW_ON_ERROR), $actorCode]);
+                db_query_params('company_compounding.finalize_clear_superseded_weighings',
+                    'DELETE FROM dt_company_compounding_weighings
+                     WHERE company_id=$1 AND preparation_id=$2 AND NOT is_current',
+                    [$companyId, $preparationId]);
                 $tx('COMMIT');
             } catch (Throwable $error) {
                 try { $tx('ROLLBACK'); } catch (Throwable) {}
@@ -1518,7 +1678,7 @@ try {
                            string_agg(pot.serial_number::TEXT,\', \' ORDER BY w.id) AS pot_serial
                     FROM dt_company_compounding_weighings w
                     JOIN dt_company_compounding_analysis_register pot ON pot.company_id=w.company_id AND pot.id=w.analysis_register_id
-                    WHERE w.company_id=line.company_id AND w.preparation_id=line.preparation_id AND w.preparation_line_id=line.id
+                 WHERE w.company_id=line.company_id AND w.preparation_id=line.preparation_id AND w.preparation_line_id=line.id AND w.is_current
                  ) weighing ON TRUE
                  WHERE line.company_id=$1 AND line.preparation_id=$2
                  ORDER BY CASE WHEN line.line_type=\'excipient\' THEN 1 ELSE 0 END,line.protocol_sort_order,line.id', [$companyId,$targetId]);
@@ -1613,6 +1773,19 @@ try {
     while ($row = pg_fetch_assoc($synonymsResult)) $companySynonyms[] = $row;
 } catch (GrompilDatabaseQueryException) {
     grompil_show_error(503, 72011, fn_t('compounding_unavailable'), 'Magistrale module niet beschikbaar');
+}
+
+$formulaRevisionPdfs = [];
+if ($requestedProtocolId > 0 && $currentPreparation !== null
+    && in_array((string) $currentPreparation['preparation_type'], ['stock', 'semi_finished', 'house_specialty'], true)) {
+    $revisionPdfResult = db_query_params('company_compounding.formula_revision_pdf_list',
+        'SELECT id, event_data->>\'previous_p_code\' AS previous_p_code,
+                to_char(created_at AT TIME ZONE \'Europe/Brussels\', \'DD-MM-YYYY HH24:MI\') AS created_local
+         FROM dt_company_compounding_events
+         WHERE company_id=$1 AND preparation_id=$2 AND event_key=\'formula_reopened\'
+           AND COALESCE(event_data->>\'previous_pdf_path\',\'\') <> \'\'
+         ORDER BY id DESC', [$companyId, $requestedProtocolId]);
+    while ($revisionPdfResult && $revisionPdf = pg_fetch_assoc($revisionPdfResult)) $formulaRevisionPdfs[] = $revisionPdf;
 }
 
 $alert = isset($flashMap[$flashKey])
@@ -1839,13 +2012,26 @@ if ($currentPreparation !== null && $preparationLines !== []) {
 
 if ($requestedProtocolId > 0 && $currentPreparation !== null) {
     $isFinal = $currentPreparation['status'] === 'validated';
+    $isFormulaRecord = in_array((string) $currentPreparation['preparation_type'], ['stock', 'semi_finished', 'house_specialty'], true);
+    $isFormulaEditMode = $isFinal && $isFormulaRecord
+        && (string) ($_GET['edit_formula'] ?? '') === '1';
     $currentCode = (string) ($currentPreparation['m_code'] ?: ($typeCode((string) $currentPreparation['preparation_type']) . $currentPreparation['serial_number']));
     $content .= '<div class="card mt-4" id="protocol"><div class="card-header d-flex justify-content-between gap-2 flex-wrap"><strong>' . e(fn_t('compounding_protocol_title')) . ' · ' . e($currentCode) . '</strong>'
         . ($isFinal ? '<a class="btn btn-sm btn-outline-secondary p-1" href="' . e($baseUrl . '?pdf=' . $requestedProtocolId) . '" target="_blank" rel="noopener" title="' . e(fn_t('compounding_pdf_open') . ' · ' . (string) $currentPreparation['p_code']) . '" aria-label="' . e(fn_t('compounding_pdf_open') . ' · ' . (string) $currentPreparation['p_code']) . '"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" fill="none" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5h6l4 4v9H3zM9 1.5v4h4M5 8h6M5 10h6M5 12h4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"/></svg></a>' : '') . '</div><div class="card-body">'
         . '<div class="row g-3 mb-3"><div class="col-md-4"><strong>' . e(fn_t('compounding_patient')) . ':</strong> ' . e((string) ($currentPreparation['patient_name_snapshot'] ?: '—')) . '</div><div class="col-md-4"><strong>' . e(fn_t('compounding_prescriber')) . ':</strong> ' . e((string) ($currentPreparation['prescriber_name_snapshot'] ?: '—')) . '</div><div class="col-md-4"><strong>' . e(fn_t('compounding_form')) . ':</strong> ' . e((string) ($currentPreparation['galenic_form'] ?: '—') . ($currentPreparation['galenic_quantity'] !== null && $currentPreparation['galenic_unit'] !== '' ? ' · ' . $formatQuantity($currentPreparation['galenic_quantity']) . ' ' . (string) $currentPreparation['galenic_unit'] : '')) . '</div></div>'
         . '<div class="alert alert-light border"><strong>' . e(fn_t('compounding_prescribed_copy')) . '</strong><pre class="mb-0 mt-2 text-wrap">' . e($prescribedCopyDisplay) . '</pre></div>';
-    if (!$isFinal) {
-        $content .= '<form method="post" class="table-responsive"><input id="protocol-id" type="hidden" name="preparation_id" value="' . $requestedProtocolId . '"><input id="protocol-delete-line-id" type="hidden" name="delete_line_id" value="">' . csrf_field() . '<table class="table table-bordered align-middle"><thead><tr><th>' . e(fn_t('compounding_ingredient')) . '</th><th>AAA</th><th>' . e(fn_t('compounding_planned')) . '</th><th>' . e(fn_t('compounding_protocol_quantity')) . '</th><th>' . e(fn_t('compounding_pot_id')) . '</th><th>' . e(fn_t('compounding_actual')) . '</th></tr></thead><tbody>';
+    if ($isFormulaRecord && $formulaRevisionPdfs !== []) {
+        $content .= '<div class="small mb-3"><strong>' . e(fn_t('compounding_formula_pdf_history')) . '</strong><ul class="mb-0 mt-1">';
+        foreach ($formulaRevisionPdfs as $revisionPdf) {
+            $content .= '<li><a href="' . e($baseUrl . '?pdf_revision=' . (int) $revisionPdf['id']) . '" target="_blank" rel="noopener">'
+                . e((string) $revisionPdf['previous_p_code'] . ' · ' . (string) $revisionPdf['created_local']) . '</a></li>';
+        }
+        $content .= '</ul></div>';
+    }
+    if (!$isFinal || $isFormulaEditMode) {
+        $content .= '<form method="post" class="table-responsive"><input id="protocol-id" type="hidden" name="preparation_id" value="' . $requestedProtocolId . '">' . csrf_field()
+            . ($isFormulaEditMode ? '<input type="hidden" name="formula_edit_mode" value="1"><div class="alert alert-warning mx-2 mt-2">' . e(fn_t('compounding_formula_edit_help')) . '</div>' : '')
+            . '<table class="table table-bordered align-middle"><thead><tr><th>' . e(fn_t('compounding_ingredient')) . '</th><th>AAA</th><th>' . e(fn_t('compounding_planned')) . '</th><th>' . e(fn_t('compounding_protocol_quantity')) . '</th><th>' . e(fn_t('compounding_pot_id')) . '</th><th>' . e(fn_t('compounding_actual')) . '</th></tr></thead><tbody>';
         $prescribedProtocolLines = array_values(array_filter($preparationLines, static fn(array $line): bool => (string) ($line['line_type'] ?? '') !== 'excipient'));
         $excipientProtocolLines = array_values(array_filter($preparationLines, static fn(array $line): bool => (string) ($line['line_type'] ?? '') === 'excipient'));
         $protocolRows = [];
@@ -1879,16 +2065,24 @@ if ($requestedProtocolId > 0 && $currentPreparation !== null) {
                 . '&material_name=' . rawurlencode((string) $line['ingredient_text'])
                 . '&return_protocol_id=' . $requestedProtocolId . '&return_line_id=' . (int) $line['id'];
             $analysisIcon = '<a class="btn btn-sm btn-outline-secondary ms-auto p-1" href="' . e($analysisUrl) . '" title="' . e(fn_t('compounding_open_material_analysis')) . '" aria-label="' . e(fn_t('compounding_open_material_analysis')) . '" data-bs-toggle="tooltip" data-bs-placement="top"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h7l3 3v8H3zM10 2.5v3h3M5 8h6M5 10h6M5 12h4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"/></svg></a>';
-            $content .= '<tr><td><input id="line-id-' . (int) $line['id'] . '" type="hidden" name="line_id[]" value="' . (int) $line['id'] . '"><div class="d-flex align-items-center gap-2"><input id="line-order-' . (int) $line['id'] . '" type="number" class="form-control form-control-sm compounding-order-input" name="protocol_sort_order[]" value="' . (int) $line['_display_order'] . '" aria-label="' . e(fn_t('compounding_order')) . '"><strong class="pt-1 flex-grow-1">' . e((string) $line['ingredient_text']) . '</strong>' . $analysisIcon . '</div></td>'
+            $formulaNameControl = $isFormulaRecord && (string) ($line['line_type'] ?? '') !== 'instruction'
+                ? $materialsWidget('formula-material-' . (int) $line['id'], fn_t('compounding_ingredient'), 'formula_raw_material_id[]', 'formula_line_name[]', false, (string) $line['ingredient_text'], (int) ($line['raw_material_id'] ?? 0))
+                : '<strong class="pt-1 flex-grow-1">' . e((string) $line['ingredient_text']) . '</strong>';
+            $content .= '<tr><td><input id="line-id-' . (int) $line['id'] . '" type="hidden" name="line_id[]" value="' . (int) $line['id'] . '"><div class="d-flex align-items-start gap-2"><input id="line-order-' . (int) $line['id'] . '" type="number" class="form-control form-control-sm compounding-order-input" name="protocol_sort_order[]" value="' . (int) $line['_display_order'] . '" aria-label="' . e(fn_t('compounding_order')) . '">' . $formulaNameControl . $analysisIcon . '</div></td>'
                 . '<td>' . e($aaa !== '' ? $aaa : '—') . '</td>'
                 . '<td>' . e(trim(($formatQuantity($line['prescribed_quantity'] ?? null) ?: '—') . ' ' . (string) $line['prescribed_unit'])) . '</td>'
                 . '<td><div class="input-group input-group-sm compounding-quantity-group"><input type="number" step="0.001" id="protocol-quantity-' . (int) $line['id'] . '" class="form-control" name="protocol_quantity[]" value="' . e($formatQuantity($line['protocol_quantity'] ?? null)) . '" inputmode="decimal" data-protocol-quantity>' . $unitSelect('protocol-unit-' . (int) $line['id'], 'protocol_unit[]', (string) $line['protocol_unit']) . '</div></td>'
                 . '<td><div class="input-group input-group-sm compounding-pot-group"><span class="input-group-text">#</span><input id="weigh-pot-' . (int) $line['id'] . '" class="form-control" name="weighings[' . (int) $line['id'] . '][0][pot]" value="' . ((($flashKey === 'pot_saved') && ((int) ($_GET['pot_line_id'] ?? 0) === (int) $line['id'])) ? e((string) (filter_var($_GET['pot_serial'] ?? null, FILTER_VALIDATE_INT) ?: '')) : '') . '" inputmode="numeric" data-pot-check data-line-id="' . (int) $line['id'] . '" data-preparation-id="' . $requestedProtocolId . '" placeholder="' . e(fn_t('compounding_pot_id')) . '"><button class="btn btn-outline-secondary px-2" type="button" data-add-weighing="' . (int) $line['id'] . '" title="' . e(fn_t('compounding_add_pot_weighing')) . '" aria-label="' . e(fn_t('compounding_add_pot_weighing')) . '" data-bs-toggle="tooltip" data-bs-placement="top"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3.5h8l-.6 10H4.6L4 3.5ZM3 3.5h10M6 3.5V2h4v1.5M6.5 5.5v5m3-5v5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"/><path d="m2 14 12-12" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"/></svg></button></div><div data-extra-pot-list></div>' . ($line['pot_serial'] !== '' ? '<div class="small text-secondary mt-1">' . e(fn_t('compounding_saved_pot_ids')) . ': ' . e((string) $line['pot_serial']) . '</div>' : '') . '</td>'
                 . '<td><div class="d-flex gap-2 flex-wrap ' . e($colorClass) . '" data-weighing-list data-tolerance="' . e($toleranceValue) . '"><div class="input-group input-group-sm compounding-quantity-group compounding-actual-quantity-group"><input type="number" step="0.001" id="weigh-amount-' . (int) $line['id'] . '" class="form-control" name="weighings[' . (int) $line['id'] . '][0][amount]" value="" inputmode="decimal" data-weighing-amount placeholder="' . e(fn_t('compounding_actual')) . '">' . $unitSelect('weigh-unit-' . (int) $line['id'], 'weighings[' . (int) $line['id'] . '][0][unit]', (string) $line['protocol_unit']) . $deleteExcipientButton . '</div></div><div class="small mt-1" data-weighing-status>' . ($actual > 0 ? e(fn_t($within ? 'compounding_within_tolerance' : 'compounding_outside_tolerance')) . ' · ' . e($formatQuantity($line['actual_quantity']) . ' ' . (string) $line['actual_unit']) : '') . '</div></td></tr>';
         }
-        $content .= '</tbody></table><div class="row g-2 align-items-end border rounded p-3 mx-0 mb-3"><div class="col-md-6">' . $materialsWidget('new-line-name', fn_t('compounding_add_excipient'), 'new_line_raw_material_id', 'new_line_name', true) . '</div><div class="col-md-6"><label class="form-label" for="new-line-quantity">' . e(fn_t('compounding_protocol_quantity')) . '</label><div class="input-group input-group-sm compounding-excipient-quantity-group"><input id="new-line-quantity" class="form-control compounding-quantity-input" type="number" step="0.001" name="new_line_quantity" inputmode="decimal">' . $unitSelect('new-line-unit', 'new_line_unit') . '<button class="btn btn-outline-primary" name="action" value="save_protocol" type="submit" title="' . e(fn_t('compounding_add_excipient')) . '" aria-label="' . e(fn_t('compounding_add_excipient')) . '">+</button></div></div></div><div class="d-flex gap-2 flex-wrap"><button class="btn btn-outline-primary" name="action" value="save_protocol">' . e(fn_t('compounding_save_protocol')) . '</button><button class="btn btn-primary" name="action" value="finalize">' . e(fn_t('compounding_validate_finalize')) . '</button></div></form>';
+        $content .= '</tbody></table><div class="row g-2 align-items-end border rounded p-3 mx-0 mb-3"><div class="col-md-6">' . $materialsWidget('new-line-name', fn_t($isFormulaRecord ? 'compounding_add_formula_ingredient' : 'compounding_add_excipient'), 'new_line_raw_material_id', 'new_line_name', true) . '</div><div class="col-md-6"><label class="form-label" for="new-line-quantity">' . e(fn_t('compounding_protocol_quantity')) . '</label><div class="input-group input-group-sm compounding-excipient-quantity-group"><input id="new-line-quantity" class="form-control compounding-quantity-input" type="number" step="0.001" name="new_line_quantity" inputmode="decimal">' . $unitSelect('new-line-unit', 'new_line_unit') . '<button class="btn btn-outline-primary" name="action" value="' . ($isFormulaEditMode ? 'save_formula_changes' : 'save_protocol') . '" type="submit" title="' . e(fn_t($isFormulaRecord ? 'compounding_add_formula_ingredient' : 'compounding_add_excipient')) . '" aria-label="' . e(fn_t($isFormulaRecord ? 'compounding_add_formula_ingredient' : 'compounding_add_excipient')) . '">+</button></div></div></div><div class="d-flex gap-2 flex-wrap">'
+            . ($isFormulaEditMode
+                ? '<button class="btn btn-primary" name="action" value="save_formula_changes">' . e(fn_t('compounding_formula_save_changes')) . '</button><a class="btn btn-outline-secondary" href="' . e($baseUrl . '?protocol=' . $requestedProtocolId) . '">' . e(fn_t('cancel')) . '</a>'
+                : '<button class="btn btn-outline-primary" name="action" value="save_protocol">' . e(fn_t('compounding_save_protocol')) . '</button><button class="btn btn-primary" name="action" value="finalize">' . e(fn_t('compounding_validate_finalize')) . '</button>')
+            . '</div></form>';
     } else {
-        $content .= '<div class="alert alert-success">' . e(fn_t('compounding_finalized_notice')) . '</div>';
+        $content .= '<div class="alert alert-success">' . e(fn_t('compounding_finalized_notice')) . '</div>'
+            . ($isFormulaRecord ? '<a class="btn btn-outline-primary" href="' . e($baseUrl . '?protocol=' . $requestedProtocolId . '&edit_formula=1#protocol') . '">' . e(fn_t('compounding_formula_edit')) . '</a>' : '');
     }
     $content .= '</div></div>';
     $confirmationSerial = filter_var($_GET['pot_serial'] ?? null, FILTER_VALIDATE_INT) ?: 0;
