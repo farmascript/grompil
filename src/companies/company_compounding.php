@@ -283,9 +283,34 @@ $formatLabelQuantity = static function (mixed $value): string {
     if (!is_numeric($value)) return '';
     return rtrim(rtrim(number_format((float) $value, 3, '.', ''), '0'), '.');
 };
-$makeAnalysisLabelPdf = static function (array $label) use ($pdfEscape, $code128Runs, $formatLabelQuantity, $analysisLabelLayout, $labelMmToPt): string {
+$analysisLabelHeightMm = static function (array $label) use ($analysisLabelLayout, $formatLabelQuantity): float {
+    $fixedHeight = (float) ($analysisLabelLayout['height_mm'] ?? 36);
+    if (($analysisLabelLayout['length_mode'] ?? '') !== 'content') return $fixedHeight;
+
+    $details = $analysisLabelLayout['details'] ?? [];
+    $barcode = $analysisLabelLayout['barcode'] ?? [];
+    $fontPtToMm = static fn(float $pt): float => $pt * 25.4 / 72;
+    $baselines = $details['baselines_from_top_mm'] ?? [10.1, 14, 17.9, 21.8];
+    $detailFontMm = $fontPtToMm((float) ($details['font_pt'] ?? 10.5));
+    $contentBottoms = [
+        (float) ($barcode['top_mm'] ?? 10) + (float) ($barcode['height_mm'] ?? 10),
+        (float) ($baselines[0] ?? 10.1) + $detailFontMm,
+        (float) ($baselines[1] ?? 14) + $detailFontMm,
+        (float) ($baselines[2] ?? 17.9) + $detailFontMm,
+    ];
+    if ($formatLabelQuantity($label['activity_value'] ?? null) !== '') {
+        $contentBottoms[] = (float) ($baselines[3] ?? 21.8) + $detailFontMm;
+    }
+    if (trim((string) ($label['synonyms'] ?? '')) !== '') {
+        $contentBottoms[] = (float) ($details['synonyms_baseline_from_top_mm'] ?? 31.7)
+            + $fontPtToMm((float) ($details['synonyms_font_pt'] ?? 9.5));
+    }
+    $bottomPadding = (float) ($analysisLabelLayout['safe_padding_mm']['bottom'] ?? 2);
+    return round(max((float) ($analysisLabelLayout['minimum_length_mm'] ?? 36), max($contentBottoms) + $bottomPadding), 2);
+};
+$makeAnalysisLabelPdf = static function (array $label) use ($pdfEscape, $code128Runs, $formatLabelQuantity, $analysisLabelLayout, $analysisLabelHeightMm, $labelMmToPt): string {
     $pageWidth = $labelMmToPt((float) ($analysisLabelLayout['width_mm'] ?? 89));
-    $pageHeight = $labelMmToPt((float) ($analysisLabelLayout['height_mm'] ?? 36));
+    $pageHeight = $labelMmToPt($analysisLabelHeightMm($label));
     $commands = [];
     $write = static function (string $value, float $x, float $y, float $size, bool $bold = false, ?float $maxWidth = null) use (&$commands, $pdfEscape): void {
         $encoded = iconv('UTF-8', 'Windows-1252//TRANSLIT', $value);
@@ -638,7 +663,7 @@ if (isset($_GET['label'])) {
         if ($label === null) grompil_show_error(404, 22826, fn_t('compounding_pdf_unavailable'), 'Etiket niet beschikbaar');
         $labelPadding = $analysisLabelLayout['safe_padding_mm'] ?? [];
         $labelWidthMm = (float) ($analysisLabelLayout['width_mm'] ?? 89);
-        $labelHeightMm = (float) ($analysisLabelLayout['height_mm'] ?? 36);
+        $labelHeightMm = $analysisLabelHeightMm($label);
         $labelNumberColumnMm = (float) ($analysisLabelLayout['header']['number_column_mm'] ?? 12);
         $labelNumberFontPt = (float) ($analysisLabelLayout['header']['number_font_pt'] ?? 14);
         $labelDescriptionFontPt = (float) ($analysisLabelLayout['header']['description_font_pt'] ?? 11);

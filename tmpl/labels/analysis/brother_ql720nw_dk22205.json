@@ -1,11 +1,12 @@
 {
   "profile": "brother_ql720nw_dk22205",
   "printer": "Brother QL-720NW",
-  "media": "DK-22205 · 62 mm · 50 mm cut length",
+  "media": "DK-22205 · 62 mm · automatic length",
+  "length_mode": "content",
+  "minimum_length_mm": 42,
   "width_mm": 62,
   "height_mm": 50,
   "print_width_mm": 59,
-  "print_height_mm": 49,
   "content_shift_up_mm": 0,
   "safe_padding_mm": {
     "top": 2,
