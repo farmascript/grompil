@@ -308,7 +308,7 @@ echo fn_templateRender('platform_dispensing_shortcuts.html', [
     'platform_dispensing_shortcuts_force_confirm_pages' => fn_t('platform_dispensing_shortcuts_force_confirm_pages'),
     'platform_dispensing_shortcuts_force_execute' => fn_t('platform_dispensing_shortcuts_force_execute'),
     'platform_dispensing_shortcuts_force_cancel' => fn_t('platform_dispensing_shortcuts_force_cancel'),
-    'force_propagation_pages' => e(json_encode($moduleTargets, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?: '[]'),
+    'force_propagation_pages' => json_encode($moduleTargets, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?: '[]',
     'platform_dispensing_shortcuts_page' => fn_t('platform_dispensing_shortcuts_page'),
     'platform_dispensing_shortcuts_default_none' => fn_t('platform_dispensing_shortcuts_default_none'),
     'function_key_element_id_placeholder' => fn_t('function_key_element_id_placeholder'),
