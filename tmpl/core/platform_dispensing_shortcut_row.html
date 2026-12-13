@@ -18,5 +18,8 @@
     </td>
     <td><input id=field-171363 class="form-control" type="text" maxlength="80" name="shortcuts[@shortcut_key_code@][title]" value="@shortcut_title_value@" placeholder="@shortcut_title_placeholder@" aria-label="@platform_dispensing_shortcuts_title_label@ @shortcut_key_label@"></td>
     <td><input id=field-213248 class="form-control" type="text" maxlength="250" name="shortcuts[@shortcut_key_code@][tooltip]" value="@shortcut_tooltip_value@" placeholder="@shortcut_tooltip_placeholder@" aria-label="@platform_dispensing_shortcuts_tooltip@ @shortcut_key_label@"></td>
-    <td class="text-center"><input id=field-894424 class="form-check-input" type="checkbox" name="shortcuts[@shortcut_key_code@][propagate]" value="1" aria-label="@platform_dispensing_shortcuts_propagate@ @shortcut_key_label@" title="@platform_dispensing_shortcuts_propagate_help@"></td>
+    <td class="text-center text-nowrap">
+        <label class="form-check form-check-inline mb-0"><input id=field-894424 class="form-check-input" type="checkbox" name="shortcuts[@shortcut_key_code@][propagate]" value="1" aria-label="@platform_dispensing_shortcuts_propagate@ @shortcut_key_label@" title="@platform_dispensing_shortcuts_propagate_help@"> <span class="form-check-label">@platform_dispensing_shortcuts_propagate@</span></label>
+        <label class="form-check form-check-inline mb-0"><input class="form-check-input" type="checkbox" name="shortcuts[@shortcut_key_code@][force_propagate]" value="1" data-force-propagation aria-label="@platform_dispensing_shortcuts_force@ @shortcut_key_label@" title="@platform_dispensing_shortcuts_force_help@"> <span class="form-check-label">@platform_dispensing_shortcuts_force@</span></label>
+    </td>
 </tr>

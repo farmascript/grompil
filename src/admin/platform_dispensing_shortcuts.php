@@ -79,6 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$moduleTargetValid || !$urlTargetValid || !$elementTargetValid || (!array_key_exists($actionKey, $actionsForPage) && !$isModuleAction) || strlen($actionKey) > 80 || $titleLength > 80 || $tooltipLength > 250) {
             $valid = false;
         }
+        $forcePropagate = isset($posted['force_propagate']) && (string) $posted['force_propagate'] === '1';
         $validated[$keyCode] = [
             'action_key' => $actionKey,
             'action_config' => $actionKey === 'open_url'
@@ -86,8 +87,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 : (in_array($actionKey, ['focus_element', 'click_element'], true) ? ['element_id' => $elementId] : []),
             'title' => $title,
             'tooltip' => $tooltip,
-            'propagate' => isset($posted['propagate']) && (string) $posted['propagate'] === '1',
+            'propagate' => $forcePropagate || (isset($posted['propagate']) && (string) $posted['propagate'] === '1'),
+            'force_propagate' => $forcePropagate,
         ];
+    }
+    $hasForcedPropagation = false;
+    foreach ($validated as $item) {
+        $hasForcedPropagation = $hasForcedPropagation || $item['force_propagate'];
+    }
+    if ($hasForcedPropagation && (string) ($_POST['force_confirmation'] ?? '') !== '1') {
+        $valid = false;
     }
 
     if (!$valid) {
@@ -147,7 +156,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $sourceBefore = $configuration[$keyCode] ?? ['action_key' => 'none', 'action_config' => [], 'labels' => []];
                     $targetBefore = $propagationConfigurations[$targetModulePath][$keyCode] ?? ['action_key' => 'none', 'action_config' => [], 'labels' => []];
                     $targetAction = (string) ($targetBefore['action_key'] ?? 'none');
-                    if (fn_dispensingShortcutActionAvailableOnPage($targetAction, $targetModulePath)) {
+                    if (!$validated[$keyCode]['force_propagate'] && fn_dispensingShortcutActionAvailableOnPage($targetAction, $targetModulePath)) {
                         $isPreviousPropagation = $targetAction === (string) ($sourceBefore['action_key'] ?? 'none')
                             && ($targetBefore['action_config'] ?? []) == ($sourceBefore['action_config'] ?? [])
                             && ($targetBefore['labels'] ?? []) == ($sourceBefore['labels'] ?? []);
@@ -174,7 +183,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                              updated_by_user_code = EXCLUDED.updated_by_user_code,
                              updated_at = now()
                          WHERE NOT $7::boolean OR ft_platform_dispensing_function_keys.action_key = $8',
-                        [$targetModulePath, $keyCode, $validated[$keyCode]['action_key'], $actionConfigJson, $labelsJson, (string) $currentUser['user_code'], $targetModulePath !== $modulePath ? 'true' : 'false', $replaceableAction]
+                        [$targetModulePath, $keyCode, $validated[$keyCode]['action_key'], $actionConfigJson, $labelsJson, (string) $currentUser['user_code'], $targetModulePath !== $modulePath && !$validated[$keyCode]['force_propagate'] ? 'true' : 'false', $replaceableAction]
                     );
                 } catch (GrompilDatabaseQueryException) {
                     $result = false;
@@ -267,6 +276,8 @@ foreach ($slots as $slot) {
         'shortcut_tooltip_placeholder' => e(fn_t($actionDefaults['tooltip'])),
         'platform_dispensing_shortcuts_propagate' => fn_t('platform_dispensing_shortcuts_propagate'),
         'platform_dispensing_shortcuts_propagate_help' => fn_t('platform_dispensing_shortcuts_propagate_help'),
+        'platform_dispensing_shortcuts_force' => fn_t('platform_dispensing_shortcuts_force'),
+        'platform_dispensing_shortcuts_force_help' => fn_t('platform_dispensing_shortcuts_force_help'),
     ]);
 }
 
@@ -290,6 +301,14 @@ echo fn_templateRender('platform_dispensing_shortcuts.html', [
     'platform_dispensing_shortcuts_tooltip' => fn_t('platform_dispensing_shortcuts_tooltip'),
     'platform_dispensing_shortcuts_propagate' => fn_t('platform_dispensing_shortcuts_propagate'),
     'platform_dispensing_shortcuts_propagate_help' => fn_t('platform_dispensing_shortcuts_propagate_help'),
+    'platform_dispensing_shortcuts_force' => fn_t('platform_dispensing_shortcuts_force'),
+    'platform_dispensing_shortcuts_force_help' => fn_t('platform_dispensing_shortcuts_force_help'),
+    'platform_dispensing_shortcuts_force_confirm_title' => fn_t('platform_dispensing_shortcuts_force_confirm_title'),
+    'platform_dispensing_shortcuts_force_confirm_intro' => fn_t('platform_dispensing_shortcuts_force_confirm_intro'),
+    'platform_dispensing_shortcuts_force_confirm_pages' => fn_t('platform_dispensing_shortcuts_force_confirm_pages'),
+    'platform_dispensing_shortcuts_force_execute' => fn_t('platform_dispensing_shortcuts_force_execute'),
+    'platform_dispensing_shortcuts_force_cancel' => fn_t('platform_dispensing_shortcuts_force_cancel'),
+    'force_propagation_pages' => e(json_encode($moduleTargets, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?: '[]'),
     'platform_dispensing_shortcuts_page' => fn_t('platform_dispensing_shortcuts_page'),
     'platform_dispensing_shortcuts_default_none' => fn_t('platform_dispensing_shortcuts_default_none'),
     'function_key_element_id_placeholder' => fn_t('function_key_element_id_placeholder'),

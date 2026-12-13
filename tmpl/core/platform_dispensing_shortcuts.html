@@ -17,6 +17,7 @@
 </div>
 <form method="post" id="platform-function-key-form" class="card shadow-sm">
     @_csrf_field_html@
+    <input type="hidden" name="force_confirmation" value="" data-force-confirmation>
     <input id=field-785344 type="hidden" name="module_path" value="@module_path_value@">
     <div class="card-body">
         <p class="text-secondary">@platform_dispensing_shortcuts_language@ <strong>@shortcut_label_language@</strong></p>
@@ -30,7 +31,7 @@
             <div class="tab-pane fade show active" id="dispensing-shortcuts-normal" role="tabpanel" aria-labelledby="dispensing-shortcuts-normal-tab" tabindex="0">
                 <div class="table-responsive">
                     <table class="table align-middle mb-0">
-                        <thead><tr><th>@platform_dispensing_shortcuts_key@</th><th>@platform_dispensing_shortcuts_action@</th><th>@platform_dispensing_shortcuts_title_label@</th><th>@platform_dispensing_shortcuts_tooltip@</th><th class="text-center">@platform_dispensing_shortcuts_propagate@</th></tr></thead>
+                        <thead><tr><th>@platform_dispensing_shortcuts_key@</th><th>@platform_dispensing_shortcuts_action@</th><th>@platform_dispensing_shortcuts_title_label@</th><th>@platform_dispensing_shortcuts_tooltip@</th><th class="text-center">@platform_dispensing_shortcuts_propagate@ / @platform_dispensing_shortcuts_force@</th></tr></thead>
                         <tbody>@_normal_rows_html@</tbody>
                     </table>
                 </div>
@@ -38,7 +39,7 @@
             <div class="tab-pane fade" id="dispensing-shortcuts-ctrl" role="tabpanel" aria-labelledby="dispensing-shortcuts-ctrl-tab" tabindex="0">
                 <div class="table-responsive">
                     <table class="table align-middle mb-0">
-                        <thead><tr><th>@platform_dispensing_shortcuts_key@</th><th>@platform_dispensing_shortcuts_action@</th><th>@platform_dispensing_shortcuts_title_label@</th><th>@platform_dispensing_shortcuts_tooltip@</th><th class="text-center">@platform_dispensing_shortcuts_propagate@</th></tr></thead>
+                        <thead><tr><th>@platform_dispensing_shortcuts_key@</th><th>@platform_dispensing_shortcuts_action@</th><th>@platform_dispensing_shortcuts_title_label@</th><th>@platform_dispensing_shortcuts_tooltip@</th><th class="text-center">@platform_dispensing_shortcuts_propagate@ / @platform_dispensing_shortcuts_force@</th></tr></thead>
                         <tbody>@_ctrl_rows_html@</tbody>
                     </table>
                 </div>
@@ -46,7 +47,7 @@
             <div class="tab-pane fade" id="dispensing-shortcuts-shift" role="tabpanel" aria-labelledby="dispensing-shortcuts-shift-tab" tabindex="0">
                 <div class="table-responsive">
                     <table class="table align-middle mb-0">
-                        <thead><tr><th>@platform_dispensing_shortcuts_key@</th><th>@platform_dispensing_shortcuts_action@</th><th>@platform_dispensing_shortcuts_title_label@</th><th>@platform_dispensing_shortcuts_tooltip@</th><th class="text-center">@platform_dispensing_shortcuts_propagate@</th></tr></thead>
+                        <thead><tr><th>@platform_dispensing_shortcuts_key@</th><th>@platform_dispensing_shortcuts_action@</th><th>@platform_dispensing_shortcuts_title_label@</th><th>@platform_dispensing_shortcuts_tooltip@</th><th class="text-center">@platform_dispensing_shortcuts_propagate@ / @platform_dispensing_shortcuts_force@</th></tr></thead>
                         <tbody>@_shift_rows_html@</tbody>
                     </table>
                 </div>
@@ -55,6 +56,32 @@
         <button class="btn btn-primary" type="submit">@platform_settings_save@</button>
     </div>
 </form>
+<div class="modal fade" id="force-propagation-confirm" tabindex="-1" aria-labelledby="force-propagation-confirm-title" aria-hidden="true"
+     data-title="@platform_dispensing_shortcuts_force_confirm_title@"
+     data-intro="@platform_dispensing_shortcuts_force_confirm_intro@"
+     data-pages-label="@platform_dispensing_shortcuts_force_confirm_pages@"
+     data-execute="@platform_dispensing_shortcuts_force_execute@"
+     data-cancel="@platform_dispensing_shortcuts_force_cancel@"
+     data-pages="@force_propagation_pages@">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="force-propagation-confirm-title"></h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@platform_dispensing_shortcuts_force_cancel@"></button>
+            </div>
+            <div class="modal-body">
+                <p data-force-confirm-intro></p>
+                <ul class="mb-3" data-force-confirm-keys></ul>
+                <p class="mb-1 fw-semibold" data-force-confirm-pages-label></p>
+                <ul class="mb-0" data-force-confirm-pages-list></ul>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" data-force-confirm-cancel></button>
+                <button type="button" class="btn btn-danger" data-force-confirm-execute></button>
+            </div>
+        </div>
+    </div>
+</div>
 <script>
     document.querySelectorAll('[data-shortcut-row]').forEach((row) => {
         const action = row.querySelector('select[name$="[action_key]"]');
@@ -83,6 +110,46 @@
         elementId.addEventListener('input', update);
         update();
     });
+    const shortcutForm = document.getElementById('platform-function-key-form');
+    const forceModalElement = document.getElementById('force-propagation-confirm');
+    if (shortcutForm && forceModalElement && window.bootstrap?.Modal) {
+        const forceModal = new bootstrap.Modal(forceModalElement);
+        const forceExecute = forceModalElement.querySelector('[data-force-confirm-execute]');
+        let forceConfirmed = false;
+        forceModalElement.querySelector('#force-propagation-confirm-title').textContent = forceModalElement.dataset.title;
+        forceModalElement.querySelector('[data-force-confirm-intro]').textContent = forceModalElement.dataset.intro;
+        forceModalElement.querySelector('[data-force-confirm-pages-label]').textContent = forceModalElement.dataset.pagesLabel;
+        forceModalElement.querySelector('[data-force-confirm-cancel]').textContent = forceModalElement.dataset.cancel;
+        forceExecute.textContent = forceModalElement.dataset.execute;
+        const pages = JSON.parse(forceModalElement.dataset.pages || '[]');
+        const pagesList = forceModalElement.querySelector('[data-force-confirm-pages-list]');
+        pages.forEach((page) => {
+            const item = document.createElement('li');
+            item.textContent = page;
+            pagesList.append(item);
+        });
+        shortcutForm.addEventListener('submit', (event) => {
+            if (forceConfirmed) return;
+            const forcedKeys = [...shortcutForm.querySelectorAll('[data-force-propagation]:checked')]
+                .map((input) => input.closest('[data-shortcut-row]')?.querySelector('th kbd')?.textContent?.trim())
+                .filter(Boolean);
+            if (!forcedKeys.length) return;
+            event.preventDefault();
+            const keysList = forceModalElement.querySelector('[data-force-confirm-keys]');
+            keysList.replaceChildren();
+            forcedKeys.forEach((key) => {
+                const item = document.createElement('li');
+                item.textContent = key;
+                keysList.append(item);
+            });
+            forceModal.show();
+        });
+        forceExecute.addEventListener('click', () => {
+            forceConfirmed = true;
+            shortcutForm.querySelector('[data-force-confirmation]').value = '1';
+            shortcutForm.requestSubmit();
+        });
+    }
 </script>
 
 <!-- 594028 e-->
