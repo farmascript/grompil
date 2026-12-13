@@ -19,6 +19,8 @@
 
 ## 13 december 2026
 
+- Het analyselabel geeft nu extra ruimte boven de productomschrijving om afsnijden te voorkomen. De detailtitels zijn verkort naar **lot**, **vvd**, **loc.** en **syn.**. Zowel browserafdruk als QZ-directafdruk tonen onder het potnummer een Code 128-barcode; even lange cijferreeksen gebruiken Set C voor een compactere barcode. Geen migratie nodig; versie verhoogd naar `0.18.283`.
+
 - De analyse-registervelden en schermteksten zijn aangevuld in Frans en Duits, zodat de labels de actieve taalcode volgen. De activiteits- en zoutconversie-iconen dragen nu ook `data-bs-title`; daardoor initialiseert de gedeelde footer ze als Bootstrap-tooltips nadat Bootstrap is geladen. Versie verhoogd naar `0.18.282`.
 
 - De analysevelden heten nu **Activiteitsconversie** (lotwaarde uit het analysecertificaat) en **Zoutconversie** (stoichiometrische factor tussen base/actieve vorm en zoutvorm). Beide hebben een tooltip met uitleg en voorbeeld. De activiteitslijst toont biologische, massa- en vloeistofconcentraties; zoutconversie beperkt de eenheid tot `factor`. De zoutfactor staat in deze testversie technisch nog bij de potregistratie; vóór gebruik in berekeningen hoort die naar grondstofniveau te verhuizen. Geen migratie nodig; versie verhoogd naar `0.18.281`.

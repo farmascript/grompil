@@ -364,8 +364,11 @@ Analysis-register labels print at the DYMO LabelWriter 450's 99012 Large
 Address label size (89 × 36 mm). The browser print stylesheet sets that page
 size, removes page margins, and keeps the printed content within an 88.5 ×
 35.5 mm area to avoid browser/driver rounding from advancing a second blank
-label. It provides a compact layout for pot serial,
-chemical name, supplier lot, expiry date and location. The operator selects
+label. The layout includes the pot serial, a compact Code 128 barcode for that
+serial, chemical name, lot, expiry date and location. Label content starts
+lower to prevent the top of long chemical names from being clipped; field labels
+are abbreviated to lot, vvd, loc. and syn. The browser and direct QZ print paths
+use the same information. The operator selects
 the printer and 99012 media in the print dialog, uses 100% scaling and disables
 headers and footers. DYMO lists 99012 as compatible with the LabelWriter 450.
 Standard browser printing still requires the print dialog. Sending jobs

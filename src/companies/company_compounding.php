@@ -173,7 +173,58 @@ $makePdf = static function (array $lines) use ($pdfEscape): string {
     for ($id = 1; $id <= count($objects); $id++) $pdf .= sprintf('%010d 00000 n ', $offsets[$id]) . "\n";
     return $pdf . 'trailer << /Size ' . (count($objects) + 1) . " /Root 1 0 R >>\nstartxref\n" . $xref . "\n%%EOF";
 };
-$makeAnalysisLabelPdf = static function (array $label) use ($pdfEscape): string {
+$code128Runs = static function (string $value): array {
+    static $patterns = [
+        '212222','222122','222221','121223','121322','131222','122213','122312','132212','221213','221312','231212',
+        '112232','122132','122231','113222','123122','123221','223211','221132','221231','213212','223112','312131',
+        '311222','321122','321221','312212','322112','322211','212123','212321','232121','111323','131123','131321',
+        '112313','132113','132311','211313','231113','231311','112133','112331','132131','113123','113321','133121',
+        '313121','211331','231131','213113','213311','213131','311123','311321','331121','312113','312311','332111',
+        '314111','221411','431111','111224','111422','121124','121421','141122','141221','112214','112412','122114',
+        '122411','142112','142211','241211','221114','413111','241112','134111','111242','121142','121241','114212',
+        '124112','124211','411212','421112','421211','212141','214121','412121','111143','111341','131141','114113',
+        '114311','411113','411311','113141','114131','311141','411131','211412','211214','211232','2331112',
+    ];
+    if ($value === '' || preg_match('/^[0-9]+$/D', $value) !== 1) return [];
+    $digits = str_split($value);
+    if (count($digits) >= 2 && count($digits) % 2 === 0) {
+        $codes = [105]; // Code Set C stores two decimal digits in each symbol.
+        for ($index = 0; $index < count($digits); $index += 2) $codes[] = ((int) $digits[$index] * 10) + (int) $digits[$index + 1];
+    } elseif (count($digits) >= 3) {
+        $codes = [104, ord($digits[0]) - 32, 99]; // Keep one leading digit in B, then compact the remaining pairs in C.
+        for ($index = 1; $index < count($digits); $index += 2) $codes[] = ((int) $digits[$index] * 10) + (int) $digits[$index + 1];
+    } else {
+        $codes = [104]; // A one-digit serial uses Code Set B.
+        foreach ($digits as $character) $codes[] = ord($character) - 32;
+    }
+    $checksum = $codes[0];
+    foreach (array_slice($codes, 1) as $index => $code) $checksum += ($index + 1) * $code;
+    $codes[] = $checksum % 103;
+    $codes[] = 106;
+    $runs = [];
+    $isBar = true;
+    foreach ($codes as $code) {
+        foreach (str_split($patterns[$code]) as $width) {
+            $runs[] = ['bar' => $isBar, 'width' => (int) $width];
+            $isBar = !$isBar;
+        }
+    }
+    return $runs;
+};
+$makeAnalysisBarcodeSvg = static function (string $value) use ($code128Runs): string {
+    $runs = $code128Runs($value);
+    if ($runs === []) return '';
+    $quiet = 10;
+    $moduleCount = array_sum(array_column($runs, 'width')) + $quiet;
+    $x = 5;
+    $bars = '';
+    foreach ($runs as $run) {
+        if ($run['bar']) $bars .= '<rect x="' . $x . '" y="0" width="' . $run['width'] . '" height="24"/>';
+        $x += $run['width'];
+    }
+    return '<svg class="analysis-barcode" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' . $moduleCount . ' 24" width="' . number_format($moduleCount * 0.23, 2, '.', '') . 'mm" height="6mm" role="img" aria-label="Barcode analysenummer ' . (int) $value . '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/>' . $bars . '</svg>';
+};
+$makeAnalysisLabelPdf = static function (array $label) use ($pdfEscape, $code128Runs): string {
     $pageWidth = 89 * 72 / 25.4;
     $pageHeight = 36 * 72 / 25.4;
     $commands = [];
@@ -187,20 +238,30 @@ $makeAnalysisLabelPdf = static function (array $label) use ($pdfEscape): string 
     };
     $number = '#' . (int) ($label['serial_number'] ?? 0);
     $material = trim((string) ($label['preferred_name_nl'] ?? ''));
-    $write($number, 22, 78, 23, true);
+    $write($number, 22, 70, 22, true);
     $materialLines = explode("\n", wordwrap($material, 18, "\n", true));
     foreach (array_slice($materialLines, 0, 3) as $index => $line) {
-        $write($line, 86, 90 - (16 * $index), 15, true);
+        $write($line, 104, 78 - (14 * $index), 14, true);
+    }
+    $barcodeRuns = $code128Runs((string) (int) ($label['serial_number'] ?? 0));
+    $barcodeModule = 0.58;
+    $barcodeX = 22 + (5 * $barcodeModule);
+    $barcodeY = 52;
+    $barcodeHeight = 16;
+    $barcodeCursor = $barcodeX;
+    foreach ($barcodeRuns as $run) {
+        if ($run['bar']) $commands[] = sprintf('%.2F %.2F %.2F %.2F re f', $barcodeCursor, $barcodeY, $run['width'] * $barcodeModule, $barcodeHeight);
+        $barcodeCursor += $run['width'] * $barcodeModule;
     }
     $lot = trim((string) ($label['supplier_lot_number'] ?? ''));
     $expiry = trim((string) ($label['expires_on'] ?? ''));
     $location = trim((string) ($label['location_code'] ?? '')) ?: '—';
     $synonyms = trim((string) ($label['synonyms'] ?? ''));
-    $write('Lotnummer: ' . ($lot !== '' ? $lot : '—'), 22, 45, 11.5);
-    $write('Vervaldatum: ' . ($expiry !== '' ? $expiry : '—'), 22, 33, 11.5);
-    $write('Locatiecode: ' . $location, 22, 21, 11.5);
+    $write(fn_t('compounding_label_lot_short') . ': ' . ($lot !== '' ? $lot : '—'), 22, 40, 11.5);
+    $write(fn_t('compounding_label_expiry_short') . ': ' . ($expiry !== '' ? $expiry : '—'), 22, 28, 11.5);
+    $write(fn_t('compounding_label_location_short') . ': ' . $location, 22, 16, 11.5);
     if ($synonyms !== '') {
-        $write(fn_t('compounding_label_synonyms') . ': ' . $synonyms, 22, 9, 11.5, false, $pageWidth - 38);
+        $write(fn_t('compounding_label_synonyms_short') . ': ' . $synonyms, 22, 4, 11.5, false, $pageWidth - 38);
     }
     $content = implode("\n", $commands);
     $objects = [
@@ -503,16 +564,17 @@ if (isset($_GET['label'])) {
         $label = pg_fetch_assoc($labelResult) ?: null;
         if ($label === null) grompil_show_error(404, 22826, fn_t('compounding_pdf_unavailable'), 'Etiket niet beschikbaar');
         header('Content-Type: text/html; charset=utf-8');
-        echo '<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . e(fn_t('compounding_pot_id')) . ' #' . (int) $label['serial_number'] . '</title>'
+        echo '<!doctype html><html lang="' . e(strtolower((string) ($_SESSION['language'] ?? 'NL'))) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . e(fn_t('compounding_pot_id')) . ' #' . (int) $label['serial_number'] . '</title>'
             . '<style>
                 @page{size:89mm 36mm;margin:0}
                 *{box-sizing:border-box}
                 body{font:14px Arial,sans-serif;color:#111;margin:1.5rem;background:#f3f4f6}
                 .print-help{margin:0 0 1rem;color:#374151;font-size:14px}
-                .label{width:89mm;height:36mm;padding:2mm 3mm;background:#fff;border:1px solid #aaa;display:flex;flex-direction:column;gap:1.5mm;overflow:hidden}
-                .label-head{display:grid;grid-template-columns:20mm 1fr;gap:2mm;align-items:start;min-height:12mm}
-                .number{font-size:16pt;line-height:1;font-weight:700;white-space:nowrap}
-                .material{font-size:9pt;line-height:1.08;font-weight:700;overflow-wrap:anywhere;max-height:12mm;overflow:hidden}
+                .label{width:89mm;height:36mm;padding:3mm 3mm 2mm;background:#fff;border:1px solid #aaa;display:flex;flex-direction:column;gap:1mm;overflow:hidden}
+                .label-head{display:grid;grid-template-columns:33mm 1fr;gap:1.5mm;align-items:start;min-height:14mm}
+                .number{font-size:16pt;line-height:1;font-weight:700;white-space:nowrap;display:flex;flex-direction:column;align-items:flex-start;gap:1mm}
+                .analysis-barcode{display:block;width:auto;max-width:31mm;height:6mm;background:#fff}
+                .material{font-size:9pt;line-height:1.08;font-weight:700;overflow-wrap:anywhere;max-height:14mm;overflow:hidden;padding-top:.4mm}
                 .details{display:grid;grid-template-columns:1fr 1fr;gap:1mm 3mm;font-size:7.5pt;line-height:1.1}
                 .detail{min-width:0;overflow-wrap:anywhere}
                 .detail-synonyms{grid-column:1/-1}
@@ -520,15 +582,15 @@ if (isset($_GET['label'])) {
                 @media print{
                     html,body{width:89mm;height:36mm;min-height:0;max-height:36mm;margin:0;padding:0;overflow:hidden!important;background:#fff}
                     .print-help,.print-button,.qz-printing{display:none!important}
-                    .label{position:absolute;inset:0 auto auto 0;width:88.5mm;height:35.5mm;margin:0;border:0;padding:2mm 3mm;break-inside:avoid;page-break-inside:avoid}
+                    .label{position:absolute;inset:0 auto auto 0;width:88.5mm;height:35.5mm;margin:0;border:0;padding:3mm 3mm 2mm;break-inside:avoid;page-break-inside:avoid}
                 }
             </style></head><body>'
             . '<p class="print-help">' . e(fn_t('compounding_label_print_setup')) . '</p>'
-            . '<main class="label" data-qz-analysis-label><header class="label-head"><div class="number">#' . (int) $label['serial_number'] . '</div><div class="material">' . e((string) $label['preferred_name_nl']) . '</div></header>'
-            . '<div class="details"><div class="detail"><strong>' . e(fn_t('compounding_lot')) . ':</strong> ' . e((string) $label['supplier_lot_number']) . '</div>'
-            . '<div class="detail"><strong>' . e(fn_t('compounding_expiry')) . ':</strong> ' . e((string) ($label['expires_on'] ?? '—')) . '</div>'
-            . '<div class="detail"><strong>' . e(fn_t('compounding_location')) . ':</strong> ' . e((string) ($label['location_code'] ?: '—')) . '</div>'
-            . (trim((string) ($label['synonyms'] ?? '')) !== '' ? '<div class="detail detail-synonyms"><strong>' . e(fn_t('compounding_label_synonyms')) . ':</strong> ' . e((string) $label['synonyms']) . '</div>' : '')
+            . '<main class="label" data-qz-analysis-label><header class="label-head"><div class="number">#' . (int) $label['serial_number'] . $makeAnalysisBarcodeSvg((string) (int) $label['serial_number']) . '</div><div class="material">' . e((string) $label['preferred_name_nl']) . '</div></header>'
+            . '<div class="details"><div class="detail"><strong>' . e(fn_t('compounding_label_lot_short')) . ':</strong> ' . e((string) $label['supplier_lot_number']) . '</div>'
+            . '<div class="detail"><strong>' . e(fn_t('compounding_label_expiry_short')) . ':</strong> ' . e((string) ($label['expires_on'] ?? '—')) . '</div>'
+            . '<div class="detail"><strong>' . e(fn_t('compounding_label_location_short')) . ':</strong> ' . e((string) ($label['location_code'] ?: '—')) . '</div>'
+            . (trim((string) ($label['synonyms'] ?? '')) !== '' ? '<div class="detail detail-synonyms"><strong>' . e(fn_t('compounding_label_synonyms_short')) . ':</strong> ' . e((string) $label['synonyms']) . '</div>' : '')
             . '</div></main>'
             . '<button class="print-button" type="button" data-qz-print="analysis_label" data-pdf-base64="' . e(base64_encode($makeAnalysisLabelPdf($label))) . '">' . e(fn_t('qz_print_label_direct')) . '</button>'
             . '<button class="print-button" type="button" onclick="window.print()">' . e(fn_t('compounding_print_label')) . '</button>'
