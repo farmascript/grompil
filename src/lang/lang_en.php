@@ -1517,6 +1517,7 @@ $arrSubst = array (
   'compounding_semi_title' => 'Semi-finished products',
   'compounding_semi_intro' => 'Manage semi-finished products used only as protocol components.',
   'compounding_slug_name' => 'Name / slug',
+  'compounding_unit_pieces' => 'pieces',
   'company_house_specialties_title' => 'House specialties',
   'company_house_specialties_intro' => 'Manage house specialties with CNK, stock and stock movements.',
   'compounding_preparations' => 'Preparations',

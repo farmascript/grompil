@@ -1517,6 +1517,7 @@ $arrSubst = array (
   'compounding_semi_title' => 'Halffabricaten',
   'compounding_semi_intro' => 'Beheer halffabricaten die alleen als protocolcomponent worden gebruikt.',
   'compounding_slug_name' => 'Naam / slug',
+  'compounding_unit_pieces' => 'stuks',
   'company_house_specialties_title' => 'Huisspecialiteiten',
   'company_house_specialties_intro' => 'Beheer huisspecialiteiten met CNK, voorraad en voorraadbewegingen.',
   'compounding_preparations' => 'Bereidingen',

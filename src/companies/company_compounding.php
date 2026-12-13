@@ -1633,7 +1633,8 @@ $materialsWidget = static function (string $idPrefix, string $name, string $hidd
 $unitSelect = static function (string $id, string $name, string $selected = '', bool $required = false) use ($unitValues): string {
     $html = '<select class="form-select compounding-unit-select" id="' . e($id) . '" name="' . e($name) . '" aria-label="' . e(fn_t('compounding_unit')) . '"' . ($required ? ' required' : '') . '><option value="">—</option>';
     foreach ($unitValues as $unit) {
-        $html .= '<option value="' . e($unit) . '"' . ($selected === $unit ? ' selected' : '') . '>' . e($unit) . '</option>';
+        $unitKeyAttribute = $unit === fn_t('compounding_unit_pieces') ? ' data-unit-key="compounding_unit_pieces"' : '';
+        $html .= '<option value="' . e($unit) . '"' . $unitKeyAttribute . ($selected === $unit ? ' selected' : '') . '>' . e($unit) . '</option>';
     }
     return $html . '</select>';
 };
@@ -1948,6 +1949,8 @@ $content .= '</main><style>
   ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
   const chemicalResultsPerPage = ' . $chemicalResultsPerPage . ';
   const unitOptions = ' . json_encode($unitValues, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
+  const galenicFormSelect=document.getElementById("galenic-form"), galenicUnitSelect=document.getElementById("galenic-unit");
+  if(galenicFormSelect&&galenicUnitSelect){const selectPiecesUnit=()=>{if(galenicFormSelect.value==="01"){const option=Array.from(galenicUnitSelect.options).find(item=>item.dataset.unitKey==="compounding_unit_pieces");if(option)galenicUnitSelect.value=option.value;}};galenicFormSelect.addEventListener("change",selectPiecesUnit);selectPiecesUnit();}
   const escapeHtml = value => String(value).replace(/[&<>"]/g, character => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[character])).replaceAll(String.fromCharCode(39), "&#39;");
   const unitSelectMarkup = (id, name, selected = "") => `<select id="${id}" class="form-select compounding-unit-select" name="${name}" aria-label="${escapeHtml(labels.unit)}"><option value="">—</option>${unitOptions.map(unit => `<option value="${escapeHtml(unit)}"${unit === selected ? " selected" : ""}>${escapeHtml(unit)}</option>`).join("")}</select>`;
   document.querySelectorAll("#protocol [data-weighing-list]").forEach(list => {

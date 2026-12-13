@@ -1584,6 +1584,7 @@ $arrSubst = array (
   'compounding_semi_title' => 'Halbfertigerzeugnisse',
   'compounding_semi_intro' => 'Halbfertigerzeugnisse verwalten, die nur im Protokoll verwendet werden.',
   'compounding_slug_name' => 'Name / Kennung',
+  'compounding_unit_pieces' => 'Stück',
   'company_house_specialties_title' => 'Hauspräparate',
   'company_house_specialties_intro' => 'Hauspräparate mit CNK und Lagerbestand verwalten.',
   'you' => 'Sie',
