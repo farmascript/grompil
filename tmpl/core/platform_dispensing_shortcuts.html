@@ -112,8 +112,7 @@
     });
     const shortcutForm = document.getElementById('platform-function-key-form');
     const forceModalElement = document.getElementById('force-propagation-confirm');
-    if (shortcutForm && forceModalElement && window.bootstrap?.Modal) {
-        const forceModal = new bootstrap.Modal(forceModalElement);
+    if (shortcutForm && forceModalElement) {
         const forceExecute = forceModalElement.querySelector('[data-force-confirm-execute]');
         let forceConfirmed = false;
         forceModalElement.querySelector('#force-propagation-confirm-title').textContent = forceModalElement.dataset.title;
@@ -142,7 +141,16 @@
                 item.textContent = key;
                 keysList.append(item);
             });
-            forceModal.show();
+            if (window.bootstrap?.Modal) {
+                window.bootstrap.Modal.getOrCreateInstance(forceModalElement).show();
+            } else {
+                const summary = `${forceModalElement.dataset.intro}\n${forcedKeys.join(', ')}\n${pages.join(', ')}`;
+                if (window.confirm(summary)) {
+                    forceConfirmed = true;
+                    shortcutForm.querySelector('[data-force-confirmation]').value = '1';
+                    shortcutForm.requestSubmit();
+                }
+            }
         });
         forceExecute.addEventListener('click', () => {
             forceConfirmed = true;

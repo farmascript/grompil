@@ -19,6 +19,8 @@
 
 ## 13 december 2026
 
+- De Forced-bevestiging werd niet geïnitialiseerd doordat de inline editorcode eerder draaide dan Bootstrap. De submitlistener wordt nu altijd vooraf ingesteld en haalt de Bootstrap-modal pas op bij submit; zonder Bootstrap is er een browserbevestiging als terugval. De server vereist nog steeds een bevestigingstoken voor Forced. Versie verhoogd naar `0.18.277`.
+
 - De functietoetsinstellingen hebben nu naast **Propageren** de optie **Forced**. Na bevestiging overschrijft die dezelfde toets op alle geregistreerde pagina’s, ook bestaande toewijzingen; bij company-instellingen gebeurt dit binnen de company en kan **Platforminstelling overnemen** bestaande overrides wissen. De bevestiging vermeldt de toetsen en pagina’s. Geen databasemigratie nodig; versie verhoogd naar `0.18.276`.
 
 - Naast **Propageren** is **Forced** toegevoegd aan platform- en bedrijfsbeheer voor functietoetsen. Het overschrijft dezelfde toets op alle geregistreerde pagina’s (of binnen de actieve company) en vraagt eerst bevestiging met de betrokken toetsen en pagina’s. Bij de bedrijfsoptie **Platforminstelling overnemen** verwijdert Forced bestaande overrides. Geen databasemigratie nodig; versie verhoogd naar `0.18.275`.
