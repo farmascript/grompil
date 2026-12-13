@@ -19,6 +19,8 @@
 
 ## 13 december 2026
 
+- De dd_varia-lijst `compounding_conversion_units` is toegevoegd met vijf categorieën en 23 meertalige conversie-eenheden, waaronder `mg/g`, `mcg/g`, `IE/mg`, `IE/g`, `% (m/v)`, `g/ml` en `mmol/l`. De eenheden kunnen via dd_varia uitgebreid of aangepast worden. Dit is alleen de beheerde keuzelijst; automatische berekeningen blijven buiten deze wijziging. Voer `migrations/20261213_110354_compounding_conversion_units.sql` uit; versie verhoogd naar `0.18.279`.
+
 - De Forced-bevestiging faalde doordat de JSON-lijst met pagina’s dubbel HTML-gecodeerd was. Daardoor stopte JavaScript vóór het koppelen van de submitlistener. De lijst wordt nu één keer gecodeerd in het HTML-attribuut. Versie verhoogd naar `0.18.278`.
 
 - De Forced-bevestiging werd niet geïnitialiseerd doordat de inline editorcode eerder draaide dan Bootstrap. De submitlistener wordt nu altijd vooraf ingesteld en haalt de Bootstrap-modal pas op bij submit; zonder Bootstrap is er een browserbevestiging als terugval. De server vereist nog steeds een bevestigingstoken voor Forced. Versie verhoogd naar `0.18.277`.
