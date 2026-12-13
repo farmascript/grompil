@@ -379,6 +379,14 @@ Standard browser printing still requires the print dialog. Sending jobs
 silently requires a managed kiosk-printing setup or a locally installed print
 bridge/driver; the application does not currently include such a local agent.
 
+Printer-specific analysis-label geometry is stored as data profiles under
+`tmpl/labels/analysis/`. `default.json` selects the active profile, currently
+`dymo_450_99012.json`; dimensions, safe margins, text positions and barcode
+size are configured there rather than embedded in the company page. A different
+printer or label stock can get a separate profile without changing the general
+page code. Automatic selection of a layout based on the locally selected QZ
+printer is not yet configured.
+
 In the protocol table, quantity inputs are about half their former width and
 unit selectors stay compact but wide enough to show short codes such as `mg`,
 `gr`, `ml` and `IE`. Actual-weight inputs have extra room for decimal digits.

@@ -1,0 +1,49 @@
+{
+  "profile": "dymo_labelwriter_450_99012",
+  "printer": "DYMO LabelWriter 450",
+  "media": "99012",
+  "width_mm": 89,
+  "height_mm": 36,
+  "print_width_mm": 88.5,
+  "print_height_mm": 35.5,
+  "safe_padding_mm": {
+    "top": 1.5,
+    "right": 2,
+    "bottom": 1,
+    "left": 5.5
+  },
+  "header": {
+    "number_column_mm": 12,
+    "gap_mm": 1,
+    "min_height_mm": 7,
+    "number_font_pt": 14,
+    "number_x_mm": 5.5,
+    "number_baseline_from_top_mm": 4.2,
+    "description_x_mm": 19,
+    "description_font_pt": 11,
+    "description_baseline_from_top_mm": 4.5,
+    "description_line_height": 1.05,
+    "description_max_height_mm": 8
+  },
+  "label_gap_mm": 0.7,
+  "details": {
+    "x_mm": 5.5,
+    "font_pt": 10.5,
+    "gap_mm": 0.6,
+    "line_height": 1.05,
+    "baselines_from_top_mm": [10.1, 14, 17.9, 21.8],
+    "synonyms_font_pt": 9.5,
+    "synonyms_baseline_from_top_mm": 31.7,
+    "synonyms_max_height_mm": 5,
+    "body_min_height_mm": 19
+  },
+  "barcode": {
+    "x_mm": 57.5,
+    "top_mm": 10,
+    "max_width_mm": 27,
+    "module_mm": 0.36,
+    "height_mm": 10,
+    "html_column_mm": 30,
+    "html_shift_right_mm": 1.5
+  }
+}

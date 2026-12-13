@@ -211,7 +211,17 @@ $code128Runs = static function (string $value): array {
     }
     return $runs;
 };
-$makeAnalysisBarcodeSvg = static function (string $value) use ($code128Runs): string {
+$analysisLabelProfileRoot = dirname(__DIR__, 2) . '/tmpl/labels/analysis/';
+$analysisLabelDefault = json_decode((string) file_get_contents($analysisLabelProfileRoot . 'default.json'), true);
+$analysisLabelProfile = is_array($analysisLabelDefault) ? (string) ($analysisLabelDefault['profile'] ?? '') : '';
+$analysisLabelLayout = preg_match('/^[a-z0-9_-]+$/D', $analysisLabelProfile) === 1
+    ? json_decode((string) file_get_contents($analysisLabelProfileRoot . $analysisLabelProfile . '.json'), true)
+    : null;
+if (!is_array($analysisLabelLayout)) {
+    throw new RuntimeException('Analysis label layout profile is unavailable.');
+}
+$labelMmToPt = static fn(float $value): float => $value * 72 / 25.4;
+$makeAnalysisBarcodeSvg = static function (string $value) use ($code128Runs, $analysisLabelLayout): string {
     $runs = $code128Runs($value);
     if ($runs === []) return '';
     $quiet = 10;
@@ -222,15 +232,19 @@ $makeAnalysisBarcodeSvg = static function (string $value) use ($code128Runs): st
         if ($run['bar']) $bars .= '<rect x="' . $x . '" y="0" width="' . $run['width'] . '" height="24"/>';
         $x += $run['width'];
     }
-    return '<svg class="analysis-barcode" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' . $moduleCount . ' 24" width="' . number_format($moduleCount * 0.36, 2, '.', '') . 'mm" height="8.5mm" role="img" aria-label="Barcode analysenummer ' . (int) $value . '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/>' . $bars . '</svg>';
+    $moduleMm = (float) ($analysisLabelLayout['barcode']['module_mm'] ?? 0.36);
+    $maxWidthMm = (float) ($analysisLabelLayout['barcode']['max_width_mm'] ?? 27);
+    $scale = min($moduleMm, $maxWidthMm / $moduleCount);
+    $heightMm = (float) ($analysisLabelLayout['barcode']['height_mm'] ?? 10);
+    return '<svg class="analysis-barcode" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' . $moduleCount . ' 24" width="' . number_format($moduleCount * $scale, 2, '.', '') . 'mm" height="' . number_format($heightMm, 2, '.', '') . 'mm" role="img" aria-label="Barcode analysenummer ' . (int) $value . '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/>' . $bars . '</svg>';
 };
 $formatLabelQuantity = static function (mixed $value): string {
     if (!is_numeric($value)) return '';
     return rtrim(rtrim(number_format((float) $value, 3, '.', ''), '0'), '.');
 };
-$makeAnalysisLabelPdf = static function (array $label) use ($pdfEscape, $code128Runs, $formatLabelQuantity): string {
-    $pageWidth = 89 * 72 / 25.4;
-    $pageHeight = 36 * 72 / 25.4;
+$makeAnalysisLabelPdf = static function (array $label) use ($pdfEscape, $code128Runs, $formatLabelQuantity, $analysisLabelLayout, $labelMmToPt): string {
+    $pageWidth = $labelMmToPt((float) ($analysisLabelLayout['width_mm'] ?? 89));
+    $pageHeight = $labelMmToPt((float) ($analysisLabelLayout['height_mm'] ?? 36));
     $commands = [];
     $write = static function (string $value, float $x, float $y, float $size, bool $bold = false, ?float $maxWidth = null) use (&$commands, $pdfEscape): void {
         $encoded = iconv('UTF-8', 'Windows-1252//TRANSLIT', $value);
@@ -242,15 +256,22 @@ $makeAnalysisLabelPdf = static function (array $label) use ($pdfEscape, $code128
     };
     $number = '#' . (int) ($label['serial_number'] ?? 0);
     $material = trim((string) ($label['preferred_name_nl'] ?? ''));
-    $write($number, 8, 91, 14, true);
+    $header = $analysisLabelLayout['header'] ?? [];
+    $details = $analysisLabelLayout['details'] ?? [];
+    $barcode = $analysisLabelLayout['barcode'] ?? [];
+    $topBaseline = static fn(float $topMm): float => $pageHeight - $labelMmToPt($topMm);
+    $write($number, $labelMmToPt((float) ($header['number_x_mm'] ?? 5.5)), $topBaseline((float) ($header['number_baseline_from_top_mm'] ?? 4.2)), (float) ($header['number_font_pt'] ?? 14), true);
     // Keep the description on one line whenever it fits; a fixed character
     // wrap wasted available width on label names that fit on a single line.
-    $write($material, 46, 90, 11, true, $pageWidth - 54);
+    $descriptionX = $labelMmToPt((float) ($header['description_x_mm'] ?? 19));
+    $write($material, $descriptionX, $topBaseline((float) ($header['description_baseline_from_top_mm'] ?? 4.5)), (float) ($header['description_font_pt'] ?? 11), true, $pageWidth - $descriptionX - $labelMmToPt((float) (($analysisLabelLayout['safe_padding_mm']['right'] ?? 2) + 1)));
     $barcodeRuns = $code128Runs((string) (int) ($label['serial_number'] ?? 0));
-    $barcodeModule = 0.9;
-    $barcodeX = 154 + (5 * $barcodeModule);
-    $barcodeY = 42;
-    $barcodeHeight = 30;
+    $barcodeQuietModules = 10;
+    $barcodeModule = $labelMmToPt((float) ($barcode['module_mm'] ?? 0.36));
+    $barcodeModule = min($barcodeModule, $labelMmToPt((float) ($barcode['max_width_mm'] ?? 27)) / max(1, array_sum(array_column($barcodeRuns, 'width')) + $barcodeQuietModules));
+    $barcodeX = $labelMmToPt((float) ($barcode['x_mm'] ?? 56)) + (5 * $barcodeModule);
+    $barcodeHeight = $labelMmToPt((float) ($barcode['height_mm'] ?? 10));
+    $barcodeY = $pageHeight - $labelMmToPt((float) ($barcode['top_mm'] ?? 10)) - $barcodeHeight;
     $barcodeCursor = $barcodeX;
     foreach ($barcodeRuns as $run) {
         if ($run['bar']) $commands[] = sprintf('%.2F %.2F %.2F %.2F re f', $barcodeCursor, $barcodeY, $run['width'] * $barcodeModule, $barcodeHeight);
@@ -262,12 +283,15 @@ $makeAnalysisLabelPdf = static function (array $label) use ($pdfEscape, $code128
     $synonyms = trim((string) ($label['synonyms'] ?? ''));
     $activity = $formatLabelQuantity($label['activity_value'] ?? null);
     $activityText = $activity !== '' ? $activity . ' ' . trim((string) ($label['activity_unit'] ?? '')) : '';
-    $write(fn_t('compounding_label_lot_short') . ': ' . ($lot !== '' ? $lot : '—'), 8, 74, 10.5);
-    $write(fn_t('compounding_label_expiry_short') . ': ' . ($expiry !== '' ? $expiry : '—'), 8, 63, 10.5);
-    $write(fn_t('compounding_label_location_short') . ': ' . $location, 8, 52, 10.5);
-    if ($activityText !== '') $write(fn_t('compounding_label_activity_short') . ': ' . $activityText, 8, 41, 10.5);
+    $detailX = $labelMmToPt((float) ($details['x_mm'] ?? 5.5));
+    $detailBaselines = $details['baselines_from_top_mm'] ?? [10.1, 14, 17.9, 21.8];
+    $detailSize = (float) ($details['font_pt'] ?? 10.5);
+    $write(fn_t('compounding_label_lot_short') . ': ' . ($lot !== '' ? $lot : '—'), $detailX, $topBaseline((float) ($detailBaselines[0] ?? 10.1)), $detailSize);
+    $write(fn_t('compounding_label_expiry_short') . ': ' . ($expiry !== '' ? $expiry : '—'), $detailX, $topBaseline((float) ($detailBaselines[1] ?? 14)), $detailSize);
+    $write(fn_t('compounding_label_location_short') . ': ' . $location, $detailX, $topBaseline((float) ($detailBaselines[2] ?? 17.9)), $detailSize);
+    if ($activityText !== '') $write(fn_t('compounding_label_activity_short') . ': ' . $activityText, $detailX, $topBaseline((float) ($detailBaselines[3] ?? 21.8)), $detailSize);
     if ($synonyms !== '') {
-        $write(fn_t('compounding_label_synonyms_short') . ': ' . $synonyms, 8, 15, 9.5, false, $pageWidth - 16);
+        $write(fn_t('compounding_label_synonyms_short') . ': ' . $synonyms, $detailX, $topBaseline((float) ($details['synonyms_baseline_from_top_mm'] ?? 31.7)), (float) ($details['synonyms_font_pt'] ?? 9.5), false, $pageWidth - $detailX - $labelMmToPt((float) (($analysisLabelLayout['safe_padding_mm']['right'] ?? 2) + 1)));
     }
     $content = implode("\n", $commands);
     $objects = [
@@ -570,27 +594,41 @@ if (isset($_GET['label'])) {
              WHERE pot.company_id=$1 AND pot.serial_number=$2', [$companyId, $serial ?: 0]);
         $label = pg_fetch_assoc($labelResult) ?: null;
         if ($label === null) grompil_show_error(404, 22826, fn_t('compounding_pdf_unavailable'), 'Etiket niet beschikbaar');
+        $labelPadding = $analysisLabelLayout['safe_padding_mm'] ?? [];
+        $labelWidthMm = (float) ($analysisLabelLayout['width_mm'] ?? 89);
+        $labelHeightMm = (float) ($analysisLabelLayout['height_mm'] ?? 36);
+        $labelNumberColumnMm = (float) ($analysisLabelLayout['header']['number_column_mm'] ?? 12);
+        $labelNumberFontPt = (float) ($analysisLabelLayout['header']['number_font_pt'] ?? 14);
+        $labelDescriptionFontPt = (float) ($analysisLabelLayout['header']['description_font_pt'] ?? 11);
+        $labelBarcodeMaxWidthMm = (float) ($analysisLabelLayout['barcode']['max_width_mm'] ?? 27);
+        $labelBarcodeHeightMm = (float) ($analysisLabelLayout['barcode']['height_mm'] ?? 10);
+        $labelBarcodeColumnMm = (float) ($analysisLabelLayout['barcode']['html_column_mm'] ?? 30);
+        $labelBarcodeHtmlShiftMm = (float) ($analysisLabelLayout['barcode']['html_shift_right_mm'] ?? 1.5);
+        $labelPrintWidthMm = (float) ($analysisLabelLayout['print_width_mm'] ?? ($labelWidthMm - 0.5));
+        $labelPrintHeightMm = (float) ($analysisLabelLayout['print_height_mm'] ?? ($labelHeightMm - 0.5));
+        $labelHeader = $analysisLabelLayout['header'] ?? [];
+        $labelDetails = $analysisLabelLayout['details'] ?? [];
         header('Content-Type: text/html; charset=utf-8');
         echo '<!doctype html><html lang="' . e(strtolower((string) ($_SESSION['language'] ?? 'NL'))) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . e(fn_t('compounding_pot_id')) . ' #' . (int) $label['serial_number'] . '</title>'
             . '<style>
-                @page{size:89mm 36mm;margin:0}
+                @page{size:' . number_format($labelWidthMm, 2, '.', '') . 'mm ' . number_format($labelHeightMm, 2, '.', '') . 'mm;margin:0}
                 *{box-sizing:border-box}
                 body{font:14px Arial,sans-serif;color:#111;margin:1.5rem;background:#f3f4f6}
                 .print-help{margin:0 0 1rem;color:#374151;font-size:14px}
-                .label{width:89mm;height:36mm;padding:1.5mm 2mm 1mm;background:#fff;border:1px solid #aaa;display:flex;flex-direction:column;gap:.7mm;overflow:hidden}
-                .label-head{display:grid;grid-template-columns:14mm minmax(0,1fr);gap:1mm;align-items:start;min-height:7mm}
-                .number{font-size:14pt;line-height:1;font-weight:700;white-space:nowrap}
-                .material{font-size:10pt;line-height:1.05;font-weight:700;overflow-wrap:anywhere;max-height:8mm;overflow:hidden}
-                .label-body{display:grid;grid-template-columns:minmax(0,1fr) 30mm;gap:1mm;align-items:center;min-height:19mm}
-                .details{display:flex;flex-direction:column;gap:.6mm;font-size:7.5pt;line-height:1.05;min-width:0}
+                .label{width:' . number_format($labelWidthMm, 2, '.', '') . 'mm;height:' . number_format($labelHeightMm, 2, '.', '') . 'mm;padding:' . number_format((float) ($labelPadding['top'] ?? 1.5), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['right'] ?? 2), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['bottom'] ?? 1), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['left'] ?? 5.5), 2, '.', '') . 'mm;background:#fff;border:1px solid #aaa;display:flex;flex-direction:column;gap:' . number_format((float) ($analysisLabelLayout['label_gap_mm'] ?? 0.7), 2, '.', '') . 'mm;overflow:hidden}
+                .label-head{display:grid;grid-template-columns:' . number_format($labelNumberColumnMm, 2, '.', '') . 'mm minmax(0,1fr);gap:' . number_format((float) ($labelHeader['gap_mm'] ?? 1), 2, '.', '') . 'mm;align-items:start;min-height:' . number_format((float) ($labelHeader['min_height_mm'] ?? 7), 2, '.', '') . 'mm}
+                .number{font-size:' . number_format($labelNumberFontPt, 2, '.', '') . 'pt;line-height:1;font-weight:700;white-space:nowrap}
+                .material{font-size:' . number_format($labelDescriptionFontPt, 2, '.', '') . 'pt;line-height:' . number_format((float) ($labelHeader['description_line_height'] ?? 1.05), 2, '.', '') . ';font-weight:700;overflow-wrap:anywhere;max-height:' . number_format((float) ($labelHeader['description_max_height_mm'] ?? 8), 2, '.', '') . 'mm;overflow:hidden}
+                .label-body{display:grid;grid-template-columns:minmax(0,1fr) ' . number_format($labelBarcodeColumnMm, 2, '.', '') . 'mm;gap:' . number_format((float) ($labelHeader['gap_mm'] ?? 1), 2, '.', '') . 'mm;align-items:center;min-height:' . number_format((float) ($labelDetails['body_min_height_mm'] ?? 19), 2, '.', '') . 'mm}
+                .details{display:flex;flex-direction:column;gap:' . number_format((float) ($labelDetails['gap_mm'] ?? 0.6), 2, '.', '') . 'mm;font-size:' . number_format((float) ($labelDetails['font_pt'] ?? 10.5), 2, '.', '') . 'pt;line-height:' . number_format((float) ($labelDetails['line_height'] ?? 1.05), 2, '.', '') . ';min-width:0}
                 .detail{min-width:0;overflow-wrap:anywhere}
-                .detail-synonyms{max-height:5mm;overflow:hidden}
-                .analysis-barcode{display:block;width:auto;max-width:29mm;height:10mm;background:#fff;justify-self:end}
+                .detail-synonyms{max-height:' . number_format((float) ($labelDetails['synonyms_max_height_mm'] ?? 5), 2, '.', '') . 'mm;overflow:hidden}
+                .analysis-barcode{display:block;width:auto;max-width:' . number_format($labelBarcodeMaxWidthMm, 2, '.', '') . 'mm;height:' . number_format($labelBarcodeHeightMm, 2, '.', '') . 'mm;background:#fff;justify-self:end;transform:translateX(' . number_format($labelBarcodeHtmlShiftMm, 2, '.', '') . 'mm)}
                 .detail strong{font-weight:700}
                 @media print{
-                    html,body{width:89mm;height:36mm;min-height:0;max-height:36mm;margin:0;padding:0;overflow:hidden!important;background:#fff}
+                    html,body{width:' . number_format($labelWidthMm, 2, '.', '') . 'mm;height:' . number_format($labelHeightMm, 2, '.', '') . 'mm;min-height:0;max-height:' . number_format($labelHeightMm, 2, '.', '') . 'mm;margin:0;padding:0;overflow:hidden!important;background:#fff}
                     .print-help,.print-button,.qz-printing{display:none!important}
-                    .label{position:absolute;inset:0 auto auto 0;width:88.5mm;height:35.5mm;margin:0;border:0;padding:1.5mm 2mm 1mm;break-inside:avoid;page-break-inside:avoid}
+                    .label{position:absolute;inset:0 auto auto 0;width:' . number_format($labelPrintWidthMm, 2, '.', '') . 'mm;height:' . number_format($labelPrintHeightMm, 2, '.', '') . 'mm;margin:0;border:0;padding:' . number_format((float) ($labelPadding['top'] ?? 1.5), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['right'] ?? 2), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['bottom'] ?? 1), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['left'] ?? 5.5), 2, '.', '') . 'mm;break-inside:avoid;page-break-inside:avoid}
                 }
             </style></head><body>'
             . '<p class="print-help">' . e(fn_t('compounding_label_print_setup')) . '</p>'

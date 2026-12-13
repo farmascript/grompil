@@ -19,6 +19,8 @@
 
 ## 13 december 2026
 
+- De DYMO-afdruk stond links nog te dicht bij de niet-bedrukbare rand. De hele labelinhoud is enkele millimeters naar rechts verschoven. Printerspecifieke afmetingen, marges, barcode- en tekstposities staan nu in `tmpl/labels/analysis/dymo_450_99012.json`; `default.json` kiest het actieve profiel. Een ander printer- of mediaformaat kan zo een eigen profielbestand krijgen zonder de algemene paginacode aan te passen. De huidige printerkeuze koppelt nog niet automatisch een andere QZ-printer aan een ander profiel. Geen migratie nodig; versie verhoogd naar `0.18.285`.
+
 - Het analyselabel heeft nu een grotere barcode rechts van de lot-, vervaldatum-, locatie- en eventueel activiteitsregels. Activiteitsconversie verschijnt alleen als er een waarde is geregistreerd. De bovenmarge is kleiner en synoniemen staan hoger. De omschrijving krijgt bijna de hele bovenregel; de PDF forceert geen afbreking meer na een vaste tekenlengte. Browser- en QZ-afdruk gebruiken dezelfde gegevens. Geen migratie nodig; versie verhoogd naar `0.18.284`.
 
 - Het analyselabel geeft nu extra ruimte boven de productomschrijving om afsnijden te voorkomen. De detailtitels zijn verkort naar **lot**, **vvd**, **loc.** en **syn.**. Zowel browserafdruk als QZ-directafdruk tonen onder het potnummer een Code 128-barcode; even lange cijferreeksen gebruiken Set C voor een compactere barcode. Geen migratie nodig; versie verhoogd naar `0.18.283`.
