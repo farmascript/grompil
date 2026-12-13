@@ -231,18 +231,18 @@ if (!is_array($analysisLabelLayout)) {
         'safe_padding_mm' => ['top' => 1.5, 'right' => 2, 'bottom' => 1, 'left' => 10],
         'header' => [
             'number_column_mm' => 12, 'gap_mm' => 1, 'min_height_mm' => 7, 'number_font_pt' => 14,
-            'number_x_mm' => 10, 'number_baseline_from_top_mm' => 7.4, 'description_x_mm' => 23.5,
-            'description_font_pt' => 11, 'description_baseline_from_top_mm' => 7.7, 'html_top_shift_mm' => 3.2,
+            'number_x_mm' => 10, 'number_baseline_from_top_mm' => 5.4, 'description_x_mm' => 23.5,
+            'description_font_pt' => 11, 'description_baseline_from_top_mm' => 5.7, 'html_top_shift_mm' => 1.2,
             'description_line_height' => 1.05, 'description_max_height_mm' => 8,
         ],
         'label_gap_mm' => 0.7,
         'details' => [
             'x_mm' => 10, 'font_pt' => 10.5, 'gap_mm' => 0.6, 'line_height' => 1.05,
-            'baselines_from_top_mm' => [10.1, 14, 17.9, 21.8], 'synonyms_font_pt' => 9.5,
-            'synonyms_baseline_from_top_mm' => 31.7, 'synonyms_max_height_mm' => 5, 'body_min_height_mm' => 19,
+            'baselines_from_top_mm' => [8.1, 12, 15.9, 19.8], 'synonyms_font_pt' => 9.5,
+            'synonyms_baseline_from_top_mm' => 29.7, 'synonyms_max_height_mm' => 5, 'body_min_height_mm' => 19,
         ],
         'barcode' => [
-            'x_mm' => 61, 'top_mm' => 10, 'max_width_mm' => 25, 'module_mm' => 0.36,
+            'x_mm' => 61, 'top_mm' => 8, 'max_width_mm' => 25, 'module_mm' => 0.36,
             'height_mm' => 10, 'html_column_mm' => 30, 'html_shift_right_mm' => 1.5,
         ],
     ];
