@@ -107,6 +107,58 @@ Keep these concepts distinct:
 6. **Dispense/history record:** the completed supply to the patient, linked to
    the preparation instance and its prescription number.
 
+### Additional company preparation and product types
+
+The company needs entry and lookup paths for three related but distinct
+records. They must not be collapsed into one stock model:
+
+1. **Stock preparations:** batches prepared in advance for later dispensing.
+   They have a company-scoped slug/name and sequential `V1`, `V2`, ... code,
+   a produced quantity and unit, and the preparation audit data (creator,
+   protocol, valorization, production date and expiry date). They are not tied
+   to a patient or prescriber. In dispensing, looking up the V-code asks for a
+   quantity and deducts it from that batch; the batch remains available until
+   its quantity reaches zero. Keep active and depleted batch histories
+   separately accessible.
+2. **Semi-finished preparations:** reusable company-specific protocol
+   components. They are searchable in the protocol ingredient picker and can
+   be added to a magistral or stock-preparation protocol. They have no stock
+   balance or consumption tracking and cannot be selected as separately
+   dispensed products. A semi-finished component is protocol-only and must not
+   be inserted into the exact copy of the prescription. Preserve the existing
+   distinction between prescribed and protocol-only lines (`is_prescribed`).
+3. **House specialties:** company-made products that are not components of
+   magistral preparations. They are searchable alongside ordinary specialties
+   in the dispensing product lookup, carry a seven-digit CNK beginning with
+   `09`, and use the owning pharmacy as supplier. They use the normal company
+   product stock ledger and stock-management workflow.
+
+These additions must leave the existing individual, patient-linked
+preparation flow unchanged. Existing company product stock movements should
+be reused for house specialties; stock-preparation batch balances remain
+separate because dispensing them is quantity-based and tied to a specific
+preparation batch. Confirm a concurrency-safe deduction for both stock paths
+before deployment.
+
+#### Screen implementation status (13 December 2026)
+
+Separate entry/history routes are present for stock preparations
+(`company-compounding-stock.php`), semi-finished preparations
+(`company-compounding-semi-finished.php`), and house specialties
+(`company-house-specialties.php`). The first two reuse the existing preparation
+protocol and audit workflow while fixing the preparation type and omitting
+patient/prescriber fields. House specialties reuse company product management;
+that route only accepts and lists CNKs beginning with `09`, uses the pharmacy
+as supplier, and exposes the existing stock movement ledger.
+
+This screen slice does not yet implement the remaining stock-preparation batch
+balance, expiry/production date fields, separate available/depleted history,
+quantity deduction from dispensing, or semi-finished selection as a protocol
+component. Those require schema and dispensing-flow work before the full
+requirements above are met. House specialties also still need to be added to
+the dispensing product search so dispensing decrements their existing stock
+ledger automatically.
+
 ### Caregiver identity, contacts and addresses
 
 The caregiver registry is a prerequisite for prescription and preparation

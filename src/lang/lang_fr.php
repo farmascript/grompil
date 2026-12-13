@@ -1579,5 +1579,12 @@ $arrSubst = array (
   'qz_printer_found' => 'imprimantes trouvées',
   'qz_print_receipt_direct' => 'Imprimer le ticket directement',
   'qz_print_label_direct' => 'Imprimer directement',
+  'compounding_stock_title' => 'Préparations en stock',
+  'compounding_stock_intro' => 'Créer des préparations en stock et consulter leur historique par lot.',
+  'compounding_semi_title' => 'Produits semi-finis',
+  'compounding_semi_intro' => 'Gérer les produits semi-finis utilisés uniquement dans le protocole.',
+  'compounding_slug_name' => 'Nom / identifiant',
+  'company_house_specialties_title' => 'Spécialités maison',
+  'company_house_specialties_intro' => 'Gérer les spécialités maison avec leur CNK et leur stock.',
   'you' => 'Vous',
 );

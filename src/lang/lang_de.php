@@ -1579,5 +1579,12 @@ $arrSubst = array (
   'qz_printer_found' => 'Drucker gefunden',
   'qz_print_receipt_direct' => 'Ticket direkt drucken',
   'qz_print_label_direct' => 'Direkt drucken',
+  'compounding_stock_title' => 'Lagerzubereitungen',
+  'compounding_stock_intro' => 'Lagerzubereitungen erfassen und Chargenverlauf einsehen.',
+  'compounding_semi_title' => 'Halbfertigerzeugnisse',
+  'compounding_semi_intro' => 'Halbfertigerzeugnisse verwalten, die nur im Protokoll verwendet werden.',
+  'compounding_slug_name' => 'Name / Kennung',
+  'company_house_specialties_title' => 'Hauspräparate',
+  'company_house_specialties_intro' => 'Hauspräparate mit CNK und Lagerbestand verwalten.',
   'you' => 'Sie',
 );

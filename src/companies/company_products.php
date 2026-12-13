@@ -21,6 +21,7 @@ require_once GROMPIL_ROOT . '/includes/company_products.php';
 
 $actor = require_login();
 $company = require_company_context($actor);
+$isHouseSpecialtiesPage = basename((string) ($_SERVER['SCRIPT_NAME'] ?? 'company-products.php')) === 'company-house-specialties.php';
 $orderRoll = is_scalar($_GET['order_roll'] ?? null) && (string) $_GET['order_roll'] === '1';
 $locationApiRequested = is_scalar($_GET['location_api'] ?? null) && (string) $_GET['location_api'] === '1';
 $stockApiRequested = is_scalar($_GET['stock_api'] ?? null) && (string) $_GET['stock_api'] === '1';
@@ -29,7 +30,7 @@ $canManageProducts = $company !== null && (
     || has_company_permission('company.products.manage', $company, $actor)
     || has_permission('company.products.manage', $actor)
 );
-if (!grompil_can_access_module('company-products.php', $actor, $company)) {
+if (!grompil_can_access_module($isHouseSpecialtiesPage ? 'company-house-specialties.php' : 'company-products.php', $actor, $company)) {
     grompil_show_error(403, 40152, fn_t('access_denied'), 'Geen toegang');
 }
 if (!$canManageProducts
@@ -39,6 +40,10 @@ if (!$canManageProducts
 }
 $companyId = (int) $company['id'];
 $userCode = (string) $actor['user_code'];
+$productPageUrl = $isHouseSpecialtiesPage ? 'company-house-specialties.php' : 'company-products.php';
+if ($isHouseSpecialtiesPage) {
+    $orderRoll = false;
+}
 if ($stockApiRequested) {
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store, private');
@@ -65,6 +70,9 @@ if ($stockApiRequested) {
         if ($product === null) {
             $respond(404, ['error' => 'not_found']);
         }
+        if ($isHouseSpecialtiesPage && !str_starts_with((string) $product['cnk'], '09')) {
+            $respond(404, ['error' => 'not_found']);
+        }
         $productId = (int) $product['id'];
         if ($method === 'POST') {
             $token = (string) ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
@@ -76,7 +84,8 @@ if ($stockApiRequested) {
                 $minimum = is_scalar($body['minimum_stock'] ?? null) ? trim((string) $body['minimum_stock']) : '';
                 $reorder = is_scalar($body['reorder_threshold'] ?? null) ? trim((string) $body['reorder_threshold']) : '';
                 $orderQuantity = is_scalar($body['order_quantity'] ?? null) ? trim((string) $body['order_quantity']) : '';
-                $supplier = is_scalar($body['preferred_supplier'] ?? null) ? trim((string) $body['preferred_supplier']) : '';
+                $supplier = $isHouseSpecialtiesPage ? (string) ($company['name'] ?? '')
+                    : (is_scalar($body['preferred_supplier'] ?? null) ? trim((string) $body['preferred_supplier']) : '');
                 $wholesalerIdRaw = filter_var($body['preferred_wholesaler_company_id'] ?? 0, FILTER_VALIDATE_INT);
                 $validNumbers = static fn (string $value): bool => preg_match('/^\\d{1,9}$/D', $value) === 1;
                 if (!$validNumbers($minimum) || !$validNumbers($reorder) || !$validNumbers($orderQuantity)
@@ -590,13 +599,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string) ($_POST['action'] ?? '');
     $postedProductId = filter_var($_POST['product_id'] ?? 0, FILTER_VALIDATE_INT);
     $postedProductId = is_int($postedProductId) && $postedProductId > 0 ? $postedProductId : 0;
+    if ($isHouseSpecialtiesPage && $postedProductId > 0) {
+        $allowedHouseProduct = db_query_params('company_products.house_product_validate',
+            "SELECT 1 FROM ct_company_products WHERE company_id=$1 AND id=$2 AND cnk LIKE '09%' AND is_active",
+            [$companyId, $postedProductId]);
+        if (!$allowedHouseProduct || pg_num_rows($allowedHouseProduct) === 0) $postedProductId = 0;
+    }
     $postResult = 'invalid';
     $transactionOpen = false;
     try {
         if ($action === 'add_product') {
             $cnk = preg_replace('/[ .-]/', '', trim((string) ($_POST['cnk'] ?? ''))) ?? '';
             $description = trim((string) ($_POST['description'] ?? ''));
-            if (preg_match('/^[0-9]{7}$/D', $cnk) === 1) {
+            if (preg_match('/^[0-9]{7}$/D', $cnk) === 1
+                && (!$isHouseSpecialtiesPage || str_starts_with($cnk, '09'))) {
                 if ($description === '') {
                     foreach (grompil_company_product_catalog_search($cnk, 1) as $catalogRow) {
                         if ($catalogRow['cnk'] === $cnk) {
@@ -616,6 +632,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($inserted) {
                         $lookup = db_query_params('company_products.find_added', 'SELECT id FROM ct_company_products WHERE company_id=$1 AND cnk=$2', [$companyId, $cnk]);
                         $selectedId = (int) (pg_fetch_result($lookup, 0, 'id') ?: 0);
+                        if ($isHouseSpecialtiesPage && $selectedId > 0) {
+                            db_query_params('company_products.house_supplier_default',
+                                'INSERT INTO dt_company_product_stock_settings
+                                    (company_id, company_product_id, preferred_supplier, updated_by_user_code, updated_at)
+                                 VALUES ($1,$2,$3,$4,now())
+                                 ON CONFLICT (company_id, company_product_id) DO UPDATE
+                                 SET preferred_supplier=EXCLUDED.preferred_supplier,
+                                     updated_by_user_code=EXCLUDED.updated_by_user_code, updated_at=now()',
+                                [$companyId, $selectedId, (string) ($company['name'] ?? ''), $userCode]);
+                        }
                         $postResult = 'saved';
                     }
                 }
@@ -624,7 +650,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $minimum = trim((string) ($_POST['minimum_stock'] ?? '0'));
             $reorder = trim((string) ($_POST['reorder_threshold'] ?? '0'));
             $orderQuantity = trim((string) ($_POST['order_quantity'] ?? '0'));
-            $supplier = trim((string) ($_POST['preferred_supplier'] ?? ''));
+            $supplier = $isHouseSpecialtiesPage ? (string) ($company['name'] ?? '') : trim((string) ($_POST['preferred_supplier'] ?? ''));
             $validNumbers = static fn (string $value): bool => preg_match('/^\d{1,9}$/D', $value) === 1;
             if ($validNumbers($minimum) && $validNumbers($reorder) && $validNumbers($orderQuantity) && strlen($supplier) <= 160) {
                 $saved = db_query_params(
@@ -772,7 +798,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($query !== '') {
         $redirectQuery['q'] = $query;
     }
-    redirect('company-products.php?' . http_build_query($redirectQuery));
+    redirect($productPageUrl . '?' . http_build_query($redirectQuery));
 }
 
 $catalogSql = grompil_company_product_catalog_union_sql(true);
@@ -796,7 +822,8 @@ $productCount = 0;
 if (!$orderRoll) {
     $countResult = db_query_params(
         'company_products.count',
-        'SELECT COUNT(*) AS product_count FROM ct_company_products WHERE company_id=$1 AND is_active',
+        'SELECT COUNT(*) AS product_count FROM ct_company_products WHERE company_id=$1 AND is_active'
+            . ($isHouseSpecialtiesPage ? " AND cnk LIKE '09%'" : ''),
         [$companyId]
     );
     $productCount = (int) (($countResult ? pg_fetch_result($countResult, 0, 'product_count') : null) ?: 0);
@@ -863,6 +890,7 @@ $productResult = db_query_params(
          LIMIT 1
      ) catalog_price ON TRUE" : '') . "
      WHERE cp.company_id=$1 AND cp.is_active
+       " . ($isHouseSpecialtiesPage ? "AND cp.cnk LIKE '09%'" : '') . "
        AND (NOT $2::BOOLEAN OR (
             COALESCE(stock.current_stock, 0) <= COALESCE(settings.reorder_threshold, 0)
             AND NOT EXISTS (
@@ -994,7 +1022,8 @@ if ($selectedId > 0) {
              FROM st_company_product_stock_movements movement
              WHERE movement.company_id=cp.company_id AND movement.company_product_id=cp.id
          ) stock ON TRUE
-         WHERE cp.company_id=$1 AND cp.id=$2 AND cp.is_active",
+         WHERE cp.company_id=$1 AND cp.id=$2 AND cp.is_active
+           " . ($isHouseSpecialtiesPage ? "AND cp.cnk LIKE '09%'" : '') . "",
         [$companyId, $selectedId]
     );
     $selectedProduct = $selectedResult ? pg_fetch_assoc($selectedResult) : false;
@@ -1008,6 +1037,9 @@ $catalogError = false;
 if ($query !== '') {
     try {
         $catalogMatches = grompil_company_product_catalog_search($query);
+        if ($isHouseSpecialtiesPage) {
+            $catalogMatches = array_values(array_filter($catalogMatches, static fn(array $match): bool => str_starts_with((string) $match['cnk'], '09')));
+        }
     } catch (GrompilDatabaseQueryException $error) {
         error_log('Company product catalog search failed: ' . $error->getMessage());
         $catalogError = true;
@@ -1032,8 +1064,8 @@ if (!$orderRoll) {
         [(string) $startProduct, (string) $endProduct, (string) $productCount],
         fn_t('dispensing_history_count')
     );
-    $pageLink = static function (int $page) use ($query, $perPage): string {
-        return 'company-products.php?' . http_build_query(['q' => $query, 'page' => $page, 'per_page' => $perPage]);
+    $pageLink = static function (int $page) use ($query, $perPage, $productPageUrl): string {
+        return $productPageUrl . '?' . http_build_query(['q' => $query, 'page' => $page, 'per_page' => $perPage]);
     };
     $paginationLinks = '';
     foreach ([
@@ -1045,7 +1077,7 @@ if (!$orderRoll) {
         $paginationLinks .= '<li class="page-item' . ($disabled ? ' disabled' : '') . '"><a class="page-link" href="' . e($pageLink($targetPage)) . '"' . ($disabled ? ' aria-disabled="true" tabindex="-1"' : '') . '>' . e($label) . '</a></li>';
     }
     $paginationNav = '<nav aria-label="' . e(fn_t('dispensing_history_pagination')) . '"><ul class="pagination pagination-sm mb-0">' . $paginationLinks . '</ul></nav>';
-    $perPageForm = '<form method="get" action="company-products.php" class="d-flex align-items-center gap-2" data-company-products-per-page-form><input id=field-215994 type="hidden" name="q" value="' . e($query) . '"><input id=field-244199 type="hidden" name="page" value="1"><label class="small text-secondary text-nowrap" for="company-products-per-page-top">' . e(fn_t('dispensing_history_per_page')) . '</label><select class="form-select form-select-sm" id="company-products-per-page-top" name="per_page" data-company-products-per-page>';
+    $perPageForm = '<form method="get" action="' . e($productPageUrl) . '" class="d-flex align-items-center gap-2" data-company-products-per-page-form><input id=field-215994 type="hidden" name="q" value="' . e($query) . '"><input id=field-244199 type="hidden" name="page" value="1"><label class="small text-secondary text-nowrap" for="company-products-per-page-top">' . e(fn_t('dispensing_history_per_page')) . '</label><select class="form-select form-select-sm" id="company-products-per-page-top" name="per_page" data-company-products-per-page>';
     foreach ($perPageOptions as $option) {
         $perPageForm .= '<option value="' . $option . '"' . ($option === $perPage ? ' selected' : '') . '>' . $option . '</option>';
     }
@@ -1070,7 +1102,7 @@ foreach ($companyProducts as $product) {
     }
     $pendingOrderIndicator = $pendingOrderTooltip === '' ? ''
         : '<span class="company-product-order-indicator" role="img" title="' . e($pendingOrderTooltip) . '" aria-label="' . e($pendingOrderTooltip) . '"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 16 16" aria-hidden="true"><path d="m8 1.5 6 3.1v6.8l-6 3.1-6-3.1V4.6L8 1.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M2.2 4.7 8 7.8l5.8-3.1M8 7.8v6.3M5.2 3l5.9 3.1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
-    $manageUrl = 'company-products.php?' . http_build_query([
+    $manageUrl = $productPageUrl . '?' . http_build_query([
         'product_id' => (int) $product['id'], 'q' => $query, 'page' => $currentPage, 'per_page' => $perPage,
     ]);
     $productRowsHtml .= '<tr' . ($active ? ' class="table-primary"' : '') . '><td><code>' . e((string) $product['cnk']) . '</code></td>'
@@ -1101,7 +1133,7 @@ foreach ($catalogMatches as $match) {
     if ($alreadyAdded) {
         $catalogRowsHtml .= '<span class="badge text-bg-secondary">' . e(fn_t('company_products_already_managed')) . '</span>';
     } else {
-        $catalogRowsHtml .= '<form method="post" action="company-products.php?q=' . rawurlencode($query) . '">' . $csrf
+        $catalogRowsHtml .= '<form method="post" action="' . e($productPageUrl) . '?q=' . rawurlencode($query) . '">' . $csrf
             . '<input id=field-558704 type="hidden" name="action" value="add_product"><input id=field-935775 type="hidden" name="cnk" value="' . e($match['cnk']) . '">'
             . '<input id=field-155940 type="hidden" name="description" value="' . e($match['description']) . '">'
             . '<button class="btn btn-sm btn-outline-primary" type="submit">' . e(fn_t('company_products_add')) . '</button></form>';
@@ -1109,19 +1141,19 @@ foreach ($catalogMatches as $match) {
     $catalogRowsHtml .= '</td></tr>';
 }
 $catalogSearchHtml = '<section class="card shadow-sm mb-4"><div class="card-body"><h2 class="h5">' . e(fn_t('company_products_catalog_search')) . '</h2>'
-    . '<form method="get" action="company-products.php" class="row g-2 align-items-end" data-company-product-search-form data-search-url="company-products.php" data-no-results="' . e(fn_t('company_products_no_catalog_results')) . '" data-search-unavailable="' . e(fn_t('company_products_catalog_unavailable')) . '" data-add-label="' . e(fn_t('company_products_add')) . '"><div class="col-md-9 position-relative"><label class="form-label" for="company-product-query">'
+    . '<form method="get" action="' . e($productPageUrl) . '" class="row g-2 align-items-end" data-company-product-search-form data-search-url="' . e($productPageUrl) . '" data-no-results="' . e(fn_t('company_products_no_catalog_results')) . '" data-search-unavailable="' . e(fn_t('company_products_catalog_unavailable')) . '" data-add-label="' . e(fn_t('company_products_add')) . '"><div class="col-md-9 position-relative"><label class="form-label" for="company-product-query">'
     . e(fn_t('company_products_search_label')) . '</label><input class="form-control" id="company-product-query" name="q" value="' . e($query) . '" maxlength="160" placeholder="'
     . e(fn_t('company_products_search_placeholder')) . '" autocomplete="off" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="company-product-suggestions" aria-expanded="false" data-company-product-search-input><div id="company-product-suggestions" class="address-suggestions company-product-suggestions list-group d-none" role="listbox" aria-label="' . e(fn_t('company_products_search_label')) . '" data-company-product-suggestions></div></div><div class="col-md-3"><button class="btn btn-outline-primary w-100" type="submit">' . e(fn_t('company_products_search')) . '</button></div></form>'
-    . '<form method="post" action="company-products.php" class="d-none" data-company-product-add-form>' . $csrf . '<input id=field-134259 type="hidden" name="action" value="add_product"><input id=field-617917 type="hidden" name="cnk"><input id=field-585374 type="hidden" name="description"><input id=field-698480 type="hidden" name="q" value="' . e($query) . '"></form>';
+    . '<form method="post" action="' . e($productPageUrl) . '" class="d-none" data-company-product-add-form>' . $csrf . '<input id=field-134259 type="hidden" name="action" value="add_product"><input id=field-617917 type="hidden" name="cnk"><input id=field-585374 type="hidden" name="description"><input id=field-698480 type="hidden" name="q" value="' . e($query) . '"></form>';
 if ($catalogMatches !== []) {
     $catalogSearchHtml .= '<div class="table-responsive mt-3"><table class="table table-sm table-striped align-middle mb-0"><thead><tr><th>CNK</th><th>'
         . e(fn_t('company_products_description')) . '</th><th>' . e(fn_t('company_products_packaging')) . '</th><th></th></tr></thead><tbody>' . $catalogRowsHtml . '</tbody></table></div>';
 } elseif ($query !== '' && !$catalogError) {
     $catalogSearchHtml .= '<p class="text-secondary mt-3 mb-0">' . e(fn_t('company_products_no_catalog_results')) . '</p>';
 }
-$catalogSearchHtml .= '<details class="mt-3"><summary>' . e(fn_t('company_products_manual_add')) . '</summary><form method="post" action="company-products.php" class="row g-2 mt-1">'
+$catalogSearchHtml .= '<details class="mt-3"><summary>' . e(fn_t('company_products_manual_add')) . '</summary><form method="post" action="' . e($productPageUrl) . '" class="row g-2 mt-1">'
     . $csrf . '<input id=field-619530 type="hidden" name="action" value="add_product"><div class="col-md-3"><label class="form-label" for="manual-product-cnk">CNK</label>'
-    . '<input class="form-control" id="manual-product-cnk" name="cnk" inputmode="numeric" pattern="[0-9]{7}" maxlength="7" required></div><div class="col-md-7"><label class="form-label" for="manual-product-description">'
+    . '<input class="form-control" id="manual-product-cnk" name="cnk" inputmode="numeric" pattern="' . ($isHouseSpecialtiesPage ? '09[0-9]{5}' : '[0-9]{7}') . '" maxlength="7" required></div><div class="col-md-7"><label class="form-label" for="manual-product-description">'
     . e(fn_t('company_products_description')) . '</label><input class="form-control" id="manual-product-description" name="description" maxlength="500" required></div><div class="col-md-2 d-flex align-items-end">'
     . '<button class="btn btn-primary w-100" type="submit">' . e(fn_t('company_products_add')) . '</button></div></form></details></div></section>';
 if ($orderRoll) {
@@ -1137,7 +1169,7 @@ if ($orderRoll) {
     $orderRollActionHtml .= '</div>';
 }
 $orderRollLinkHtml = $canManageProducts
-    ? '<a class="btn btn-sm btn-outline-primary" href="company-products.php' . ($orderRoll ? '' : '?order_roll=1') . '">'
+    ? '<a class="btn btn-sm btn-outline-primary" href="' . e($productPageUrl) . ($orderRoll ? '' : '?order_roll=1') . '">'
         . e(fn_t($orderRoll ? 'company_products_all_stock' : 'company_products_order_roll')) . '</a>'
     : '';
 
@@ -1160,7 +1192,7 @@ if ($orderRoll) {
 }
 if ($selectedProduct && !$orderRoll) {
     $productId = (int) $selectedProduct['id'];
-    $productActionUrl = 'company-products.php?' . http_build_query([
+    $productActionUrl = $productPageUrl . '?' . http_build_query([
         'product_id' => $productId, 'q' => $query, 'page' => $currentPage, 'per_page' => $perPage,
     ]);
     $settingsForm = '<section class="card shadow-sm mb-4"><div class="card-header fw-semibold">' . e(fn_t('company_products_stock_settings')) . '</div><div class="card-body bg-body-tertiary">'
@@ -1173,7 +1205,7 @@ if ($selectedProduct && !$orderRoll) {
     ] as $field => $labelKey) {
         $settingsForm .= '<div class="col-sm-4"><label class="form-label" for="product-' . $field . '">' . e(fn_t($labelKey)) . '</label><input class="form-control" id="product-' . $field . '" name="' . $field . '" type="number" min="0" step="1" value="' . e((string) $selectedProduct[$field]) . '"></div>';
     }
-    $settingsForm .= '<div class="col-md-8"><label class="form-label" for="product-supplier">' . e(fn_t('company_products_preferred_supplier')) . '</label><input class="form-control" id="product-supplier" name="preferred_supplier" maxlength="160" value="' . e((string) $selectedProduct['preferred_supplier']) . '"></div>'
+    $settingsForm .= '<div class="col-md-8"><label class="form-label" for="product-supplier">' . e(fn_t('company_products_preferred_supplier')) . '</label><input class="form-control" id="product-supplier" name="preferred_supplier" maxlength="160" value="' . e($isHouseSpecialtiesPage ? (string) ($company['name'] ?? '') : (string) $selectedProduct['preferred_supplier']) . '"' . ($isHouseSpecialtiesPage ? ' readonly' : '') . '></div>'
         . '<div class="col-md-4 d-flex align-items-end"><button class="btn btn-primary" type="submit">' . e(fn_t('save')) . '</button></div></div></form></div></section>';
 
     $locationResult = db_query_params('company_products.locations', 'SELECT location.id, location.location_code, location.description, COALESCE(SUM(movement.quantity_delta), 0) AS current_stock FROM dt_company_product_locations location LEFT JOIN st_company_product_stock_movements movement ON movement.company_id=location.company_id AND movement.company_product_id=location.company_product_id AND movement.location_id=location.id WHERE location.company_id=$1 AND location.company_product_id=$2 AND location.is_active GROUP BY location.id ORDER BY location.sort_order, lower(location.location_code), location.id', [$companyId, $productId]);
@@ -1269,16 +1301,16 @@ if ($orderRoll) {
 }
 $listingHtml .= '</section>';
 
-page_start(fn_t($orderRoll ? 'company_products_order_roll' : 'company_products_title'), $actor);
+page_start(fn_t($orderRoll ? 'company_products_order_roll' : ($isHouseSpecialtiesPage ? 'company_house_specialties_title' : 'company_products_title')), $actor);
 echo fn_templateRender('company_products.html', [
-    'company_products_title' => fn_t($orderRoll ? 'company_products_order_roll' : 'company_products_title'),
-    'company_products_intro' => $orderRoll ? '' : fn_t('company_products_intro'),
+    'company_products_title' => fn_t($orderRoll ? 'company_products_order_roll' : ($isHouseSpecialtiesPage ? 'company_house_specialties_title' : 'company_products_title')),
+    'company_products_intro' => $orderRoll ? '' : fn_t($isHouseSpecialtiesPage ? 'company_house_specialties_intro' : 'company_products_intro'),
     '_company_products_feedback_html' => $feedbackHtml,
     '_company_products_catalog_search_html' => $catalogSearchHtml,
     '_company_products_listing_html' => $listingHtml,
     '_company_products_product_rows_html' => $productRowsHtml,
     '_company_products_details_html' => $detailsHtml,
-    'company_products_list_title' => fn_t($orderRoll ? 'company_products_order_roll' : 'company_products_list_title'),
+    'company_products_list_title' => fn_t($orderRoll ? 'company_products_order_roll' : ($isHouseSpecialtiesPage ? 'company_house_specialties_title' : 'company_products_list_title')),
     '_company_products_order_roll_help_html' => '',
     '_company_products_heading_help_html' => $orderRoll ? fn_dokuwikiIcon('users', '146456') : '',
     '_company_products_order_roll_link_html' => $orderRollLinkHtml,
@@ -1287,7 +1319,7 @@ echo fn_templateRender('company_products.html', [
     '_company_products_manage_header_html' => $orderRoll ? '' : '<th scope="col" class="text-end">' . e(fn_t('company_products_manage')) . '</th>',
     '_company_products_return_html' => $orderRoll
         ? '<div class="d-flex align-items-center gap-3 flex-wrap justify-content-end"><a class="btn btn-outline-secondary" href="' . e(fn_appBaseHref() . 'dispense.php') . '">' . e(fn_t('dispensing_history_back_to_dispensing')) . '</a></div>'
-        : '',
+        : ($isHouseSpecialtiesPage ? '<div class="d-flex align-items-center gap-3 flex-wrap justify-content-end"><a class="btn btn-outline-secondary" href="' . e(fn_appBaseHref() . 'company-compounding.php') . '">' . e(fn_t('compounding_title')) . '</a><a class="btn btn-outline-secondary" href="' . e(fn_appBaseHref() . 'dispense.php') . '">' . e(fn_t('dispensing_history_back_to_dispensing')) . '</a></div>' : ''),
     'company_products_current_stock' => fn_t('company_products_current_stock'),
     'company_products_description' => fn_t('company_products_description'),
     'company_products_packaging' => fn_t('company_products_packaging'),

@@ -16,8 +16,16 @@ $company = require_company_context($user);
 $scriptName = basename((string) ($_SERVER['SCRIPT_NAME'] ?? 'company-compounding.php'));
 $isSettingsPage = $scriptName === 'company-settings.php';
 $isAnalysisPage = $scriptName === 'company-compounding-analysis.php';
+$dedicatedPreparationType = match ($scriptName) {
+    'company-compounding-stock.php' => 'stock',
+    'company-compounding-semi-finished.php' => 'semi_finished',
+    default => null,
+};
+$isDedicatedPreparationPage = $dedicatedPreparationType !== null;
 $isCompanyAdmin = grompil_is_company_administrator($user, $company);
-$moduleForAccess = $isSettingsPage ? 'company-settings.php' : ($isAnalysisPage ? 'company-compounding-analysis.php' : 'company-compounding.php');
+$moduleForAccess = $isSettingsPage ? 'company-settings.php'
+    : ($isAnalysisPage ? 'company-compounding-analysis.php'
+        : ($isDedicatedPreparationPage ? $scriptName : 'company-compounding.php'));
 if ($company === null || !grompil_can_access_module($moduleForAccess, $user, $company)
     || (!$isSettingsPage && !grompil_can_access_module('company-compounding.php', $user, $company))) {
     grompil_show_error(403, 40152, fn_t('access_denied'), 'Geen toegang');
@@ -854,14 +862,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect($baseUrl . '?protocol=' . $deletePreparationId . '&result=excipient_deleted');
         }
         if ($action === 'create') {
-            $type = (string) ($_POST['preparation_type'] ?? 'individual');
+            $type = $dedicatedPreparationType ?? (string) ($_POST['preparation_type'] ?? 'individual');
             if (!in_array($type, ['individual', 'stock', 'house_specialty', 'semi_finished'], true)) $type = 'individual';
-            $sourceType = (string) ($_POST['source_type'] ?? 'paper');
+            $sourceType = $isDedicatedPreparationPage ? 'internal' : (string) ($_POST['source_type'] ?? 'paper');
             if (!in_array($sourceType, ['paper', 'bep', 'internal'], true)) $sourceType = 'paper';
-            $patientName = trim((string) ($_POST['patient_name'] ?? ''));
+            $patientName = $isDedicatedPreparationPage ? '' : trim((string) ($_POST['patient_name'] ?? ''));
             $customerCode = strtoupper(trim((string) ($_POST['customer_code'] ?? '')));
-            $prescriber = trim((string) ($_POST['prescriber_name'] ?? ''));
-            $prescriptionNumber = trim((string) ($_POST['prescription_number'] ?? ''));
+            $prescriber = $isDedicatedPreparationPage ? '' : trim((string) ($_POST['prescriber_name'] ?? ''));
+            $prescriptionNumber = $isDedicatedPreparationPage ? '' : trim((string) ($_POST['prescription_number'] ?? ''));
             $sourceReference = trim((string) ($_POST['source_reference'] ?? ''));
             $posology = trim((string) ($_POST['posology_text'] ?? ''));
             $savePosologyTemplate = isset($_POST['save_posology_template']) && $posology !== '';
@@ -954,7 +962,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         );
                         $created = pg_fetch_assoc($insert);
                         $preparationId = (int) ($created['id'] ?? 0);
-                        $createdCode = $typeCode($type) . '-' . (string) ($created['serial_number'] ?? $serial);
+                        $createdCode = $typeCode($type) . (string) ($created['serial_number'] ?? $serial);
                         break;
                     }
                 }
@@ -1371,7 +1379,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdfLines = [
                 ['text' => (string) $company['name'], 'size' => 17, 'bold' => true],
                 ['text' => 'Protocol magistrale · ' . $pCode, 'size' => 14, 'bold' => true],
-                ['text' => 'Historiekcode: ' . ((string) ($preparation['m_code'] ?: ($typeCode((string) $preparation['preparation_type']) . '-' . $preparation['serial_number']))), 'size' => 10],
+                ['text' => 'Historiekcode: ' . ((string) ($preparation['m_code'] ?: ($typeCode((string) $preparation['preparation_type']) . $preparation['serial_number']))), 'size' => 10],
                 ['text' => 'Patiënt: ' . (string) $preparation['patient_name_snapshot'], 'size' => 10],
                 ['text' => 'Voorschrijver: ' . (string) $preparation['prescriber_name_snapshot'], 'size' => 10],
                 ['text' => 'Galenische vorm: ' . (string) $preparation['galenic_form']
@@ -1548,7 +1556,8 @@ try {
          FROM dt_company_compounding_preparations preparation
          LEFT JOIN bt_users creator ON creator.user_code=preparation.created_by_user_code
          WHERE preparation.company_id=$1
-         ORDER BY preparation.created_at DESC,preparation.id DESC LIMIT 100', [$companyId]);
+           AND ($2::VARCHAR IS NULL OR preparation.preparation_type=$2)
+         ORDER BY preparation.created_at DESC,preparation.id DESC LIMIT 100', [$companyId, $dedicatedPreparationType]);
     $preparations = [];
     while ($row = pg_fetch_assoc($listResult)) $preparations[] = $row;
     $analysisResult = $analysisMaterialId > 0
@@ -1629,14 +1638,34 @@ $unitSelect = static function (string $id, string $name, string $selected = '', 
     return $html . '</select>';
 };
 
-$pageTitle = $isSettingsPage ? fn_t('company_general_settings') : ($isAnalysisPage ? fn_t('compounding_analysis_register') : fn_t('compounding_title'));
-$pageIntro = $isSettingsPage ? fn_t('company_general_settings_intro') : ($isAnalysisPage ? fn_t('compounding_register_intro') : fn_t('compounding_intro'));
+$pageTitle = $isSettingsPage ? fn_t('company_general_settings') : ($isAnalysisPage ? fn_t('compounding_analysis_register') : match ($dedicatedPreparationType) {
+    'stock' => fn_t('compounding_stock_title'),
+    'semi_finished' => fn_t('compounding_semi_title'),
+    default => fn_t('compounding_title'),
+});
+$pageIntro = $isSettingsPage ? fn_t('company_general_settings_intro') : ($isAnalysisPage ? fn_t('compounding_register_intro') : match ($dedicatedPreparationType) {
+    'stock' => fn_t('compounding_stock_intro'),
+    'semi_finished' => fn_t('compounding_semi_intro'),
+    default => fn_t('compounding_intro'),
+});
+$preparationManagementLinks = '<nav class="d-flex gap-2 flex-wrap mb-3" aria-label="' . e(fn_t('compounding_preparations')) . '">';
+foreach ([
+    ['company-compounding-stock.php', 'compounding_stock_title'],
+    ['company-compounding-semi-finished.php', 'compounding_semi_title'],
+    ['company-house-specialties.php', 'company_house_specialties_title'],
+] as [$route, $labelKey]) {
+    if (grompil_can_access_module($route, $user, $company)) {
+        $preparationManagementLinks .= '<a class="btn btn-sm ' . ($scriptName === $route ? 'btn-primary' : 'btn-outline-primary') . '" href="' . e($route) . '">' . e(fn_t($labelKey)) . '</a>';
+    }
+}
+$preparationManagementLinks .= '</nav>';
 $content = '<main class="container py-4"><div class="d-flex align-items-start justify-content-between gap-3 flex-wrap mb-3"><div><p class="eyebrow mb-1">'
     . e(fn_t('workspace_label')) . '</p><h1 class="h2 mb-1">' . e($pageTitle) . '</h1><p class="text-secondary mb-0">' . e($pageIntro) . '</p></div>'
     . '<div class="d-flex gap-2 flex-wrap">'
-    . ($isSettingsPage || $isAnalysisPage ? '<a class="btn btn-outline-secondary" href="company-compounding.php">' . e(fn_t('compounding_title')) . '</a>' : '<a class="btn btn-outline-primary" href="company-compounding-analysis.php">' . e(fn_t('compounding_analysis_register')) . '</a>')
+    . ($isSettingsPage || $isAnalysisPage || $isDedicatedPreparationPage ? '<a class="btn btn-outline-secondary" href="company-compounding.php">' . e(fn_t('compounding_title')) . '</a>' : '<a class="btn btn-outline-primary" href="company-compounding-analysis.php">' . e(fn_t('compounding_analysis_register')) . '</a>')
     . ($isCompanyAdmin && !$isSettingsPage ? '<a class="btn btn-outline-primary" href="company-settings.php">' . e(fn_t('company_general_settings')) . '</a>' : '')
-    . '<a class="btn btn-outline-secondary" href="dispense.php">' . e(fn_t('dispensing_history_back_to_dispensing')) . '</a></div></div>' . $alert . $tabs;
+    . '<a class="btn btn-outline-secondary" href="dispense.php">' . e(fn_t('dispensing_history_back_to_dispensing')) . '</a></div></div>'
+    . ((!$isSettingsPage && !$isAnalysisPage) ? $preparationManagementLinks : '') . $alert . $tabs;
 
 if ($isSettingsPage) {
     $settingsTabs = [
@@ -1676,14 +1705,14 @@ if ($tab === 'preparations') {
     if ($preparations === []) {
         $content .= '<div class="alert alert-light border">' . e(fn_t('compounding_no_preparations')) . '</div>';
     } else {
-        $content .= '<div class="table-responsive card"><table class="table table-striped align-middle mb-0"><thead><tr><th>' . e(fn_t('compounding_code')) . '</th><th>' . e(fn_t('compounding_date')) . '</th><th>' . e(fn_t('compounding_created_by')) . '</th><th>' . e(fn_t('compounding_patient')) . '</th><th>' . e(fn_t('compounding_form')) . '</th><th>' . e(fn_t('compounding_status')) . '</th><th>' . e(fn_t('compounding_lines')) . '</th><th></th></tr></thead><tbody>';
+        $content .= '<div class="table-responsive card"><table class="table table-striped align-middle mb-0"><thead><tr><th>' . e(fn_t('compounding_code')) . '</th><th>' . e(fn_t('compounding_date')) . '</th><th>' . e(fn_t('compounding_created_by')) . '</th><th>' . e(fn_t($isDedicatedPreparationPage ? 'compounding_slug_name' : 'compounding_patient')) . '</th><th>' . e(fn_t('compounding_form')) . '</th><th>' . e(fn_t('compounding_status')) . '</th><th>' . e(fn_t('compounding_lines')) . '</th><th></th></tr></thead><tbody>';
         foreach ($preparations as $row) {
-            $code = (string) ($row['m_code'] ?: ($typeCode((string) $row['preparation_type']) . '-' . $row['serial_number']));
+            $code = (string) ($row['m_code'] ?: ($typeCode((string) $row['preparation_type']) . $row['serial_number']));
             $content .= '<tr><td><a class="fw-semibold" href="' . e($baseUrl . '?view=' . (int) $row['id']) . '#magistral-modal">' . e($code) . '</a>'
                 . ($row['status'] === 'validated' && !empty($row['p_code'])
                     ? '<a class="btn btn-sm btn-outline-secondary p-1 ms-1 align-middle" href="' . e($baseUrl . '?pdf=' . (int) $row['id']) . '" target="_blank" rel="noopener" title="' . e(fn_t('compounding_pdf_open') . ' · ' . (string) $row['p_code']) . '" aria-label="' . e(fn_t('compounding_pdf_open') . ' · ' . (string) $row['p_code']) . '"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" fill="none" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5h6l4 4v9H3zM9 1.5v4h4M5 8h6M5 10h6M5 12h4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"/></svg></a>' : '') . '</td>'
                 . '<td>' . e((string) $row['created_local']) . '</td><td>' . e((string) ($row['creator_acronym'] ?: $row['created_by_user_code'])) . '</td>'
-                . '<td>' . e((string) ($row['patient_name_snapshot'] ?: '—')) . '</td><td>' . e((string) ($row['galenic_form'] ?: '—') . ($row['galenic_quantity'] !== null && $row['galenic_unit'] !== '' ? ' · ' . $formatQuantity($row['galenic_quantity']) . ' ' . (string) $row['galenic_unit'] : '')) . '</td><td>' . e(fn_t('compounding_status_' . $row['status'])) . '</td><td>' . (int) $row['line_count'] . '</td><td class="text-end text-nowrap">'
+                . '<td>' . e((string) ($isDedicatedPreparationPage ? ($row['source_reference'] ?: '—') : ($row['patient_name_snapshot'] ?: '—'))) . '</td><td>' . e((string) ($row['galenic_form'] ?: '—') . ($row['galenic_quantity'] !== null && $row['galenic_unit'] !== '' ? ' · ' . $formatQuantity($row['galenic_quantity']) . ' ' . (string) $row['galenic_unit'] : '')) . '</td><td>' . e(fn_t('compounding_status_' . $row['status'])) . '</td><td>' . (int) $row['line_count'] . '</td><td class="text-end text-nowrap">'
                 . (in_array($row['status'], ['validated','cancelled'], true) ? '' : '<a class="btn btn-sm btn-outline-primary" href="' . e($baseUrl . '?protocol=' . (int) $row['id']) . '">' . e(fn_t('compounding_open_protocol')) . '</a>')
                 . ($isCompanyAdmin ? '<form method="post" class="d-inline" onsubmit="return confirm(this.dataset.confirm)" data-confirm="' . e(fn_t('compounding_delete_confirm')) . '">' . csrf_field() . '<input type="hidden" name="action" value="delete_preparation"><input type="hidden" name="preparation_id" value="' . (int) $row['id'] . '"><button class="btn btn-sm btn-outline-danger ms-1" type="submit" aria-label="' . e(fn_t('compounding_delete')) . '" title="' . e(fn_t('compounding_delete')) . '"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4m2.5 0-.6 9.2a1 1 0 0 1-1 .8H5.1a1 1 0 0 1-1-.8L3.5 4m2.8 2.2v5.4m3.4-5.4v5.4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.3"/></svg></button></form>' : '') . '</td></tr>';
         }
@@ -1696,19 +1725,21 @@ if ($tab === 'preparations') {
         . '<div class="card-body"' . ($startModal ? ' style="background:#e5e9ec"' : '') . '><form method="post" class="row g-3">' . csrf_field() . '<input id="compounding-action" type="hidden" name="action" value="create">'
         . ($startModal
             ? '<div class="col-12"><p class="mb-0"><span>' . e(fn_t('compounding_patient')) . ':</span> <span data-prefill-patient>' . e($prefillPatientName ?: '—') . '</span>, <span>' . e(fn_t('compounding_doctor_label')) . ':</span> <span data-prefill-prescriber>' . e($prefillPrescriberName ?: '—') . '</span></p><input id="patient-name" type="hidden" name="patient_name" value="' . e($prefillPatientName) . '"><input id="customer-code" type="hidden" name="customer_code" value="' . e($prefillCustomerCode) . '"><input id="prescriber-name" type="hidden" name="prescriber_name" value="' . e($prefillPrescriberName) . '" data-prescriber-code="' . e($prefillPrescriberCode) . '"><input id="preparation-type" type="hidden" name="preparation_type" value="individual"><input type="hidden" name="source_type" value="paper"><input type="hidden" name="source_reference" value=""><input type="hidden" name="prescription_number" value=""></div>'
-            : '')
-        . ($startModal
+            : ($isDedicatedPreparationPage
+                ? '<input id="preparation-type" type="hidden" name="preparation_type" value="' . e((string) $dedicatedPreparationType) . '"><input type="hidden" name="source_type" value="internal"><div class="col-12 col-md-6"><label class="form-label" for="source-reference">' . e(fn_t('compounding_slug_name')) . '</label><input id="source-reference" class="form-control" name="source_reference" maxlength="120" required></div>'
+                : ''))
+        . ($startModal || $isDedicatedPreparationPage
             ? ''
             : '<div class="col-12 col-md-4"><label class="form-label" for="preparation-type">' . e(fn_t('compounding_type')) . '</label><select class="form-select" id="preparation-type" name="preparation_type">'
                 . '<option value="individual">' . e(fn_t('compounding_type_individual')) . '</option><option value="stock">' . e(fn_t('compounding_type_stock')) . '</option><option value="house_specialty">' . e(fn_t('compounding_type_house')) . '</option><option value="semi_finished">' . e(fn_t('compounding_type_semi')) . '</option></select></div>'
                 . '<div class="col-12 col-md-4"><label class="form-label" for="source-type">' . e(fn_t('compounding_source')) . '</label><select class="form-select" id="source-type" name="source_type"><option value="paper">' . e(fn_t('compounding_source_paper')) . '</option><option value="bep">' . e(fn_t('compounding_source_bep')) . '</option><option value="internal">' . e(fn_t('compounding_source_internal')) . '</option></select></div>'
                 . '<div class="col-12 col-md-4"><label class="form-label" for="source-reference">' . e(fn_t('compounding_source_reference')) . '</label><input id="source-reference" class="form-control" name="source_reference" maxlength="120"></div>')
-        . ($startModal
+        . ($startModal || $isDedicatedPreparationPage
             ? ''
             : '<div class="col-12 col-md-6"><label class="form-label" for="patient-name">' . e(fn_t('compounding_patient')) . '</label><div class="position-relative" data-compounding-entity-picker="patients"><input id="patient-name" class="form-control" name="patient_name" maxlength="260" value="' . e($prefillPatientName) . '" autocomplete="off" data-compounding-entity-search="patients"><div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-compounding-entity-results style="z-index:6"></div></div></div>'
             . '<div class="col-12 col-md-3"><label class="form-label" for="customer-code">' . e(fn_t('compounding_patient_code')) . '</label><input id="customer-code" class="form-control" name="customer_code" maxlength="6" value="' . e($prefillCustomerCode) . '"></div>')
-        . ($startModal ? '' : '<div class="col-12 col-md-3"><label class="form-label" for="prescription-number">' . e(fn_t('compounding_prescription_number')) . '</label><input id="prescription-number" class="form-control" name="prescription_number" maxlength="80"></div>')
-        . ($startModal
+        . ($startModal || $isDedicatedPreparationPage ? '' : '<div class="col-12 col-md-3"><label class="form-label" for="prescription-number">' . e(fn_t('compounding_prescription_number')) . '</label><input id="prescription-number" class="form-control" name="prescription_number" maxlength="80"></div>')
+        . ($startModal || $isDedicatedPreparationPage
             ? ''
             : '<div class="col-12 col-md-6"><label class="form-label" for="prescriber-name">' . e(fn_t('compounding_prescriber')) . '</label><div class="position-relative" data-compounding-entity-picker="caregivers"><input id="prescriber-name" class="form-control" name="prescriber_name" maxlength="260" value="' . e($prefillPrescriberName) . '" autocomplete="off" data-compounding-entity-search="caregivers" data-prescriber-code="' . e($prefillPrescriberCode) . '"><div class="list-group position-absolute top-100 start-0 end-0 shadow d-none" data-compounding-entity-results style="z-index:6"></div></div></div>')
         . '<div class="col-12"><section class="card" data-ingredient-card><div class="card-header fw-semibold">' . e(fn_t('compounding_ingredients')) . '</div><div class="card-body py-2"><div class="vstack gap-0" data-ingredient-lines>';
@@ -1807,7 +1838,7 @@ if ($currentPreparation !== null && $preparationLines !== []) {
 
 if ($requestedProtocolId > 0 && $currentPreparation !== null) {
     $isFinal = $currentPreparation['status'] === 'validated';
-    $currentCode = (string) ($currentPreparation['m_code'] ?: ($typeCode((string) $currentPreparation['preparation_type']) . '-' . $currentPreparation['serial_number']));
+    $currentCode = (string) ($currentPreparation['m_code'] ?: ($typeCode((string) $currentPreparation['preparation_type']) . $currentPreparation['serial_number']));
     $content .= '<div class="card mt-4" id="protocol"><div class="card-header d-flex justify-content-between gap-2 flex-wrap"><strong>' . e(fn_t('compounding_protocol_title')) . ' · ' . e($currentCode) . '</strong>'
         . ($isFinal ? '<a class="btn btn-sm btn-outline-secondary p-1" href="' . e($baseUrl . '?pdf=' . $requestedProtocolId) . '" target="_blank" rel="noopener" title="' . e(fn_t('compounding_pdf_open') . ' · ' . (string) $currentPreparation['p_code']) . '" aria-label="' . e(fn_t('compounding_pdf_open') . ' · ' . (string) $currentPreparation['p_code']) . '"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" fill="none" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5h6l4 4v9H3zM9 1.5v4h4M5 8h6M5 10h6M5 12h4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"/></svg></a>' : '') . '</div><div class="card-body">'
         . '<div class="row g-3 mb-3"><div class="col-md-4"><strong>' . e(fn_t('compounding_patient')) . ':</strong> ' . e((string) ($currentPreparation['patient_name_snapshot'] ?: '—')) . '</div><div class="col-md-4"><strong>' . e(fn_t('compounding_prescriber')) . ':</strong> ' . e((string) ($currentPreparation['prescriber_name_snapshot'] ?: '—')) . '</div><div class="col-md-4"><strong>' . e(fn_t('compounding_form')) . ':</strong> ' . e((string) ($currentPreparation['galenic_form'] ?: '—') . ($currentPreparation['galenic_quantity'] !== null && $currentPreparation['galenic_unit'] !== '' ? ' · ' . $formatQuantity($currentPreparation['galenic_quantity']) . ' ' . (string) $currentPreparation['galenic_unit'] : '')) . '</div></div>'
@@ -1879,7 +1910,7 @@ if ($requestedViewId > 0 && $currentPreparation !== null) {
         $aaa = strtoupper(str_replace('_', ' ', trim((string) ($line['instruction_key'] ?? ''))));
         $detailLines .= '<tr><td>' . e((string) $line['ingredient_text']) . '</td><td>' . e($aaa !== '' ? $aaa : '—') . '</td><td>' . e(trim(($formatQuantity($line['prescribed_quantity'] ?? null) ?: '—') . ' ' . (string) $line['prescribed_unit'])) . '</td><td>' . e(trim(($formatQuantity($line['protocol_quantity'] ?? null) ?: '—') . ' ' . (string) $line['protocol_unit'])) . '</td></tr>';
     }
-    $viewCode = (string) ($currentPreparation['m_code'] ?: ($typeCode((string) $currentPreparation['preparation_type']) . '-' . $currentPreparation['serial_number']));
+    $viewCode = (string) ($currentPreparation['m_code'] ?: ($typeCode((string) $currentPreparation['preparation_type']) . $currentPreparation['serial_number']));
     $content .= '<div class="modal fade show" id="magistral-modal" tabindex="-1" role="dialog" aria-modal="true" style="display:block;background:rgba(0,0,0,.45)"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5">' . e($viewCode) . ' · ' . e(fn_t('compounding_read_only_details')) . '</h2><a class="btn-close" href="' . e($baseUrl) . '" aria-label="' . e(fn_t('close')) . '"></a></div><div class="modal-body"><div class="row g-2 mb-3"><div class="col-md-6"><strong>' . e(fn_t('compounding_patient')) . ':</strong> ' . e((string) ($currentPreparation['patient_name_snapshot'] ?: '—')) . '</div><div class="col-md-6"><strong>' . e(fn_t('compounding_prescriber')) . ':</strong> ' . e((string) ($currentPreparation['prescriber_name_snapshot'] ?: '—')) . '</div><div class="col-md-6"><strong>' . e(fn_t('compounding_status')) . ':</strong> ' . e(fn_t('compounding_status_' . $currentPreparation['status'])) . '</div><div class="col-md-6"><strong>' . e(fn_t('compounding_form')) . ':</strong> ' . e((string) ($currentPreparation['galenic_form'] ?: '—') . ($currentPreparation['galenic_quantity'] !== null && $currentPreparation['galenic_unit'] !== '' ? ' · ' . $formatQuantity($currentPreparation['galenic_quantity']) . ' ' . (string) $currentPreparation['galenic_unit'] : '')) . '</div></div><h3 class="h6">' . e(fn_t('compounding_prescribed_copy')) . '</h3><pre class="text-wrap">' . e($prescribedCopyDisplay) . '</pre><div class="table-responsive"><table class="table table-sm"><thead><tr><th>' . e(fn_t('compounding_ingredient')) . '</th><th>AAA</th><th>' . e(fn_t('compounding_planned')) . '</th><th>' . e(fn_t('compounding_protocol_quantity')) . '</th></tr></thead><tbody>' . $detailLines . '</tbody></table></div>'
         . (!empty($currentPreparation['protocol_pdf_path']) ? '<a class="btn btn-outline-primary" href="' . e($baseUrl . '?pdf=' . $requestedViewId) . '" target="_blank" rel="noopener">' . e(fn_t('compounding_pdf_open')) . '</a>' : '') . '</div></div></div></div>';
 }
