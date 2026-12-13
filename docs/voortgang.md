@@ -19,6 +19,8 @@
 
 ## 13 december 2026
 
+- De analysevelden heten nu **Activiteitsconversie** (lotwaarde uit het analysecertificaat) en **Zoutconversie** (stoichiometrische factor tussen base/actieve vorm en zoutvorm). Beide hebben een tooltip met uitleg en voorbeeld. De activiteitslijst toont biologische, massa- en vloeistofconcentraties; zoutconversie beperkt de eenheid tot `factor`. De zoutfactor staat in deze testversie technisch nog bij de potregistratie; vóór gebruik in berekeningen hoort die naar grondstofniveau te verhuizen. Geen migratie nodig; versie verhoogd naar `0.18.281`.
+
 - De eenheidsvelden voor potsterkte, omzetting en densiteit in het analyseregister gebruiken nu `compounding_conversion_units` uit dd_varia. Potsterkte en omzetting tonen de gegroepeerde conversie-eenheden; densiteit toont alleen de dichtheidseenheden. Nieuwe waarden bewaren de stabiele dd_varia-sleutel; in het overzicht wordt het vertaalde label getoond. Bestaande vrije tekst blijft zichtbaar. De migratie `migrations/20261213_110354_compounding_conversion_units.sql` moet uitgevoerd zijn. Geen nieuwe migratie nodig; versie verhoogd naar `0.18.280`.
 
 - De dd_varia-lijst `compounding_conversion_units` is toegevoegd met vijf categorieën en 23 meertalige conversie-eenheden, waaronder `mg/g`, `mcg/g`, `IE/mg`, `IE/g`, `% (m/v)`, `g/ml` en `mmol/l`. De eenheden kunnen via dd_varia uitgebreid of aangepast worden. Dit is alleen de beheerde keuzelijst; automatische berekeningen blijven buiten deze wijziging. Voer `migrations/20261213_110354_compounding_conversion_units.sql` uit; versie verhoogd naar `0.18.279`.

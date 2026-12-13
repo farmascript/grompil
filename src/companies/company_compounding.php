@@ -67,7 +67,8 @@ $cleanDecimal = static function (mixed $value, int $scale = 6): string|false|nul
 };
 $conversionUnitGroups = [];
 $conversionUnitLabels = [];
-$conversionUnitOptions = [];
+$activityUnitOptions = [];
+$saltConversionUnitOptions = [];
 $densityUnitOptions = [];
 foreach (dd_varia_get_options('compounding_conversion_units', '_root') as $unitGroup) {
     $groupKey = (string) ($unitGroup['key'] ?? '');
@@ -81,8 +82,12 @@ foreach (dd_varia_get_options('compounding_conversion_units', '_root') as $unitG
         $conversionUnitLabels[$unitKey] = (string) $unitOption['label'];
         if ($groupKey === 'density') {
             $densityUnitOptions[$unitKey] = (string) $unitOption['label'];
-        } else {
-            $conversionUnitOptions[$unitKey] = (string) $unitOption['label'];
+        }
+        if (in_array($groupKey, ['biological_activity', 'mass_mass', 'liquid_concentration'], true)) {
+            $activityUnitOptions[$unitKey] = (string) $unitOption['label'];
+        }
+        if ($unitKey === 'conversion_factor') {
+            $saltConversionUnitOptions[$unitKey] = (string) $unitOption['label'];
         }
     }
 }
@@ -100,6 +105,10 @@ $renderConversionUnitOptions = static function (array $allowedOptions) use ($con
     return $html;
 };
 $conversionUnitLabel = static fn(mixed $value): string => $conversionUnitLabels[(string) $value] ?? (string) $value;
+$tooltipLabel = static function (string $label, string $tooltip): string {
+    return '<span>' . e($label) . ' <span class="text-secondary" role="img" tabindex="0" aria-label="' . e($tooltip)
+        . '" title="' . e($tooltip) . '" data-bs-toggle="tooltip" data-bs-placement="top" data-compounding-tooltip>ⓘ</span></span>';
+};
 $formatQuantity = static function (mixed $value): string {
     if (!is_numeric($value)) return '';
     return rtrim(rtrim(number_format((float) $value, 3, '.', ''), '0'), '.');
@@ -863,8 +872,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $densityUnit = is_scalar($_POST['density_unit'] ?? null) ? trim((string) $_POST['density_unit']) : '';
             if (!$rawMaterialId || $rawMaterialId < 1 || strlen($supplier) > 200 || strlen($lot) > 120 || strlen($location) > 80
                 || $strength === false || $conversionValue === false || $density === false || $price === false
-                || ($strengthUnit !== '' && !array_key_exists($strengthUnit, $conversionUnitOptions))
-                || ($conversionUnit !== '' && !array_key_exists($conversionUnit, $conversionUnitOptions))
+                || ($strengthUnit !== '' && !array_key_exists($strengthUnit, $activityUnitOptions))
+                || ($conversionUnit !== '' && !array_key_exists($conversionUnit, $saltConversionUnitOptions))
                 || ($densityUnit !== '' && !array_key_exists($densityUnit, $densityUnitOptions))
                 || ($expires !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/D', $expires))) {
                 redirect($baseUrl . '?tab=analysis&result=invalid');
@@ -1497,8 +1506,8 @@ if ($tab === 'analysis') {
         : '';
     $content .= $analysisReturnLink . '<div class="card mb-4"><div class="card-header fw-semibold">' . e(fn_t('compounding_register_add')) . '</div><div class="card-body"><p class="small text-secondary">' . e(fn_t('compounding_register_intro')) . '</p><form method="post" class="row g-3">' . csrf_field() . '<input id="analysis-action" type="hidden" name="action" value="add_pot">' . $returnFields . '<div class="col-12 col-md-5">' . $materialsWidget('analysis-material-search', fn_t('compounding_material'), 'raw_material_id', null, false, $analysisMaterialName, $analysisMaterialId) . '</div>'
         . '<div class="col-12 col-md-3"><label class="form-label" for="analysis-order-line">' . e(fn_t('compounding_purchase_order_line')) . '</label><select id="analysis-order-line" class="form-select" name="purchase_order_line_id">' . $purchaseLineOptions . '</select></div><div class="col-12 col-md-3"><label class="form-label" for="analysis-supplier">' . e(fn_t('compounding_supplier')) . '</label><input id="analysis-supplier" class="form-control" name="supplier_name"></div><div class="col-12 col-md-2"><label class="form-label" for="analysis-lot">' . e(fn_t('compounding_lot')) . '</label><input id="analysis-lot" class="form-control" name="supplier_lot_number"></div><div class="col-12 col-md-2"><label class="form-label" for="analysis-expiry">' . e(fn_t('compounding_expiry')) . '</label><input id="analysis-expiry" type="date" class="form-control" name="expires_on"></div>'
-        . '<div class="col-6 col-md-2"><label class="form-label" for="analysis-strength">' . e(fn_t('compounding_strength')) . '</label><input id="analysis-strength" class="form-control" name="pot_strength" inputmode="decimal"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-strength-unit">' . e(fn_t('compounding_unit')) . '</label><select id="analysis-strength-unit" class="form-select" name="pot_strength_unit">' . $renderConversionUnitOptions($conversionUnitOptions) . '</select></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-conversion">' . e(fn_t('compounding_conversion')) . '</label><input id="analysis-conversion" class="form-control" name="pot_conversion_value" inputmode="decimal"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-conversion-unit">' . e(fn_t('compounding_unit')) . '</label><select id="analysis-conversion-unit" class="form-select" name="pot_conversion_unit">' . $renderConversionUnitOptions($conversionUnitOptions) . '</select></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-density">' . e(fn_t('compounding_density')) . '</label><input id="analysis-density" class="form-control" name="density" inputmode="decimal"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-density-unit">' . e(fn_t('compounding_unit')) . '</label><select id="analysis-density-unit" class="form-select" name="density_unit">' . $renderConversionUnitOptions($densityUnitOptions) . '</select></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-location">' . e(fn_t('compounding_location')) . '</label><input id="analysis-location" class="form-control" name="location_code"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-price">' . e(fn_t('compounding_purchase_price')) . '</label><input id="analysis-price" class="form-control" name="purchase_price" inputmode="decimal"></div><div class="col-12"><button class="btn btn-primary" type="submit">' . e(fn_t('compounding_register_save')) . '</button></div></form></div></div>';
-    $content .= '<div class="card"><div class="card-header fw-semibold">' . e(fn_t('compounding_register_title')) . '</div><div class="table-responsive"><table class="table table-striped align-middle mb-0"><thead><tr><th>' . e(fn_t('compounding_pot_id')) . '</th><th>' . e(fn_t('compounding_material')) . '</th><th>' . e(fn_t('compounding_lot')) . '</th><th>' . e(fn_t('compounding_expiry')) . '</th><th>' . e(fn_t('compounding_location')) . '</th><th>' . e(fn_t('compounding_strength')) . '</th><th>' . e(fn_t('compounding_conversion')) . '</th><th></th></tr></thead><tbody>';
+        . '<div class="col-6 col-md-2"><label class="form-label" for="analysis-strength">' . $tooltipLabel(fn_t('compounding_activity_conversion'), fn_t('compounding_activity_conversion_help')) . '</label><input id="analysis-strength" class="form-control" name="pot_strength" inputmode="decimal"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-strength-unit">' . e(fn_t('compounding_unit')) . '</label><select id="analysis-strength-unit" class="form-select" name="pot_strength_unit">' . $renderConversionUnitOptions($activityUnitOptions) . '</select></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-conversion">' . $tooltipLabel(fn_t('compounding_salt_conversion'), fn_t('compounding_salt_conversion_help')) . '</label><input id="analysis-conversion" class="form-control" name="pot_conversion_value" inputmode="decimal"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-conversion-unit">' . e(fn_t('compounding_unit')) . '</label><select id="analysis-conversion-unit" class="form-select" name="pot_conversion_unit">' . $renderConversionUnitOptions($saltConversionUnitOptions) . '</select></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-density">' . e(fn_t('compounding_density')) . '</label><input id="analysis-density" class="form-control" name="density" inputmode="decimal"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-density-unit">' . e(fn_t('compounding_unit')) . '</label><select id="analysis-density-unit" class="form-select" name="density_unit">' . $renderConversionUnitOptions($densityUnitOptions) . '</select></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-location">' . e(fn_t('compounding_location')) . '</label><input id="analysis-location" class="form-control" name="location_code"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-price">' . e(fn_t('compounding_purchase_price')) . '</label><input id="analysis-price" class="form-control" name="purchase_price" inputmode="decimal"></div><div class="col-12"><button class="btn btn-primary" type="submit">' . e(fn_t('compounding_register_save')) . '</button></div></form></div></div>';
+    $content .= '<div class="card"><div class="card-header fw-semibold">' . e(fn_t('compounding_register_title')) . '</div><div class="table-responsive"><table class="table table-striped align-middle mb-0"><thead><tr><th>' . e(fn_t('compounding_pot_id')) . '</th><th>' . e(fn_t('compounding_material')) . '</th><th>' . e(fn_t('compounding_lot')) . '</th><th>' . e(fn_t('compounding_expiry')) . '</th><th>' . e(fn_t('compounding_location')) . '</th><th>' . $tooltipLabel(fn_t('compounding_activity_conversion'), fn_t('compounding_activity_conversion_help')) . '</th><th>' . $tooltipLabel(fn_t('compounding_salt_conversion'), fn_t('compounding_salt_conversion_help')) . '</th><th></th></tr></thead><tbody>';
     if ($analysisMaterialId > 0 && $analysisPots === []) {
         $content .= '<tr><td colspan="8" class="text-secondary">' . e(fn_t('compounding_register_empty_for_material')) . '</td></tr>';
     }
@@ -1656,6 +1665,7 @@ $content .= '</main><style>
 #protocol [data-weighing-list].is-outside-tolerance .form-control,#protocol [data-weighing-list].is-outside-tolerance .form-select{background-color:#f8d7da!important}
 </style><script>
 (() => {
+  document.querySelectorAll("[data-compounding-tooltip]").forEach(element => window.bootstrap?.Tooltip?.getOrCreateInstance(element, {trigger:"hover focus"}));
   const searchUrl = ' . json_encode($baseUrl . '?api=materials&q=', JSON_UNESCAPED_SLASHES) . ';
   const entitySearchUrl = ' . json_encode($baseUrl . '?api=', JSON_UNESCAPED_SLASHES) . ';
   const startModal = ' . ($startModal ? 'true' : 'false') . ';
