@@ -19,6 +19,8 @@
 
 ## 13 december 2026
 
+- De PDF-preview was goed uitgelijnd, maar QZ liet de printerdriver het papierformaat en de schaling automatisch bepalen. Voor analyselabels stuurt QZ nu expliciet 89 × 36 mm, landscape, nulmarges en geen herschaling; de visuele PDF-layout zelf is niet aangepast. Dit staat als printerspecifieke instelling in het DYMO-profiel. Geen migratie nodig; versie verhoogd naar `0.18.289`.
+
 - Na de linkermarge is nu ook de bovenmarge van het pot-ID gecorrigeerd. De ID en productomschrijving staan 3,2 mm lager in zowel de QZ-PDF als de browserafdruk; de wijziging staat in het DYMO-layoutprofiel met dezelfde terugvalwaarden. Geen migratie nodig; versie verhoogd naar `0.18.288`.
 
 - De DYMO-labelinhoud was op de nieuwe proefafdruk links nog afgesneden. De veilige linkermarge is verder vergroot van 5,5 naar 10 mm; nummer, omschrijving, details en barcodeposities zijn daarop afgestemd. Ook de terugvallayout bij ontbrekende JSON-profielen gebruikt dezelfde instellingen. Geen migratie nodig; versie verhoogd naar `0.18.287`.
