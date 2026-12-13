@@ -320,6 +320,35 @@ $makeAnalysisLabelPdf = static function (array $label) use ($pdfEscape, $code128
             : 100;
         $commands[] = sprintf('BT /%s %.2F Tf %.2F Tz 1 0 0 1 %.2F %.2F Tm (%s) Tj ET', $bold ? 'F2' : 'F1', $size, $horizontalScale, $x, $y, $pdfEscape($value));
     };
+    $wrapLabelText = static function (string $value, float $size, float $maxWidth): array {
+        $words = preg_split('/\s+/u', trim($value), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if ($words === []) return [''];
+        $maxCharacters = max(1, (int) floor($maxWidth / max(1, $size * 0.52)));
+        $lines = [];
+        $line = '';
+        foreach ($words as $word) {
+            $encodedWord = iconv('UTF-8', 'Windows-1252//TRANSLIT', $word);
+            $wordLength = strlen($encodedWord === false ? $word : $encodedWord);
+            if ($wordLength > $maxCharacters) {
+                if ($line !== '') { $lines[] = $line; $line = ''; }
+                $parts = str_split($encodedWord === false ? $word : $encodedWord, $maxCharacters);
+                if (count($parts) > 1) array_push($lines, ...array_slice($parts, 0, -1));
+                $line = (string) end($parts);
+                continue;
+            }
+            $candidate = $line === '' ? $word : $line . ' ' . $word;
+            $encodedCandidate = iconv('UTF-8', 'Windows-1252//TRANSLIT', $candidate);
+            $candidateLength = strlen($encodedCandidate === false ? $candidate : $encodedCandidate);
+            if ($line !== '' && $candidateLength > $maxCharacters) {
+                $lines[] = $line;
+                $line = $word;
+            } else {
+                $line = $candidate;
+            }
+        }
+        if ($line !== '') $lines[] = $line;
+        return $lines ?: [''];
+    };
     $number = '#' . (int) ($label['serial_number'] ?? 0);
     $material = trim((string) ($label['preferred_name_nl'] ?? ''));
     $header = $analysisLabelLayout['header'] ?? [];
@@ -327,10 +356,14 @@ $makeAnalysisLabelPdf = static function (array $label) use ($pdfEscape, $code128
     $barcode = $analysisLabelLayout['barcode'] ?? [];
     $topBaseline = static fn(float $topMm): float => $pageHeight - $labelMmToPt($topMm);
     $write($number, $labelMmToPt((float) ($header['number_x_mm'] ?? 5.5)), $topBaseline((float) ($header['number_baseline_from_top_mm'] ?? 4.2)), (float) ($header['number_font_pt'] ?? 14), true);
-    // Keep the description on one line whenever it fits; a fixed character
-    // wrap wasted available width on label names that fit on a single line.
     $descriptionX = $labelMmToPt((float) ($header['description_x_mm'] ?? 19));
-    $write($material, $descriptionX, $topBaseline((float) ($header['description_baseline_from_top_mm'] ?? 4.5)), (float) ($header['description_font_pt'] ?? 11), true, $pageWidth - $descriptionX - $labelMmToPt((float) (($analysisLabelLayout['safe_padding_mm']['right'] ?? 2) + 1)));
+    $descriptionSize = (float) ($header['description_font_pt'] ?? 11);
+    $descriptionMaxWidth = $pageWidth - $descriptionX - $labelMmToPt((float) (($analysisLabelLayout['safe_padding_mm']['right'] ?? 2) + 1));
+    $descriptionLines = $wrapLabelText($material, $descriptionSize, $descriptionMaxWidth);
+    $descriptionLineStepMm = $descriptionSize * 25.4 / 72 * (float) ($header['description_line_height'] ?? 1.05);
+    foreach ($descriptionLines as $lineIndex => $descriptionLine) {
+        $write($descriptionLine, $descriptionX, $topBaseline((float) ($header['description_baseline_from_top_mm'] ?? 4.5) + ($lineIndex * $descriptionLineStepMm)), $descriptionSize, true);
+    }
     $barcodeRuns = $code128Runs((string) (int) ($label['serial_number'] ?? 0));
     $barcodeQuietModules = 10;
     $barcodeModule = $labelMmToPt((float) ($barcode['module_mm'] ?? 0.36));

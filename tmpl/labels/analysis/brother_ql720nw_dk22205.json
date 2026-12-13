@@ -34,9 +34,9 @@
     "font_pt": 15,
     "gap_mm": 0.4,
     "line_height": 1.05,
-    "baselines_from_top_mm": [14, 20, 26, 32],
+    "baselines_from_top_mm": [20, 26, 32, 38],
     "synonyms_font_pt": 14,
-    "synonyms_baseline_from_top_mm": 44,
+    "synonyms_baseline_from_top_mm": 50,
     "synonyms_max_height_mm": 5,
     "body_min_height_mm": 27
   },
