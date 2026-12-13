@@ -228,21 +228,21 @@ if (!is_array($analysisLabelLayout)) {
     // deployment; the JSON profile remains the editable source of the layout.
     $analysisLabelLayout = [
         'width_mm' => 89, 'height_mm' => 36, 'print_width_mm' => 88.5, 'print_height_mm' => 35.5,
-        'safe_padding_mm' => ['top' => 1.5, 'right' => 2, 'bottom' => 1, 'left' => 5.5],
+        'safe_padding_mm' => ['top' => 1.5, 'right' => 2, 'bottom' => 1, 'left' => 10],
         'header' => [
             'number_column_mm' => 12, 'gap_mm' => 1, 'min_height_mm' => 7, 'number_font_pt' => 14,
-            'number_x_mm' => 5.5, 'number_baseline_from_top_mm' => 4.2, 'description_x_mm' => 19,
+            'number_x_mm' => 10, 'number_baseline_from_top_mm' => 4.2, 'description_x_mm' => 23.5,
             'description_font_pt' => 11, 'description_baseline_from_top_mm' => 4.5,
             'description_line_height' => 1.05, 'description_max_height_mm' => 8,
         ],
         'label_gap_mm' => 0.7,
         'details' => [
-            'x_mm' => 5.5, 'font_pt' => 10.5, 'gap_mm' => 0.6, 'line_height' => 1.05,
+            'x_mm' => 10, 'font_pt' => 10.5, 'gap_mm' => 0.6, 'line_height' => 1.05,
             'baselines_from_top_mm' => [10.1, 14, 17.9, 21.8], 'synonyms_font_pt' => 9.5,
             'synonyms_baseline_from_top_mm' => 31.7, 'synonyms_max_height_mm' => 5, 'body_min_height_mm' => 19,
         ],
         'barcode' => [
-            'x_mm' => 57.5, 'top_mm' => 10, 'max_width_mm' => 27, 'module_mm' => 0.36,
+            'x_mm' => 61, 'top_mm' => 10, 'max_width_mm' => 25, 'module_mm' => 0.36,
             'height_mm' => 10, 'html_column_mm' => 30, 'html_shift_right_mm' => 1.5,
         ],
     ];
@@ -627,7 +627,7 @@ if (isset($_GET['label'])) {
         $labelNumberColumnMm = (float) ($analysisLabelLayout['header']['number_column_mm'] ?? 12);
         $labelNumberFontPt = (float) ($analysisLabelLayout['header']['number_font_pt'] ?? 14);
         $labelDescriptionFontPt = (float) ($analysisLabelLayout['header']['description_font_pt'] ?? 11);
-        $labelBarcodeMaxWidthMm = (float) ($analysisLabelLayout['barcode']['max_width_mm'] ?? 27);
+        $labelBarcodeMaxWidthMm = (float) ($analysisLabelLayout['barcode']['max_width_mm'] ?? 25);
         $labelBarcodeHeightMm = (float) ($analysisLabelLayout['barcode']['height_mm'] ?? 10);
         $labelBarcodeColumnMm = (float) ($analysisLabelLayout['barcode']['html_column_mm'] ?? 30);
         $labelBarcodeHtmlShiftMm = (float) ($analysisLabelLayout['barcode']['html_shift_right_mm'] ?? 1.5);
@@ -642,7 +642,7 @@ if (isset($_GET['label'])) {
                 *{box-sizing:border-box}
                 body{font:14px Arial,sans-serif;color:#111;margin:1.5rem;background:#f3f4f6}
                 .print-help{margin:0 0 1rem;color:#374151;font-size:14px}
-                .label{width:' . number_format($labelWidthMm, 2, '.', '') . 'mm;height:' . number_format($labelHeightMm, 2, '.', '') . 'mm;padding:' . number_format((float) ($labelPadding['top'] ?? 1.5), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['right'] ?? 2), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['bottom'] ?? 1), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['left'] ?? 5.5), 2, '.', '') . 'mm;background:#fff;border:1px solid #aaa;display:flex;flex-direction:column;gap:' . number_format((float) ($analysisLabelLayout['label_gap_mm'] ?? 0.7), 2, '.', '') . 'mm;overflow:hidden}
+                .label{width:' . number_format($labelWidthMm, 2, '.', '') . 'mm;height:' . number_format($labelHeightMm, 2, '.', '') . 'mm;padding:' . number_format((float) ($labelPadding['top'] ?? 1.5), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['right'] ?? 2), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['bottom'] ?? 1), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['left'] ?? 10), 2, '.', '') . 'mm;background:#fff;border:1px solid #aaa;display:flex;flex-direction:column;gap:' . number_format((float) ($analysisLabelLayout['label_gap_mm'] ?? 0.7), 2, '.', '') . 'mm;overflow:hidden}
                 .label-head{display:grid;grid-template-columns:' . number_format($labelNumberColumnMm, 2, '.', '') . 'mm minmax(0,1fr);gap:' . number_format((float) ($labelHeader['gap_mm'] ?? 1), 2, '.', '') . 'mm;align-items:start;min-height:' . number_format((float) ($labelHeader['min_height_mm'] ?? 7), 2, '.', '') . 'mm}
                 .number{font-size:' . number_format($labelNumberFontPt, 2, '.', '') . 'pt;line-height:1;font-weight:700;white-space:nowrap}
                 .material{font-size:' . number_format($labelDescriptionFontPt, 2, '.', '') . 'pt;line-height:' . number_format((float) ($labelHeader['description_line_height'] ?? 1.05), 2, '.', '') . ';font-weight:700;overflow-wrap:anywhere;max-height:' . number_format((float) ($labelHeader['description_max_height_mm'] ?? 8), 2, '.', '') . 'mm;overflow:hidden}
@@ -655,7 +655,7 @@ if (isset($_GET['label'])) {
                 @media print{
                     html,body{width:' . number_format($labelWidthMm, 2, '.', '') . 'mm;height:' . number_format($labelHeightMm, 2, '.', '') . 'mm;min-height:0;max-height:' . number_format($labelHeightMm, 2, '.', '') . 'mm;margin:0;padding:0;overflow:hidden!important;background:#fff}
                     .print-help,.print-button,.qz-printing{display:none!important}
-                    .label{position:absolute;inset:0 auto auto 0;width:' . number_format($labelPrintWidthMm, 2, '.', '') . 'mm;height:' . number_format($labelPrintHeightMm, 2, '.', '') . 'mm;margin:0;border:0;padding:' . number_format((float) ($labelPadding['top'] ?? 1.5), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['right'] ?? 2), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['bottom'] ?? 1), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['left'] ?? 5.5), 2, '.', '') . 'mm;break-inside:avoid;page-break-inside:avoid}
+                    .label{position:absolute;inset:0 auto auto 0;width:' . number_format($labelPrintWidthMm, 2, '.', '') . 'mm;height:' . number_format($labelPrintHeightMm, 2, '.', '') . 'mm;margin:0;border:0;padding:' . number_format((float) ($labelPadding['top'] ?? 1.5), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['right'] ?? 2), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['bottom'] ?? 1), 2, '.', '') . 'mm ' . number_format((float) ($labelPadding['left'] ?? 10), 2, '.', '') . 'mm;break-inside:avoid;page-break-inside:avoid}
                 }
             </style></head><body>'
             . '<p class="print-help">' . e(fn_t('compounding_label_print_setup')) . '</p>'

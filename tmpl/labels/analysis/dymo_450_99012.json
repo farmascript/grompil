@@ -10,16 +10,16 @@
     "top": 1.5,
     "right": 2,
     "bottom": 1,
-    "left": 5.5
+    "left": 10
   },
   "header": {
     "number_column_mm": 12,
     "gap_mm": 1,
     "min_height_mm": 7,
     "number_font_pt": 14,
-    "number_x_mm": 5.5,
+    "number_x_mm": 10,
     "number_baseline_from_top_mm": 4.2,
-    "description_x_mm": 19,
+    "description_x_mm": 23.5,
     "description_font_pt": 11,
     "description_baseline_from_top_mm": 4.5,
     "description_line_height": 1.05,
@@ -27,7 +27,7 @@
   },
   "label_gap_mm": 0.7,
   "details": {
-    "x_mm": 5.5,
+    "x_mm": 10,
     "font_pt": 10.5,
     "gap_mm": 0.6,
     "line_height": 1.05,
@@ -38,9 +38,9 @@
     "body_min_height_mm": 19
   },
   "barcode": {
-    "x_mm": 57.5,
+    "x_mm": 61,
     "top_mm": 10,
-    "max_width_mm": 27,
+    "max_width_mm": 25,
     "module_mm": 0.36,
     "height_mm": 10,
     "html_column_mm": 30,
