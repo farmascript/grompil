@@ -3,7 +3,7 @@
 ## In gebruik nemen
 
 1. Maak eerst een back-up van de testdatabase.
-2. Voer `migrations/20261211_132009_compounding_foundation.sql` en daarna `migrations/20261211_143725_compounding_galenic_form_dropdown.sql` als databasebeheerder uit, na de bestaande migraties voor magistrale grondstoffen en aankoopontvangsten.
+2. Voer `migrations/20261211_132009_compounding_foundation.sql` en daarna `migrations/20261211_143725_compounding_galenic_form_dropdown.sql` als databasebeheerder uit, na de bestaande migraties voor magistrale grondstoffen en aankoopontvangsten. Voer voor formuleherzieningen ook `migrations/20261213_160500_compounding_formula_weighing_revisions.sql` uit.
 3. Zet de nieuwe PHP- en vertaalbestanden samen met versie `0.18.225` op de testomgeving.
 4. Ken in het bedrijfsrollenbeheer de machtiging **Magistrale bereidingen beheren** toe aan een testrol.
 5. Stel indien nodig `GROMPIL_PRIVATE_STORAGE_DIR` in op een map buiten de publieke webroot die schrijfbaar is voor PHP. Zonder instelling wordt `grompil_private` naast de applicatiemap gebruikt. Protocol-PDF's worden niet publiek opgeslagen.
@@ -18,6 +18,7 @@ Open daarna **Magistrale bereidingen** vanuit de bedrijfsnavigatie via een gebru
 4. Open het protocol. Wijzig de volgorde of protocolhoeveelheid, registreer de werkelijke weging en pot-ID, en bewaar. Probeer ook een verkeerde grondstof, een lege pot en een weging buiten tolerantie.
 5. Valideer een bereiding die binnen de tolerantie valt. Controleer dat de M-code behouden blijft, een afzonderlijke P-code wordt toegekend en het beveiligde PDF-protocol opent.
 6. Maak ook een voorraadbereiding, huisspecialiteit en halffabricaat aan. Controleer dat hun eigen reeksen vanaf 0 lopen en dat ze geen individuele verpakking krijgen.
+7. Valideer een voorraadbereiding, halffabricaat of huisspecialiteit. Open **Formule wijzigen** en annuleer; controleer dat de gevalideerde status, wegingen en PDF behouden blijven. Open daarna opnieuw, wijzig of voeg een ingrediënt toe en sla op als concept. Controleer dat de oude wegingen niet bij de nieuwe validatie worden opgeteld, dat de nieuwe revisie opnieuw moet worden gewogen en gevalideerd, en dat de vorige protocol-PDF met historische wegingen bereikbaar blijft. Valideer de nieuwe revisie en controleer daarna opnieuw de PDF-historiek.
 
 Gebruik voor de eerste test fictieve patiënt- en voorschrijvergegevens en niet-klinische hoeveelheden.
 
@@ -27,6 +28,7 @@ Gebruik voor de eerste test fictieve patiënt- en voorschrijvergegevens en niet-
 - Automatisch gegenereerde M-code voor individuele bereidingen; afzonderlijke V-, H- en F-reeksen voor voorraadbereidingen, huisspecialiteiten en halffabrikaten.
 - Een protocol- en uitvoeringsscherm met aanpasbare volgorde, protocolhoeveelheden, werkelijke wegingen en koppeling aan één of meer potten.
 - Tolerantiecontrole bij afsluiten en een afzonderlijke P-code plus privé opgeslagen PDF na validatie.
+- Formules van gevalideerde voorraadbereidingen, halffabricaten en huisspecialiteiten kunnen worden gewijzigd of aangevuld. Annuleren bewaart de gevalideerde revisie; bevestigde wijzigingen gaan terug naar concept. Oude wegingen blijven buiten de nieuwe revisie en worden pas na succesvolle validatie opgeschoond. Eerdere protocol-PDF's blijven als historiek raadpleegbaar.
 - Bedrijfsmachtiging, bedrijfsscope op de tabellen en beperkte toegang tot opgeslagen PDF's.
 
 ## Bewuste grenzen van deze testfase

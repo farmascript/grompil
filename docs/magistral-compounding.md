@@ -151,6 +151,23 @@ patient/prescriber fields. House specialties reuse company product management;
 that route only accepts and lists CNKs beginning with `09`, uses the pharmacy
 as supplier, and exposes the existing stock movement ledger.
 
+Validated formulas for stock preparations, semi-finished preparations and
+house specialties can be corrected or extended from their protocol view.
+Opening formula edit mode does not modify the stored preparation; cancelling
+preserves its validated state. Saving a confirmed change records a revision,
+returns the preparation to draft, clears current validation metadata and
+requires new weighings and validation. The individual patient-preparation
+flow is not included in this edit mode.
+
+Weighings from the previous validated revision are marked inactive when the
+change is saved. They are excluded from new validation and PDF generation, but
+remain in the weighing table until the new revision validates successfully.
+The older protocol PDF remains available from the preparation view and keeps
+the historical weighings for its revision. New protocol PDFs use a distinct
+filename and do not overwrite previous revisions. Existing databases must run
+`migrations/20261213_160500_compounding_formula_weighing_revisions.sql` before
+using this workflow.
+
 This screen slice does not yet implement the remaining stock-preparation batch
 balance, expiry/production date fields, separate available/depleted history,
 quantity deduction from dispensing, or semi-finished selection as a protocol

@@ -19,6 +19,8 @@
 
 ## 13 december 2026
 
+- Gevalideerde formules van voorraadbereidingen, halffabricaten en huisspecialiteiten kunnen via het protocol worden gecorrigeerd of aangevuld. Het openen van de bewerkmodus wijzigt niets; annuleren behoudt de gevalideerde situatie. Na bevestigde opslag gaat de formule terug naar concept en moet ze opnieuw worden gewogen en gevalideerd. Eerdere wegingen worden inactief gemaakt, blijven bewaard tot de nieuwe validatie slaagt en kunnen de nieuwe controle niet beïnvloeden. Protocol-PDF's van eerdere revisies blijven bewaard en zijn vanuit het protocol te openen; nieuwe PDF's overschrijven de oude niet. Voer op bestaande databases `migrations/20261213_160500_compounding_formula_weighing_revisions.sql` uit voordat deze functie wordt gebruikt. Dit is nog functionele testfase; er is geen productievalidatie uitgevoerd.
+
 - De expliciete QZ-instellingen voor papierformaat, oriëntatie en herschaling maakten het analyselabel leeg. Die opties zijn teruggedraaid; QZ gebruikt weer de eerder werkende printerconfiguratie en de bestaande 89 × 36 mm-PDF. Versie verhoogd naar `0.18.290`.
 
 - De PDF-preview was goed uitgelijnd, maar QZ liet de printerdriver het papierformaat en de schaling automatisch bepalen. Voor analyselabels stuurt QZ nu expliciet 89 × 36 mm, landscape, nulmarges en geen herschaling; de visuele PDF-layout zelf is niet aangepast. Dit staat als printerspecifieke instelling in het DYMO-profiel. Geen migratie nodig; versie verhoogd naar `0.18.289`.
