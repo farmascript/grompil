@@ -103,11 +103,11 @@
   });
 
   const assignedPrinter = (type) => readAssignments()[type] || '';
-  const printPdf = async (type, base64, jobName, printOptions = {}) => {
+  const printPdf = async (type, base64, jobName) => {
     const printer = assignedPrinter(type);
     if (!printer) throw new Error(text.printerNotSelected);
     const qz = await connect();
-    const config = qz.configs.create(printer, { jobName, ...printOptions });
+    const config = qz.configs.create(printer, { jobName });
     await qz.print(config, [{ type: 'pixel', format: 'pdf', flavor: 'base64', data: base64 }]);
   };
 
@@ -116,18 +116,7 @@
       button.disabled = true;
       try {
         const type = button.dataset.qzPrint;
-        if (type === 'analysis_label') {
-          const width = Number(button.dataset.qzPageWidthMm);
-          const height = Number(button.dataset.qzPageHeightMm);
-          const printOptions = Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0 ? {
-            units: button.dataset.qzUnits || 'mm',
-            size: { width, height },
-            orientation: button.dataset.qzOrientation || 'landscape',
-            margins: Number(button.dataset.qzMarginsMm || 0),
-            scaleContent: button.dataset.qzScaleContent === 'true',
-          } : {};
-          await printPdf(type, button.dataset.pdfBase64 || '', text.printerAnalysis || 'Grompil analysis label', printOptions);
-        }
+        if (type === 'analysis_label') await printPdf(type, button.dataset.pdfBase64 || '', text.printerAnalysis || 'Grompil analysis label');
         else if (type === 'dispensing_receipt') await printPdf(type, button.dataset.pdfBase64 || '', text.printerReceipt || 'Grompil dispensing receipt');
         else throw new Error(text.printerFailed);
         setStatus(text.printerSent);

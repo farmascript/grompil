@@ -19,6 +19,8 @@
 
 ## 13 december 2026
 
+- De expliciete QZ-instellingen voor papierformaat, oriëntatie en herschaling maakten het analyselabel leeg. Die opties zijn teruggedraaid; QZ gebruikt weer de eerder werkende printerconfiguratie en de bestaande 89 × 36 mm-PDF. Versie verhoogd naar `0.18.290`.
+
 - De PDF-preview was goed uitgelijnd, maar QZ liet de printerdriver het papierformaat en de schaling automatisch bepalen. Voor analyselabels stuurt QZ nu expliciet 89 × 36 mm, landscape, nulmarges en geen herschaling; de visuele PDF-layout zelf is niet aangepast. Dit staat als printerspecifieke instelling in het DYMO-profiel. Geen migratie nodig; versie verhoogd naar `0.18.289`.
 
 - Na de linkermarge is nu ook de bovenmarge van het pot-ID gecorrigeerd. De ID en productomschrijving staan 3,2 mm lager in zowel de QZ-PDF als de browserafdruk; de wijziging staat in het DYMO-layoutprofiel met dezelfde terugvalwaarden. Geen migratie nodig; versie verhoogd naar `0.18.288`.

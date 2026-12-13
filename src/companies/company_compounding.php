@@ -245,7 +245,6 @@ if (!is_array($analysisLabelLayout)) {
             'x_mm' => 61, 'top_mm' => 10, 'max_width_mm' => 25, 'module_mm' => 0.36,
             'height_mm' => 10, 'html_column_mm' => 30, 'html_shift_right_mm' => 1.5,
         ],
-        'qz_print' => ['units' => 'mm', 'orientation' => 'landscape', 'margins_mm' => 0, 'scale_content' => false],
     ];
 }
 $labelMmToPt = static fn(float $value): float => $value * 72 / 25.4;
@@ -637,7 +636,6 @@ if (isset($_GET['label'])) {
         $labelHeader = $analysisLabelLayout['header'] ?? [];
         $labelDetails = $analysisLabelLayout['details'] ?? [];
         $labelHeaderTopShiftMm = (float) ($labelHeader['html_top_shift_mm'] ?? 3.2);
-        $labelQzPrint = $analysisLabelLayout['qz_print'] ?? [];
         header('Content-Type: text/html; charset=utf-8');
         echo '<!doctype html><html lang="' . e(strtolower((string) ($_SESSION['language'] ?? 'NL'))) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . e(fn_t('compounding_pot_id')) . ' #' . (int) $label['serial_number'] . '</title>'
             . '<style>
@@ -670,7 +668,7 @@ if (isset($_GET['label'])) {
             . '</div>' . $makeAnalysisBarcodeSvg((string) (int) $label['serial_number']) . '</div>'
             . (trim((string) ($label['synonyms'] ?? '')) !== '' ? '<div class="detail detail-synonyms"><strong>' . e(fn_t('compounding_label_synonyms_short')) . ':</strong> ' . e((string) $label['synonyms']) . '</div>' : '')
             . '</main>'
-            . '<button class="print-button" type="button" data-qz-print="analysis_label" data-pdf-base64="' . e(base64_encode($makeAnalysisLabelPdf($label))) . '" data-qz-page-width-mm="' . number_format($labelWidthMm, 2, '.', '') . '" data-qz-page-height-mm="' . number_format($labelHeightMm, 2, '.', '') . '" data-qz-units="' . e((string) ($labelQzPrint['units'] ?? 'mm')) . '" data-qz-orientation="' . e((string) ($labelQzPrint['orientation'] ?? 'landscape')) . '" data-qz-margins-mm="' . number_format((float) ($labelQzPrint['margins_mm'] ?? 0), 2, '.', '') . '" data-qz-scale-content="' . (!empty($labelQzPrint['scale_content']) ? 'true' : 'false') . '">' . e(fn_t('qz_print_label_direct')) . '</button>'
+            . '<button class="print-button" type="button" data-qz-print="analysis_label" data-pdf-base64="' . e(base64_encode($makeAnalysisLabelPdf($label))) . '">' . e(fn_t('qz_print_label_direct')) . '</button>'
             . '<button class="print-button" type="button" onclick="window.print()">' . e(fn_t('compounding_print_label')) . '</button>'
             . grompil_qz_printing_widget(true) . '</body></html>';
     } catch (GrompilDatabaseQueryException) {
