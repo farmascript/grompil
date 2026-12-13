@@ -49,10 +49,8 @@
     "html_shift_right_mm": 0
   },
   "qz_print": {
-    "units": "mm",
-    "orientation": "landscape",
+    "inherit_pdf_size": true,
     "margins_mm": 0,
-    "scale_content": false,
-    "custom_size": true
+    "scale_content": false
   }
 }

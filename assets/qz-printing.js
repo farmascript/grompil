@@ -141,9 +141,10 @@
           const width = Number(button.dataset.qzPageWidthMm);
           const height = Number(button.dataset.qzPageHeightMm);
           const printOptions = Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0 ? {
-            units: button.dataset.qzUnits || 'mm',
-            size: { width, height, custom: button.dataset.qzSizeCustom === 'true' },
-            orientation: button.dataset.qzOrientation || null,
+            size: button.dataset.qzInheritPdfSize === 'true'
+              ? 'inherit'
+              : { width, height, units: button.dataset.qzUnits || 'mm', custom: button.dataset.qzSizeCustom === 'true' },
+            ...(button.dataset.qzOrientation ? { orientation: button.dataset.qzOrientation } : {}),
             margins: Number(button.dataset.qzMarginsMm || 0),
             scaleContent: button.dataset.qzScaleContent === 'true',
           } : {};

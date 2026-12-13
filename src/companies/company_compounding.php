@@ -661,6 +661,7 @@ if (isset($_GET['label'])) {
                 . ' data-qz-orientation="' . e((string) ($labelQzPrint['orientation'] ?? '')) . '"'
                 . ' data-qz-margins-mm="' . number_format((float) ($labelQzPrint['margins_mm'] ?? 0), 2, '.', '') . '"'
                 . ' data-qz-scale-content="' . (!empty($labelQzPrint['scale_content']) ? 'true' : 'false') . '"'
+                . ' data-qz-inherit-pdf-size="' . (!empty($labelQzPrint['inherit_pdf_size']) ? 'true' : 'false') . '"'
                 . ' data-qz-size-custom="' . (!empty($labelQzPrint['custom_size']) ? 'true' : 'false') . '"';
         }
         $profileOptions = '';
