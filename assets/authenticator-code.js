@@ -12,6 +12,7 @@
     const totpPattern = '[0-9]{6}';
     const recoveryPattern = '[0-9A-Fa-f ]{6,16}';
     let mode = 'totp';
+    let submitting = false;
 
     const renderSlots = () => {
         const value = input.value.slice(0, 6);
@@ -51,6 +52,13 @@
             }
         }
         renderSlots();
+        if (mode === 'totp' && !submitting && /^\d{6}$/.test(input.value)) {
+            const form = input.form;
+            if (form) {
+                submitting = true;
+                form.requestSubmit();
+            }
+        }
     });
     input.addEventListener('click', renderSlots);
     input.addEventListener('keyup', renderSlots);
