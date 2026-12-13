@@ -19,6 +19,8 @@
 
 ## 13 december 2026
 
+- De eenheidsvelden voor potsterkte, omzetting en densiteit in het analyseregister gebruiken nu `compounding_conversion_units` uit dd_varia. Potsterkte en omzetting tonen de gegroepeerde conversie-eenheden; densiteit toont alleen de dichtheidseenheden. Nieuwe waarden bewaren de stabiele dd_varia-sleutel; in het overzicht wordt het vertaalde label getoond. Bestaande vrije tekst blijft zichtbaar. De migratie `migrations/20261213_110354_compounding_conversion_units.sql` moet uitgevoerd zijn. Geen nieuwe migratie nodig; versie verhoogd naar `0.18.280`.
+
 - De dd_varia-lijst `compounding_conversion_units` is toegevoegd met vijf categorieën en 23 meertalige conversie-eenheden, waaronder `mg/g`, `mcg/g`, `IE/mg`, `IE/g`, `% (m/v)`, `g/ml` en `mmol/l`. De eenheden kunnen via dd_varia uitgebreid of aangepast worden. Dit is alleen de beheerde keuzelijst; automatische berekeningen blijven buiten deze wijziging. Voer `migrations/20261213_110354_compounding_conversion_units.sql` uit; versie verhoogd naar `0.18.279`.
 
 - De Forced-bevestiging faalde doordat de JSON-lijst met pagina’s dubbel HTML-gecodeerd was. Daardoor stopte JavaScript vóór het koppelen van de submitlistener. De lijst wordt nu één keer gecodeerd in het HTML-attribuut. Versie verhoogd naar `0.18.278`.

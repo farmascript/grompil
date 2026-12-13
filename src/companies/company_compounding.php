@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-12-11
- * @date_mut: Sat 2026-12-12
+ * @date_mut: Sun 2026-12-13
  * @description: First test-phase workflow for company magistral preparations.
  */
 
@@ -65,6 +65,41 @@ $cleanDecimal = static function (mixed $value, int $scale = 6): string|false|nul
     if (!preg_match('/^\d{1,10}(?:\.\d{1,' . $scale . '})?$/D', $value)) return false;
     return $value;
 };
+$conversionUnitGroups = [];
+$conversionUnitLabels = [];
+$conversionUnitOptions = [];
+$densityUnitOptions = [];
+foreach (dd_varia_get_options('compounding_conversion_units', '_root') as $unitGroup) {
+    $groupKey = (string) ($unitGroup['key'] ?? '');
+    if ($groupKey === '') continue;
+    $groupOptions = dd_varia_get_options('compounding_conversion_units', $groupKey);
+    if ($groupOptions === []) continue;
+    $conversionUnitGroups[] = ['label' => (string) $unitGroup['label'], 'options' => $groupOptions];
+    foreach ($groupOptions as $unitOption) {
+        $unitKey = (string) ($unitOption['key'] ?? '');
+        if ($unitKey === '') continue;
+        $conversionUnitLabels[$unitKey] = (string) $unitOption['label'];
+        if ($groupKey === 'density') {
+            $densityUnitOptions[$unitKey] = (string) $unitOption['label'];
+        } else {
+            $conversionUnitOptions[$unitKey] = (string) $unitOption['label'];
+        }
+    }
+}
+$renderConversionUnitOptions = static function (array $allowedOptions) use ($conversionUnitGroups): string {
+    $html = '<option value="">—</option>';
+    foreach ($conversionUnitGroups as $group) {
+        $options = array_filter($group['options'], static fn(array $option): bool => array_key_exists((string) ($option['key'] ?? ''), $allowedOptions));
+        if ($options === []) continue;
+        $html .= '<optgroup label="' . e($group['label']) . '">';
+        foreach ($options as $option) {
+            $html .= '<option value="' . e((string) $option['key']) . '">' . e((string) $option['label']) . '</option>';
+        }
+        $html .= '</optgroup>';
+    }
+    return $html;
+};
+$conversionUnitLabel = static fn(mixed $value): string => $conversionUnitLabels[(string) $value] ?? (string) $value;
 $formatQuantity = static function (mixed $value): string {
     if (!is_numeric($value)) return '';
     return rtrim(rtrim(number_format((float) $value, 3, '.', ''), '0'), '.');
@@ -823,8 +858,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $density = $cleanDecimal($_POST['density'] ?? '', 8);
             $price = $cleanDecimal($_POST['purchase_price'] ?? '', 4);
             $location = trim((string) ($_POST['location_code'] ?? ''));
+            $strengthUnit = is_scalar($_POST['pot_strength_unit'] ?? null) ? trim((string) $_POST['pot_strength_unit']) : '';
+            $conversionUnit = is_scalar($_POST['pot_conversion_unit'] ?? null) ? trim((string) $_POST['pot_conversion_unit']) : '';
+            $densityUnit = is_scalar($_POST['density_unit'] ?? null) ? trim((string) $_POST['density_unit']) : '';
             if (!$rawMaterialId || $rawMaterialId < 1 || strlen($supplier) > 200 || strlen($lot) > 120 || strlen($location) > 80
                 || $strength === false || $conversionValue === false || $density === false || $price === false
+                || ($strengthUnit !== '' && !array_key_exists($strengthUnit, $conversionUnitOptions))
+                || ($conversionUnit !== '' && !array_key_exists($conversionUnit, $conversionUnitOptions))
+                || ($densityUnit !== '' && !array_key_exists($densityUnit, $densityUnitOptions))
                 || ($expires !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/D', $expires))) {
                 redirect($baseUrl . '?tab=analysis&result=invalid');
             }
@@ -858,8 +899,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                      expires_on, pot_strength, pot_strength_unit, pot_conversion_value, pot_conversion_unit, density, density_unit, location_code,
                      purchase_price, created_by_user_code)
                  VALUES ($1,$2,$3,$4,$5,$6,NULLIF($7,\'\')::DATE,$8::NUMERIC,$9,$10::NUMERIC,$11,$12::NUMERIC,$13,$14,$15::NUMERIC,$16)',
-                [$companyId, $serial, $rawMaterialId, $supplier, $lot, $purchaseLineId, $expires, $strength, trim((string) ($_POST['pot_strength_unit'] ?? '')),
-                    $conversionValue, trim((string) ($_POST['pot_conversion_unit'] ?? '')), $density, trim((string) ($_POST['density_unit'] ?? '')), $location, $price, $actorCode]
+                [$companyId, $serial, $rawMaterialId, $supplier, $lot, $purchaseLineId, $expires, $strength, $strengthUnit,
+                    $conversionValue, $conversionUnit, $density, $densityUnit, $location, $price, $actorCode]
             );
             if ($returnProtocolId > 0 && $returnLineId > 0) {
                 db_query_params('company_compounding.analysis_return_line_link_material',
@@ -1456,7 +1497,7 @@ if ($tab === 'analysis') {
         : '';
     $content .= $analysisReturnLink . '<div class="card mb-4"><div class="card-header fw-semibold">' . e(fn_t('compounding_register_add')) . '</div><div class="card-body"><p class="small text-secondary">' . e(fn_t('compounding_register_intro')) . '</p><form method="post" class="row g-3">' . csrf_field() . '<input id="analysis-action" type="hidden" name="action" value="add_pot">' . $returnFields . '<div class="col-12 col-md-5">' . $materialsWidget('analysis-material-search', fn_t('compounding_material'), 'raw_material_id', null, false, $analysisMaterialName, $analysisMaterialId) . '</div>'
         . '<div class="col-12 col-md-3"><label class="form-label" for="analysis-order-line">' . e(fn_t('compounding_purchase_order_line')) . '</label><select id="analysis-order-line" class="form-select" name="purchase_order_line_id">' . $purchaseLineOptions . '</select></div><div class="col-12 col-md-3"><label class="form-label" for="analysis-supplier">' . e(fn_t('compounding_supplier')) . '</label><input id="analysis-supplier" class="form-control" name="supplier_name"></div><div class="col-12 col-md-2"><label class="form-label" for="analysis-lot">' . e(fn_t('compounding_lot')) . '</label><input id="analysis-lot" class="form-control" name="supplier_lot_number"></div><div class="col-12 col-md-2"><label class="form-label" for="analysis-expiry">' . e(fn_t('compounding_expiry')) . '</label><input id="analysis-expiry" type="date" class="form-control" name="expires_on"></div>'
-        . '<div class="col-6 col-md-2"><label class="form-label" for="analysis-strength">' . e(fn_t('compounding_strength')) . '</label><input id="analysis-strength" class="form-control" name="pot_strength" inputmode="decimal"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-strength-unit">' . e(fn_t('compounding_unit')) . '</label><input id="analysis-strength-unit" class="form-control" name="pot_strength_unit" placeholder="mg/g"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-conversion">' . e(fn_t('compounding_conversion')) . '</label><input id="analysis-conversion" class="form-control" name="pot_conversion_value" inputmode="decimal"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-conversion-unit">' . e(fn_t('compounding_unit')) . '</label><input id="analysis-conversion-unit" class="form-control" name="pot_conversion_unit" placeholder="eenheden/mg"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-density">' . e(fn_t('compounding_density')) . '</label><input id="analysis-density" class="form-control" name="density" inputmode="decimal"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-density-unit">' . e(fn_t('compounding_unit')) . '</label><input id="analysis-density-unit" class="form-control" name="density_unit" placeholder="g/ml"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-location">' . e(fn_t('compounding_location')) . '</label><input id="analysis-location" class="form-control" name="location_code"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-price">' . e(fn_t('compounding_purchase_price')) . '</label><input id="analysis-price" class="form-control" name="purchase_price" inputmode="decimal"></div><div class="col-12"><button class="btn btn-primary" type="submit">' . e(fn_t('compounding_register_save')) . '</button></div></form></div></div>';
+        . '<div class="col-6 col-md-2"><label class="form-label" for="analysis-strength">' . e(fn_t('compounding_strength')) . '</label><input id="analysis-strength" class="form-control" name="pot_strength" inputmode="decimal"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-strength-unit">' . e(fn_t('compounding_unit')) . '</label><select id="analysis-strength-unit" class="form-select" name="pot_strength_unit">' . $renderConversionUnitOptions($conversionUnitOptions) . '</select></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-conversion">' . e(fn_t('compounding_conversion')) . '</label><input id="analysis-conversion" class="form-control" name="pot_conversion_value" inputmode="decimal"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-conversion-unit">' . e(fn_t('compounding_unit')) . '</label><select id="analysis-conversion-unit" class="form-select" name="pot_conversion_unit">' . $renderConversionUnitOptions($conversionUnitOptions) . '</select></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-density">' . e(fn_t('compounding_density')) . '</label><input id="analysis-density" class="form-control" name="density" inputmode="decimal"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-density-unit">' . e(fn_t('compounding_unit')) . '</label><select id="analysis-density-unit" class="form-select" name="density_unit">' . $renderConversionUnitOptions($densityUnitOptions) . '</select></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-location">' . e(fn_t('compounding_location')) . '</label><input id="analysis-location" class="form-control" name="location_code"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-price">' . e(fn_t('compounding_purchase_price')) . '</label><input id="analysis-price" class="form-control" name="purchase_price" inputmode="decimal"></div><div class="col-12"><button class="btn btn-primary" type="submit">' . e(fn_t('compounding_register_save')) . '</button></div></form></div></div>';
     $content .= '<div class="card"><div class="card-header fw-semibold">' . e(fn_t('compounding_register_title')) . '</div><div class="table-responsive"><table class="table table-striped align-middle mb-0"><thead><tr><th>' . e(fn_t('compounding_pot_id')) . '</th><th>' . e(fn_t('compounding_material')) . '</th><th>' . e(fn_t('compounding_lot')) . '</th><th>' . e(fn_t('compounding_expiry')) . '</th><th>' . e(fn_t('compounding_location')) . '</th><th>' . e(fn_t('compounding_strength')) . '</th><th>' . e(fn_t('compounding_conversion')) . '</th><th></th></tr></thead><tbody>';
     if ($analysisMaterialId > 0 && $analysisPots === []) {
         $content .= '<tr><td colspan="8" class="text-secondary">' . e(fn_t('compounding_register_empty_for_material')) . '</td></tr>';
@@ -1465,7 +1506,7 @@ if ($tab === 'analysis') {
         $potStrength = $formatQuantity($pot['pot_strength'] ?? null);
         $potConversion = $formatQuantity($pot['pot_conversion_value'] ?? null);
         $potDensity = $formatQuantity($pot['density'] ?? null);
-        $content .= '<tr><td>#' . (int) $pot['serial_number'] . '</td><td>' . e((string) $pot['preferred_name_nl']) . '</td><td>' . e((string) $pot['supplier_lot_number']) . '</td><td>' . e((string) ($pot['expires_on'] ?? '—')) . '</td><td>' . e((string) ($pot['location_code'] ?: '—')) . '</td><td>' . e(trim(($potStrength !== '' ? $potStrength : '—') . ' ' . (string) $pot['pot_strength_unit'])) . '</td><td>' . e(trim(($potConversion !== '' ? $potConversion : '—') . ' ' . (string) $pot['pot_conversion_unit'] . ($potDensity !== '' ? ' · ' . $potDensity . ' ' . $pot['density_unit'] : ''))) . '</td><td class="text-end">'
+        $content .= '<tr><td>#' . (int) $pot['serial_number'] . '</td><td>' . e((string) $pot['preferred_name_nl']) . '</td><td>' . e((string) $pot['supplier_lot_number']) . '</td><td>' . e((string) ($pot['expires_on'] ?? '—')) . '</td><td>' . e((string) ($pot['location_code'] ?: '—')) . '</td><td>' . e(trim(($potStrength !== '' ? $potStrength : '—') . ' ' . $conversionUnitLabel($pot['pot_strength_unit']))) . '</td><td>' . e(trim(($potConversion !== '' ? $potConversion : '—') . ' ' . $conversionUnitLabel($pot['pot_conversion_unit']) . ($potDensity !== '' ? ' · ' . $potDensity . ' ' . $conversionUnitLabel($pot['density_unit']) : ''))) . '</td><td class="text-end">'
             . '<a class="btn btn-sm btn-outline-secondary" href="' . e($baseUrl . '?label=' . (int) $pot['serial_number']) . '" target="_blank" rel="noopener">' . e(fn_t('compounding_print_label')) . '</a> '
             . ($pot['is_empty'] === 't' ? e(fn_t('compounding_inactive')) : '<form method="post" class="d-inline">' . csrf_field() . '<input id="empty-pot-action-' . (int) $pot['serial_number'] . '" type="hidden" name="action" value="mark_pot_empty"><input id="empty-pot-serial-' . (int) $pot['serial_number'] . '" type="hidden" name="serial_number" value="' . (int) $pot['serial_number'] . '"><button class="btn btn-sm btn-outline-warning" type="submit">' . e(fn_t('compounding_mark_empty')) . '</button></form>') . '</td></tr>';
     }

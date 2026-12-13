@@ -39,6 +39,7 @@ Gebruik voor de eerste test fictieve patiënt- en voorschrijvergegevens en niet-
 - Een omzettingsfactor of densiteit wordt bewaard en op de weging vastgelegd, maar de voorgestelde afweeghoeveelheid wordt in deze versie nog niet automatisch berekend.
 - De instelling van de tolerantie en de verpakkingslijst zijn bedrijfsspecifiek; de standaardverpakkingen worden door de dropdownmigratie toegevoegd en kunnen per apotheek aangepast worden.
 - De platformlijst `compounding_conversion_units` in dd_varia bevat conversie-eenheden in categorieën voor biologische activiteit, massa/massa, vloeistofconcentraties, dichtheid en chemische correcties. Pas de lijst verder aan via het dd_varia-beheer; de gezaaide lijst zorgt op zichzelf nog niet voor automatische conversieberekeningen.
+- De eenheidskeuzes voor potsterkte en omzetting in het analyseregister gebruiken de categorieën uit `compounding_conversion_units`, gegroepeerd in de dropdown. Het densiteitsveld gebruikt alleen de categorie **Dichtheid**. Nieuwe pots slaan de dd_varia-sleutel op; bestaande vrije tekstwaarden blijven leesbaar als er geen overeenkomstige sleutel bestaat.
 - Etiketten worden via de browser afgedrukt. Een lokale printer-/balansbridge en automatisch voorraad- of kostenbeheer zijn nog niet opgenomen.
 - Herhaalbereidingen, correctie-/goedkeuringsrechten per rol en de volledige voorschrijverscatalogus blijven vervolgstappen.
 
