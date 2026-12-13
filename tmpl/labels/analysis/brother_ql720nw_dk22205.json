@@ -51,6 +51,7 @@
   },
   "qz_print": {
     "inherit_pdf_size": true,
+    "orientation": "portrait",
     "margins_mm": 0,
     "scale_content": false
   }
