@@ -953,3 +953,4 @@
 - De expliciete QZ-media-aanvraag voor het Brother-profiel veroorzaakte opnieuw een media-mismatch. Het Brother-profiel laat QZ nu de PDF-paginagrootte erven en forceert geen oriëntatie of aangepaste papiermaat; DYMO blijft op de bestaande QZ-instellingen. Versie verhoogd naar `0.18.295`.
 - Het Brother-profiel gebruikt nu de 62mm-brede DK-22205-rol met een etiketlengte die uit de inhoud wordt berekend, in plaats van een vaste snijlengte van 50 mm. De DYMO-layout blijft ongewijzigd. Versie verhoogd naar `0.18.296`.
 - De Brother-driver gebruikt portretoriëntatie voor de 62mm-rol. De QZ-afdruk forceert nu eveneens portret, omdat de korte variabele PDF-pagina anders automatisch als liggend kan worden behandeld. DYMO blijft ongewijzigd. Versie verhoogd naar `0.18.297`.
+- Op basis van de testafdruk van de Brother-layout via DYMO zijn de Brother-profiellettertypen circa 25% vergroot; de DYMO-layout zelf blijft ongewijzigd. Versie verhoogd naar `0.18.298`.
