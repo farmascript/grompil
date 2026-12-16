@@ -1,3 +1,7 @@
+
+
+2026-12-13 21:09:59 zo |
+
 1. analyseregister
 	- de rechterkant worden 3 labels die op dezelfde hoogte komen: 
 		1: een potloodicoontje. Bij klikken op het potlood opent een modaal met de inhoud van het analyseregister voor dat product. Daar kan je aanpassen/toevoegen enz. Bij opslaan een modaal 'ben je zeker' en 'annuleren'
