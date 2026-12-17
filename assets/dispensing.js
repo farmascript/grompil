@@ -936,6 +936,28 @@
         if (Number(partyId) === activePartyId) renderActivePartyLabel();
     }
 
+    async function persistPartyCaregiver(partyId, caregiver) {
+        if (!partyId || !caregiver?.caregiver_code) throw new Error('Caregiver unavailable');
+        await sessionReady;
+        const assignment = await sessionRequest('party_caregiver_set', {
+            party_id: partyId,
+            caregiver_code: caregiver.caregiver_code,
+        });
+        dispensingParties = assignment.parties || dispensingParties;
+        for (const [key, line] of basket) {
+            if (!line.pending) basket.delete(key);
+        }
+        for (const line of assignment.lines || []) basket.set(String(line.id), line);
+        setPartyCaregiver(partyId, caregiver);
+        if (pendingSessionCaregiver?.caregiver_code === caregiver.caregiver_code) {
+            pendingSessionCaregiver = null;
+            try { sessionStorage.removeItem(pendingCaregiverStorageKey()); } catch {}
+        }
+        renderBasket();
+        renderActivePartyLabel();
+        return assignment;
+    }
+
     function caregiverForPartyGroup(partyId, groupNumber) {
         const line = [...basket.values()].find((item) => Number(item.party_id) === Number(partyId)
             && Number(item.session_prescription_number || 1) === Number(groupNumber)
@@ -967,12 +989,7 @@
                 const activeParty = dispensingParties.find((party) => Number(party.id) === activePartyId);
                 if (!activeParty) throw new Error('Active dispensing party unavailable');
                 const selectedCaregiver = { caregiver_code: caregiver.caregiver_code, name: caregiver.name || '', title: caregiver.title || '' };
-                if (activeParty.type === 'customer') {
-                    setPartyCaregiver(activePartyId, selectedCaregiver);
-                } else {
-                    pendingSessionCaregiver = selectedCaregiver;
-                    try { sessionStorage.setItem(pendingCaregiverStorageKey(), JSON.stringify(pendingSessionCaregiver)); } catch {}
-                }
+                await persistPartyCaregiver(activePartyId, selectedCaregiver);
                 setPatientStatus([caregiver.name, caregiver.title, t.caregiverSelected].filter(Boolean).join(' · '));
                 return;
             }
@@ -1496,19 +1513,7 @@
         }
         try {
             await sessionReady;
-            const assignment = await sessionRequest('party_caregiver_set', {
-                party_id: activePartyId,
-                caregiver_code: currentCaregiver.caregiver_code,
-            });
-            dispensingParties = assignment.parties || dispensingParties;
-            for (const [key, line] of basket) {
-                if (!line.pending) basket.delete(key);
-            }
-            for (const line of assignment.lines || []) basket.set(String(line.id), line);
-            setPartyCaregiver(activePartyId, currentCaregiver);
-            pendingSessionCaregiver = null;
-            try { sessionStorage.removeItem(pendingCaregiverStorageKey()); } catch {}
-            renderBasket();
+            await persistPartyCaregiver(activePartyId, currentCaregiver);
         } catch {
             showSessionError();
             return;
@@ -2091,12 +2096,7 @@
             if (!activeParty) throw new Error('Active party unavailable');
 
             const selectedCaregiver = { caregiver_code: caregiverCode, name: caregiver.name || '', title: caregiver.title || '' };
-            if (activeParty.type === 'customer') {
-                setPartyCaregiver(activePartyId, selectedCaregiver);
-            } else {
-                pendingSessionCaregiver = selectedCaregiver;
-                try { sessionStorage.setItem(pendingCaregiverStorageKey(), JSON.stringify(pendingSessionCaregiver)); } catch {}
-            }
+            await persistPartyCaregiver(activePartyId, selectedCaregiver);
             setPatientStatus([caregiver.name, caregiver.title, t.caregiverSelected].filter(Boolean).join(' · '));
 
             const returnStatus = returnParameters.get('return_status') || '';
@@ -2142,17 +2142,7 @@
                 name: button.dataset.caregiverName || '',
                 title: button.dataset.caregiverTitle || party.caregiver_title || '',
             };
-            const assignment = await sessionRequest('party_caregiver_set', {
-                party_id: activePartyId,
-                caregiver_code: caregiver.caregiver_code,
-            });
-            dispensingParties = assignment.parties || dispensingParties;
-            for (const [key, line] of basket) {
-                if (!line.pending) basket.delete(key);
-            }
-            for (const line of assignment.lines || []) basket.set(String(line.id), line);
-            setPartyCaregiver(activePartyId, caregiver);
-            renderBasket();
+            await persistPartyCaregiver(activePartyId, caregiver);
         } catch {
             showSessionError();
         } finally {
