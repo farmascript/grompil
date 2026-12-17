@@ -144,6 +144,17 @@ seconds; this stage can take a while because the expanded AMP file is very
 large. Pressing Ctrl+C stops the run and removes its temporary working files;
 the permanent catalog tables are unchanged unless `--apply` was supplied.
 
+## APB product and tariff data (planned)
+
+APB files are the agreed next source for a broader product-data and tariffing
+workstream, including specialties and magistral preparations. APB's technical
+documentation is pending. Until the formats, identifiers, update/version
+rules, effective dates and tariff fields are reviewed, this SAM synchronization
+remains a SAM-only import and no APB data is loaded by it. Design a separate,
+auditable APB import after source mapping; preserve the distinction between
+the APB source snapshot, SAM registrations, chemical identities, company
+prices and dated RIZIV reimbursement rules.
+
 Initially use this only with the test database. Keep production credentials
 out of the test server environment.
 

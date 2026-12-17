@@ -63,6 +63,14 @@ date arrives, inserts the new rows transactionally, and keeps prior dated rows
 for history. It does not delete raw materials or overwrite CAS, EC, formula,
 molecular-mass or pharmacopoeia data.
 
+This import is specifically the RIZIV reference for reimbursable magistral
+raw materials; it is not the general specialty-price or product-tariff
+pipeline. APB files are the agreed next source for broader product data and
+tariffing, including specialties and magistral preparations. APB technical
+documentation is pending. Map APB fields and rules to this dated RIZIV data
+without replacing the RIZIV source history or treating a source price as a
+reimbursement decision.
+
 ## Source interpretation
 
 RIZIV calls the identifier in the workbook a CNK. Numeric values are stored as

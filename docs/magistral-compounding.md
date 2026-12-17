@@ -93,6 +93,21 @@ SAM XML/payload and define a structured formula-to-component mapping with the
 source product IDs, component order, quantity, unit and any required source
 metadata. Do not infer component quantities from display names.
 
+#### APB data and tariffing (17 December 2026)
+
+APB has been contacted and the project will continue with the files APB makes
+available. This is a shared product-data and tariffing workstream, covering
+specialties as well as magistral preparations and other applicable product
+categories. APB's technical documentation is expected; file formats,
+identifiers, update cadence, usage conditions and tariffing rules must be
+reviewed before import or pricing logic is designed. Map the APB data to
+Grompil's existing SAM, chemical, company-product and RIZIV data without
+collapsing their different roles. Once the source fields and rules are
+understood, load representative real records and then implement the relevant
+tariff calculations. Until then, do not derive prices or reimbursable amounts
+from sample/display data. Preserve source identifiers, effective dates,
+versions and provenance for every imported record.
+
 Keep these concepts distinct:
 
 1. **Source formula:** the SAM or other source definition, including version.
@@ -351,8 +366,12 @@ same preparation concurrently.
    public bulk RIZIV import is assumed; imported shared records need a verified
    source and provenance.
 
-1. **Source analysis:** compare `xt_chem`, SAM CMP ingredients/formulas and
-   RIZIV source rows. Document identifiers, overlap and source precedence.
+1. **Shared APB source analysis (technical documentation pending):** inspect
+   APB files and documentation for specialties, magistral data and tariffing.
+   Map identifiers and fields against `xt_prod`, `xt_sam_public_products`,
+   `xt_chem`, SAM CMP data, company product prices and RIZIV reimbursement
+   rows; document source precedence, versions, effective dates and provenance
+   before loading real records.
 2. **Read-only formula explorer:** search and inspect current formula and
    ingredient source records. Add structured formula components only after the
    underlying SAM data relationship is verified.
@@ -365,9 +384,12 @@ same preparation concurrently.
    staff attribution and review/correction history.
 6. **Dispense integration:** link a finished preparation to the existing
    dispensing session, receipt and patient history.
-7. **Cost and reimbursement:** calculate from dated, imported rules and show
-   the source date and eligibility conditions. Keep clinical preparation and
-   reimbursement calculations separately reviewable.
+7. **Tariffing and reimbursement (blocked on source review):** after the APB
+   data and technical rules have been reviewed, implement the applicable
+   calculations for specialties and magistral preparations from dated,
+   imported rules. Show source dates and eligibility conditions; keep product
+   pricing, clinical preparation and reimbursement calculations separately
+   reviewable.
 
 Each phase should define its data contract, permission matrix, status model,
 translations, template/UI behavior, migration and rollback approach before

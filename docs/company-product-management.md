@@ -65,6 +65,14 @@ Shared read/write entry points for later modules are in `includes/company_produc
 
 This module stores and displays company-specific data and receives stock deductions from completed dispensing. It does not yet calculate a retail price, create or send purchase orders, receive deliveries, check prescription or reimbursement rules, or validate legal price limits. A `public_maximum` price is a recorded ceiling, not an automatic rule applied to the company's public price. Those behaviors must be added through reusable product/price/stock services so every module reads the same company-scoped data.
 
+APB has been identified as the next source for a shared product-data and
+tariffing workstream, including specialties and magistral preparations. APB's
+technical documentation is pending. When available, map its identifiers,
+prices/tariffs, validity dates and versioning against the shared catalogs and
+the existing versioned company-price model before adding an importer or
+automatic calculations. Keep imported source values and provenance distinct
+from company overrides and effective prices.
+
 The purchase-data foundation, wholesaler relationship management, draft-order creation from the Bestelrol, and a read-only order-history screen are now in place. Transmitting orders and receiving or checking deliveries remain future work; the matching delivery menu entries are shown as inactive placeholders. See [company-purchasing.md](company-purchasing.md) for its workflow, dispensing integration and extension rules. Existing `preferred_supplier` text is retained for compatibility while modules migrate to `preferred_wholesaler_company_id`. The stock ledger remains the source of truth; no module may directly update a stock total. The **Bestelrol** view includes items at or below their reorder threshold, including negative stock.
 
 ## Candidate product-name import
