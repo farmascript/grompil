@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-12-11
- * @date_mut: Sun 2026-12-13
+ * @date_mut: Thu 2026-12-17
  * @description: First test-phase workflow for company magistral preparations.
  */
 
@@ -910,7 +910,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $galenicQuantity = $cleanDecimal($_POST['galenic_quantity'] ?? '', 6);
             $galenicUnit = is_scalar($_POST['galenic_unit'] ?? null) ? trim((string) $_POST['galenic_unit']) : '';
             $allowedGalenicUnits = array_values(array_map(static fn(array $row): string => (string) $row['label'], dd_varia_get_options('compounding_units', '_root')));
-            if (preg_match('/^[0-9]{2}$/D', $galenicFormCode) !== 1 || $galenicQuantity === false
+            if (preg_match('/^(?:[0-9]{2}|L[0-9]{2})$/D', $galenicFormCode) !== 1 || $galenicQuantity === false
                 || $galenicQuantity === null || (float) $galenicQuantity <= 0 || !in_array($galenicUnit, $allowedGalenicUnits, true)) {
                 redirect($baseUrl . '?result=invalid#new-preparation');
             }
@@ -1746,9 +1746,12 @@ try {
                 COALESCE((SELECT chemical_results_per_page FROM ct_company_compounding_settings WHERE company_id=$1),20) AS chemical_results_per_page', [$companyId]);
     $toleranceValue = (string) pg_fetch_result($settingsResult, 0, 'tolerance');
     $chemicalResultsPerPage = min(100, max(5, (int) pg_fetch_result($settingsResult, 0, 'chemical_results_per_page')));
+    $formLanguage = strtoupper((string) ($_SESSION['language'] ?? 'NL'));
     $galenicFormsResult = db_query_params('company_compounding.galenic_forms_list',
-        'SELECT form_code, description_nl, description_fr FROM public.xt_compounding_galenic_forms
-         WHERE is_active ORDER BY form_code');
+        'SELECT form_code, description_nl, description_fr, source_key FROM public.xt_compounding_galenic_forms
+         WHERE is_active
+         ORDER BY CASE WHEN $1 = \'FR\' THEN COALESCE(NULLIF(description_fr, \'\'), description_nl) ELSE description_nl END, form_code',
+        [$formLanguage]);
     $galenicForms = [];
     while ($row = pg_fetch_assoc($galenicFormsResult)) $galenicForms[] = $row;
     $posologyResult = db_query_params('company_compounding.posology_options',
@@ -1860,10 +1863,11 @@ if ($isSettingsPage) {
 if ($tab === 'preparations') {
     $galenicFormSelect = '<select class="form-select" id="galenic-form" name="galenic_form_code" required><option value="">' . e(fn_t('compounding_form_choose')) . '</option>';
     foreach ($galenicForms as $form) {
-        $formLanguage = strtoupper((string) ($_SESSION['language'] ?? 'NL'));
         $formLabel = $formLanguage === 'FR' && trim((string) $form['description_fr']) !== ''
             ? (string) $form['description_fr'] : (string) $form['description_nl'];
-        $galenicFormSelect .= '<option value="' . e((string) $form['form_code']) . '">' . e((string) $form['form_code'] . ' · ' . $formLabel) . '</option>';
+        $formCodePrefix = strtoupper((string) ($form['source_key'] ?? 'RIZIV')) === 'RIZIV'
+            ? (string) $form['form_code'] . ' · ' : '';
+        $galenicFormSelect .= '<option value="' . e((string) $form['form_code']) . '">' . e($formCodePrefix . $formLabel) . '</option>';
     }
     $galenicFormSelect .= '</select>';
     $posologySelect = '<select class="form-select mb-2" id="posology-template"><option value="">' . e(fn_t('compounding_posology_choose')) . '</option>';

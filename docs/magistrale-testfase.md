@@ -3,8 +3,8 @@
 ## In gebruik nemen
 
 1. Maak eerst een back-up van de testdatabase.
-2. Voer `migrations/20261211_132009_compounding_foundation.sql` en daarna `migrations/20261211_143725_compounding_galenic_form_dropdown.sql` als databasebeheerder uit, na de bestaande migraties voor magistrale grondstoffen en aankoopontvangsten. Voer voor formuleherzieningen ook `migrations/20261213_160500_compounding_formula_weighing_revisions.sql` uit.
-3. Zet de nieuwe PHP- en vertaalbestanden samen met versie `0.18.225` op de testomgeving.
+2. Voer `migrations/20261211_132009_compounding_foundation.sql` en daarna `migrations/20261211_143725_compounding_galenic_form_dropdown.sql` als databasebeheerder uit, na de bestaande migraties voor magistrale grondstoffen en aankoopontvangsten. Voer ook `migrations/20261213_160500_compounding_formula_weighing_revisions.sql` en `migrations/20261217_173000_compounding_galenic_form_catalog.sql` uit.
+3. Zet de nieuwe PHP- en vertaalbestanden samen met versie `0.18.303` op de testomgeving.
 4. Ken in het bedrijfsrollenbeheer de machtiging **Magistrale bereidingen beheren** toe aan een testrol.
 5. Stel indien nodig `GROMPIL_PRIVATE_STORAGE_DIR` in op een map buiten de publieke webroot die schrijfbaar is voor PHP. Zonder instelling wordt `grompil_private` naast de applicatiemap gebruikt. Protocol-PDF's worden niet publiek opgeslagen.
 
@@ -37,6 +37,7 @@ Gebruik voor de eerste test fictieve patiënt- en voorschrijvergegevens en niet-
 - Een BEP-code/recipe-id kan als bronreferentie worden genoteerd; ophalen of verwerken van een elektronisch voorschrift is nog niet aangesloten.
 - Potten worden voorlopig in het analyseregisterscherm ingevoerd. De ontvangstcontrole van de bestelmodule maakt ze nog niet automatisch aan.
 - Galenische vormen worden gekozen uit de RIZIV-codelijst voor recordtype 40, zone 37. De aanvullende toelichting blijft vrije tekst; tarificatieberekening is nog niet aangesloten. APB-bestanden worden de bron voor een bredere gegevens- en tarificatiestroom, waaronder specialiteiten en magistrale bereidingen. De technische documentatie volgt nog; beoordeel de beschikbare bestanden zodra de specificaties er zijn. Importeer reële brongegevens en implementeer tarificatie pas nadat velden, identifiers, versies, geldigheidsdatums en regels zijn vastgelegd.
+- De galenische vormkeuze bevat daarnaast de volledige lokale lijst uit de aangeleverde screenshots. Deze aanvullende keuzes gebruiken interne codes `L01`–`L66`; alleen numerieke codes zijn RIZIV-zone-37-codes en lokale codes mogen niet als tariferingscodes worden doorgestuurd.
 - Verpakking wordt gekozen uit de bedrijfsspecifieke verpakkingslijst. Posologie biedt eerder opgeslagen bedrijfsteksten uit favorieten en afleverhistoriek aan, en blijft daarna aanpasbaar.
 - Een omzettingsfactor of densiteit wordt bewaard en op de weging vastgelegd, maar de voorgestelde afweeghoeveelheid wordt in deze versie nog niet automatisch berekend.
 - De instelling van de tolerantie en de verpakkingslijst zijn bedrijfsspecifiek; de standaardverpakkingen worden door de dropdownmigratie toegevoegd en kunnen per apotheek aangepast worden.

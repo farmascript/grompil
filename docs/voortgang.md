@@ -19,6 +19,8 @@
 
 ## 17 december 2026
 
+- De galenische-vormkeuzelijst voor magistrale bereidingen is aangevuld met de vormen uit de twee aangeleverde schermafdrukken. Officiële RIZIV-codes blijven herkenbaar; bijkomende lokale opties gebruiken interne `L01`–`L66`-codes en zijn expliciet geen RIZIV-tariefcodes. Voer `migrations/20261217_173000_compounding_galenic_form_catalog.sql` uit op bestaande databases. Geen andere databasemigratie nodig; versie verhoogd naar `0.18.303`.
+
 - Een gekozen arts wordt nu via zowel het gescande OG/RIZIV-nummer als **Arts toevoegen** aan de afleverpartij gekoppeld. Daardoor verschijnt de arts naast het receptgroepnummer en wordt die ook in de afleverhistoriek bewaard, inclusief bij een naamloze aflevering. De URL-manager kon niet worden bijgewerkt door twee dubbele menunummers; die zijn uniek gemaakt zodat de volledige startscriptsynchronisatie weer werkt. Geen databasemigratie nodig; versie verhoogd naar `0.18.302`.
 
 - APB is gecontacteerd; APB-bestanden worden de bron voor een gedeelde productdata- en tarificatiestroom, waaronder specialiteiten en magistrale bereidingen. De technische documentatie volgt nog. Zodra die beschikbaar is, brengen we bestandsvelden, identifiers, versies, geldigheidsdatums en tariefregels in kaart. Daarna kunnen reële gegevens worden geïmporteerd en tarificatie voor de betrokken productcategorieën worden uitgewerkt. Tarificatie is nog niet aangesloten. Zie [magistral-compounding.md](magistral-compounding.md), [sam-public-products.md](sam-public-products.md) en [company-product-management.md](company-product-management.md).
