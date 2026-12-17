@@ -2,7 +2,7 @@
 /**
  *
  * @date_cre: Sun 2026-10-18 20:35:46
- * @date_mut: Wed 2026-12-02
+ * @date_mut: Thu 2026-12-17
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -18,6 +18,8 @@
 # Voortgang Grompil
 
 ## 17 december 2026
+
+- Een gekozen arts wordt nu via zowel het gescande OG/RIZIV-nummer als **Arts toevoegen** aan de afleverpartij gekoppeld. Daardoor verschijnt de arts naast het receptgroepnummer en wordt die ook in de afleverhistoriek bewaard, inclusief bij een naamloze aflevering. De URL-manager kon niet worden bijgewerkt door twee dubbele menunummers; die zijn uniek gemaakt zodat de volledige startscriptsynchronisatie weer werkt. Geen databasemigratie nodig; versie verhoogd naar `0.18.302`.
 
 - APB is gecontacteerd; APB-bestanden worden de bron voor een gedeelde productdata- en tarificatiestroom, waaronder specialiteiten en magistrale bereidingen. De technische documentatie volgt nog. Zodra die beschikbaar is, brengen we bestandsvelden, identifiers, versies, geldigheidsdatums en tariefregels in kaart. Daarna kunnen reële gegevens worden geïmporteerd en tarificatie voor de betrokken productcategorieën worden uitgewerkt. Tarificatie is nog niet aangesloten. Zie [magistral-compounding.md](magistral-compounding.md), [sam-public-products.md](sam-public-products.md) en [company-product-management.md](company-product-management.md).
 

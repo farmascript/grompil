@@ -1,7 +1,7 @@
 window.GROMPIL_NAVIGATION = {
     "schemaVersion": 1,
     "application": "grompil",
-    "applicationVersion": "0.18.221",
+    "applicationVersion": "0.18.302",
     "defaultLanguage": "nl",
     "languages": [
         "nl",
@@ -604,29 +604,29 @@ window.GROMPIL_NAVIGATION = {
             "action": "manage"
         },
         {
-            "id": 74268,
-            "module": "sam-products-test.php",
-            "group": "platform",
-            "public_visibility": false,
+            "id": 71427,
+            "module": "company-house-specialties.php",
+            "group": "company",
+            "public_visibility": true,
             "i18n": {
                 "nl": {
-                    "title": "SAM-producten testen",
-                    "description": "Test de productzoeking op CNK of voorschriftnaam in de Nederlandstalige en Franstalige SAM-gegevens.",
+                    "title": "Huisspecialiteiten",
+                    "description": "Beheer huisspecialiteiten met CNK, voorraad en voorraadbewegingen.",
                     "keywords": []
                 },
                 "fr": {
-                    "title": "Tester les produits SAM",
-                    "description": "Tester la recherche de produits par CNK ou nom de prescription dans les données SAM en néerlandais et en français.",
+                    "title": "Spécialités maison",
+                    "description": "Gérer les spécialités maison avec leur CNK et leur stock.",
                     "keywords": []
                 },
                 "en": {
-                    "title": "Test SAM products",
-                    "description": "Test product search by CNK or prescription name in the Dutch and French SAM data.",
+                    "title": "House specialties",
+                    "description": "Manage house specialties with CNK, stock and stock movements.",
                     "keywords": []
                 },
                 "de": {
-                    "title": "SAM-Produkte testen",
-                    "description": "Produktsuche nach CNK oder Verschreibungsname in den niederländischen und französischen SAM-Daten testen.",
+                    "title": "Hauspräparate",
+                    "description": "Hauspräparate mit CNK und Lagerbestand verwalten.",
                     "keywords": []
                 }
             },
@@ -705,8 +705,8 @@ window.GROMPIL_NAVIGATION = {
                     "keywords": []
                 },
                 "fr": {
-                    "title": "Magistral preparations",
-                    "description": "Enter preparations, develop the protocol and record the actual weighings.",
+                    "title": "Préparations magistrales",
+                    "description": "Saisissez les préparations magistrales, établissez leur protocole et enregistrez les pesées effectuées.",
                     "keywords": []
                 },
                 "en": {
@@ -715,8 +715,8 @@ window.GROMPIL_NAVIGATION = {
                     "keywords": []
                 },
                 "de": {
-                    "title": "Magistral preparations",
-                    "description": "Enter preparations, develop the protocol and record the actual weighings.",
+                    "title": "Magistrale Zubereitungen",
+                    "description": "Magistrale Zubereitungen erfassen, Protokolle erstellen und ausgeführte Wägungen dokumentieren.",
                     "keywords": []
                 }
             },
@@ -735,8 +735,8 @@ window.GROMPIL_NAVIGATION = {
                     "keywords": []
                 },
                 "fr": {
-                    "title": "Analysis register",
-                    "description": "Each received pot gets its own serial number. Enter the analysis and location details here.",
+                    "title": "Registre d’analyse",
+                    "description": "Chaque pot reçu reçoit son propre numéro de série. Saisissez ici les données d’analyse et de localisation.",
                     "keywords": []
                 },
                 "en": {
@@ -745,12 +745,72 @@ window.GROMPIL_NAVIGATION = {
                     "keywords": []
                 },
                 "de": {
-                    "title": "Analysis register",
-                    "description": "Each received pot gets its own serial number. Enter the analysis and location details here.",
+                    "title": "Analysenregister",
+                    "description": "Jeder eingegangene Topf erhält eine eigene Seriennummer. Hier Analyse- und Lagerortdaten eintragen.",
                     "keywords": []
                 }
             },
             "sequence_number": "17.3",
+            "action": "manage"
+        },
+        {
+            "id": 79417,
+            "module": "company-compounding-stock.php",
+            "group": "company",
+            "public_visibility": true,
+            "i18n": {
+                "nl": {
+                    "title": "Voorraadbereidingen",
+                    "description": "Maak voorraadbereidingen aan en raadpleeg de batchhistoriek.",
+                    "keywords": []
+                },
+                "fr": {
+                    "title": "Préparations en stock",
+                    "description": "Créer des préparations en stock et consulter leur historique par lot.",
+                    "keywords": []
+                },
+                "en": {
+                    "title": "Stock preparations",
+                    "description": "Create stock preparations and review batch history.",
+                    "keywords": []
+                },
+                "de": {
+                    "title": "Lagerzubereitungen",
+                    "description": "Lagerzubereitungen erfassen und Chargenverlauf einsehen.",
+                    "keywords": []
+                }
+            },
+            "sequence_number": "17.4",
+            "action": "manage"
+        },
+        {
+            "id": 79418,
+            "module": "company-compounding-semi-finished.php",
+            "group": "company",
+            "public_visibility": true,
+            "i18n": {
+                "nl": {
+                    "title": "Halffabricaten",
+                    "description": "Beheer halffabricaten die alleen als protocolcomponent worden gebruikt.",
+                    "keywords": []
+                },
+                "fr": {
+                    "title": "Produits semi-finis",
+                    "description": "Gérer les produits semi-finis utilisés uniquement dans le protocole.",
+                    "keywords": []
+                },
+                "en": {
+                    "title": "Semi-finished products",
+                    "description": "Manage semi-finished products used only as protocol components.",
+                    "keywords": []
+                },
+                "de": {
+                    "title": "Halbfertigerzeugnisse",
+                    "description": "Halbfertigerzeugnisse verwalten, die nur im Protokoll verwendet werden.",
+                    "keywords": []
+                }
+            },
+            "sequence_number": "17.5",
             "action": "manage"
         },
         {
@@ -780,7 +840,7 @@ window.GROMPIL_NAVIGATION = {
                     "keywords": []
                 }
             },
-            "sequence_number": "17.4",
+            "sequence_number": "17.6",
             "action": "manage"
         },
         {
@@ -811,6 +871,36 @@ window.GROMPIL_NAVIGATION = {
                 }
             },
             "sequence_number": 18,
+            "action": "manage"
+        },
+        {
+            "id": 74268,
+            "module": "sam-products-test.php",
+            "group": "platform",
+            "public_visibility": false,
+            "i18n": {
+                "nl": {
+                    "title": "SAM-producten testen",
+                    "description": "Test de productzoeking op CNK of voorschriftnaam in de Nederlandstalige en Franstalige SAM-gegevens.",
+                    "keywords": []
+                },
+                "fr": {
+                    "title": "Tester les produits SAM",
+                    "description": "Tester la recherche de produits par CNK ou nom de prescription dans les données SAM en néerlandais et en français.",
+                    "keywords": []
+                },
+                "en": {
+                    "title": "Test SAM products",
+                    "description": "Test product search by CNK or prescription name in the Dutch and French SAM data.",
+                    "keywords": []
+                },
+                "de": {
+                    "title": "SAM-Produkte testen",
+                    "description": "Produktsuche nach CNK oder Verschreibungsname in den niederländischen und französischen SAM-Daten testen.",
+                    "keywords": []
+                }
+            },
+            "sequence_number": "18.1",
             "action": "manage"
         },
         {

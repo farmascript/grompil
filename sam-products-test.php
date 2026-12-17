@@ -23,7 +23,7 @@ if (!defined('GROMPIL_ROOT')) {
 /*
 @NAV
 id: 74268
-sequence_number: 16.1
+sequence_number: 18.1
 public_visibility: false
 group: platform
 group_title: @nav_admin@

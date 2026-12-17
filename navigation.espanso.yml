@@ -69,9 +69,9 @@ matches:
     replace: "http://localhost:8181/grompil/company-products.php"
     label: company-products.php
 
-  - triggers: [":gp-sam-products-test", ":gpmod"]
-    replace: "http://localhost:8181/grompil/sam-products-test.php"
-    label: sam-products-test.php
+  - triggers: [":gp-company-house-specialties", ":gpmod"]
+    replace: "http://localhost:8181/grompil/company-house-specialties.php"
+    label: company-house-specialties.php
 
   - triggers: [":gp-dispense", ":gpmod"]
     replace: "http://localhost:8181/grompil/dispense.php"
@@ -89,6 +89,14 @@ matches:
     replace: "http://localhost:8181/grompil/company-compounding-analysis.php"
     label: company-compounding-analysis.php
 
+  - triggers: [":gp-company-compounding-stock", ":gpmod"]
+    replace: "http://localhost:8181/grompil/company-compounding-stock.php"
+    label: company-compounding-stock.php
+
+  - triggers: [":gp-company-compounding-semi-finished", ":gpmod"]
+    replace: "http://localhost:8181/grompil/company-compounding-semi-finished.php"
+    label: company-compounding-semi-finished.php
+
   - triggers: [":gp-company-settings", ":gpmod"]
     replace: "http://localhost:8181/grompil/company-settings.php"
     label: company-settings.php
@@ -96,6 +104,10 @@ matches:
   - triggers: [":gp-compound-products-test", ":gpmod"]
     replace: "http://localhost:8181/grompil/compound-products-test.php"
     label: compound-products-test.php
+
+  - triggers: [":gp-sam-products-test", ":gpmod"]
+    replace: "http://localhost:8181/grompil/sam-products-test.php"
+    label: sam-products-test.php
 
   - triggers: [":gp-platform-dispensing-keys", ":gpmod"]
     replace: "http://localhost:8181/grompil/platform-dispensing-keys.php"

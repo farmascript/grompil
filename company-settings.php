@@ -14,7 +14,7 @@ if (!defined('GROMPIL_ROOT')) {
 /*
 @NAV
 id: 98202
-sequence_number: 17.4
+sequence_number: 17.6
 group: company
 group_title: @workspace_label@
 action: manage

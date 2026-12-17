@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-11-12 11:07:02
- * @date_mut: Wed 2026-12-09
+ * @date_mut: Thu 2026-12-17
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -1208,7 +1208,7 @@ foreach ($dispensingAssetPaths as $assetPath) {
 }
 $dispensingAssetVersion = $dispensingAssetHashes !== []
     ? substr(hash('sha256', implode('|', $dispensingAssetHashes)), 0, 16)
-    : '0.18.35';
+    : '0.18.302';
 $companyDashboardLinkHtml = '';
 if (grompil_is_company_administrator($currentUser, $company)) {
     $dashboardLabel = fn_t('nav_dashboard');
