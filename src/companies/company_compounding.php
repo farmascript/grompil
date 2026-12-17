@@ -917,7 +917,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $galenicForm = '';
             $galenicFormResult = db_query_params('company_compounding.galenic_form_validate',
                 'SELECT description_nl, description_fr FROM public.xt_compounding_galenic_forms
-                 WHERE form_code=$1 AND is_active', [$galenicFormCode]);
+                 WHERE form_code=$1 AND is_active AND show_in_galenic_forms', [$galenicFormCode]);
             $galenicFormRow = pg_fetch_assoc($galenicFormResult) ?: null;
             if ($galenicFormRow === null) redirect($baseUrl . '?result=invalid#new-preparation');
             $formLanguage = strtoupper((string) ($_SESSION['language'] ?? 'NL'));
@@ -1749,9 +1749,8 @@ try {
     $formLanguage = strtoupper((string) ($_SESSION['language'] ?? 'NL'));
     $galenicFormsResult = db_query_params('company_compounding.galenic_forms_list',
         'SELECT form_code, description_nl, description_fr, source_key FROM public.xt_compounding_galenic_forms
-         WHERE is_active
-         ORDER BY CASE WHEN $1 = \'FR\' THEN COALESCE(NULLIF(description_fr, \'\'), description_nl) ELSE description_nl END, form_code',
-        [$formLanguage]);
+         WHERE is_active AND show_in_galenic_forms
+         ORDER BY sort_order COLLATE "C", form_code COLLATE "C"');
     $galenicForms = [];
     while ($row = pg_fetch_assoc($galenicFormsResult)) $galenicForms[] = $row;
     $posologyResult = db_query_params('company_compounding.posology_options',

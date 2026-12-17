@@ -65,6 +65,10 @@ matches:
     replace: "http://localhost:8181/grompil/dd-varia.php"
     label: dd-varia.php
 
+  - triggers: [":gp-compounding-galenic-forms", ":gpmod"]
+    replace: "http://localhost:8181/grompil/compounding-galenic-forms.php"
+    label: compounding-galenic-forms.php
+
   - triggers: [":gp-company-products", ":gpmod"]
     replace: "http://localhost:8181/grompil/company-products.php"
     label: company-products.php

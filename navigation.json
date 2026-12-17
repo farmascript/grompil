@@ -1,7 +1,7 @@
 {
     "schemaVersion": 1,
     "application": "grompil",
-    "applicationVersion": "0.18.303",
+    "applicationVersion": "0.18.304",
     "defaultLanguage": "nl",
     "languages": [
         "nl",
@@ -571,6 +571,36 @@
                 }
             },
             "sequence_number": "15.1",
+            "action": "manage"
+        },
+        {
+            "id": 28615,
+            "module": "compounding-galenic-forms.php",
+            "group": "platform",
+            "public_visibility": false,
+            "i18n": {
+                "nl": {
+                    "title": "Galenische vormen beheren",
+                    "description": "Stel de volgorde, zichtbaarheid en geldigheidsduur van galenische vormen in. De zichtbaarheid en volgorde gelden voor de keuzelijst bij het invoeren van magistrale bereidingen.",
+                    "keywords": []
+                },
+                "fr": {
+                    "title": "Gérer les formes galéniques",
+                    "description": "Définissez l’ordre, la visibilité et la durée de validité des formes galéniques. La visibilité et l’ordre s’appliquent à la liste lors de l’encodage des préparations magistrales.",
+                    "keywords": []
+                },
+                "en": {
+                    "title": "Manage galenic forms",
+                    "description": "Set the order, visibility, and validity period of galenic forms. Visibility and order apply to the selector used when entering magistral preparations.",
+                    "keywords": []
+                },
+                "de": {
+                    "title": "Galenische Formen verwalten",
+                    "description": "Legen Sie Reihenfolge, Sichtbarkeit und Gültigkeitsdauer galenischer Formen fest. Sichtbarkeit und Reihenfolge gelten für die Auswahlliste bei der Erfassung magistraler Zubereitungen.",
+                    "keywords": []
+                }
+            },
+            "sequence_number": "15.2",
             "action": "manage"
         },
         {

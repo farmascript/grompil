@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Sat 2026-10-24
- * @date_mut: Sun 2026-12-06
+ * @date_mut: Thu 2026-12-17
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -37,6 +37,11 @@ function grompil_module_access_rules(): array
         ],
         'platform-security.php' => ['permission' => 'companies.manage', 'level_range' => [1, 100], 'platform_operator_only' => true],
         'dd-varia.php' => [
+            'permission' => 'companies.manage',
+            'level_range' => [1, 100],
+            'platform_operator_only' => true,
+        ],
+        'compounding-galenic-forms.php' => [
             'permission' => 'companies.manage',
             'level_range' => [1, 100],
             'platform_operator_only' => true,

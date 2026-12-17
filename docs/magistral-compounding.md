@@ -6,6 +6,21 @@ This document records the design principles and implementation sequence for
 magistral preparations in Grompil. Keep it current as decisions are made and
 modules are implemented.
 
+## Galenic-form catalogue
+
+The shared `xt_compounding_galenic_forms` catalogue is managed by platform
+operators from `compounding-galenic-forms.php`. Each row has an ASCII sort key,
+a flag controlling whether it appears in the magistral-entry selector, and an
+optional validity period in months (`date_peremption`). Existing active forms
+are enabled when the settings migration is applied; forms added later default
+to hidden. The selector orders enabled active forms using the database `C`
+collation, and its save handler enforces the same visibility rule.
+
+`date_peremption` is currently stored as reference configuration. It is not yet
+copied to a preparation record or used to calculate an expiry date. Run
+`migrations/20261217_180000_compounding_galenic_form_settings.sql` on existing
+databases before using the administrator page or updated preparation form.
+
 The analysis-register label can be sent directly to a locally assigned printer
 through QZ Tray. See [local printing setup](local-printing-qz-tray.md) for
 workstation installation, printer assignments, and signing configuration.

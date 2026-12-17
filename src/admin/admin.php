@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-10-14 21:45:46
- * @date_mut: Fri 2026-11-27
+ * @date_mut: Thu 2026-12-17
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -37,6 +37,7 @@ $modules = [
     ['companies.manage', 'release-notes.php', 'release_notes_title', 'release_notes_intro'],
     ['companies.manage', 'platform-security.php', 'platform_security_title', 'platform_security_intro'],
     ['companies.manage', 'dd-varia.php', 'dd_varia_title', 'dd_varia_intro'],
+    ['companies.manage', 'compounding-galenic-forms.php', 'compounding_galenic_forms_admin_title', 'compounding_galenic_forms_admin_intro'],
 ];
 $cards = '';
 foreach ($modules as [$permission, $path, $titleKey, $descriptionKey]) {
@@ -50,6 +51,10 @@ foreach ($modules as [$permission, $path, $titleKey, $descriptionKey]) {
         continue;
     }
     if ($path === 'dd-varia.php'
+        && (($currentUser['company_id'] ?? null) !== null || !is_platform_operator($currentUser))) {
+        continue;
+    }
+    if ($path === 'compounding-galenic-forms.php'
         && (($currentUser['company_id'] ?? null) !== null || !is_platform_operator($currentUser))) {
         continue;
     }
