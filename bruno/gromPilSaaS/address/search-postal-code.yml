@@ -2,11 +2,13 @@ info:
   name: Search postal code
   type: http
   seq: 1
-  docs: Search Belgian postal code suggestions through Grompil's address API.
 
 http:
   method: GET
-  url: "{{baseUrl}}/address_api.php"
+  url: "https://test.grompil.com/address_api.php"
+  headers:
+    - name: Accept
+      value: application/json
   params:
     - name: type
       value: postal
@@ -14,9 +16,6 @@ http:
     - name: q
       value: "1000"
       type: query
-  headers:
-    - name: Accept
-      value: application/json
 
 runtime:
   scripts:
@@ -37,5 +36,7 @@ runtime:
 
 settings:
   encodeUrl: true
+  timeout: 0
   followRedirects: true
   maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,5 +1,0 @@
-name: Test
-variables:
-  - name: baseUrl
-    value: https://test.grompil.com
-    enabled: true
