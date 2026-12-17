@@ -92,10 +92,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $companyRoleName = $accountType === 'customer' ? 'Publiek' : 'Medewerker';
         $companyRoleResult = $registerQuery(
             'register.find_company_role',
-            'SELECT id FROM ct_company_roles WHERE company_id = $1 AND lower(name) = lower($2) ORDER BY id LIMIT 1',
+            'SELECT id FROM ct_company_roles WHERE company_id = $1 AND name = $2 LIMIT 1',
             [(int) $registrationCompany['id'], $companyRoleName]
         );
         $companyRole = $companyRoleResult ? pg_fetch_assoc($companyRoleResult) : false;
+        if (!$companyRole) {
+            $roleLevel = $accountType === 'customer' ? 200 : 120;
+            $registerQuery(
+                'register.restore_company_role',
+                'INSERT INTO ct_company_roles (company_id, name, description, level, permissions, is_system)
+                 VALUES ($1, $2, $2, $3, \'[]\'::jsonb, FALSE)
+                 ON CONFLICT (company_id, name) DO NOTHING',
+                [(int) $registrationCompany['id'], $companyRoleName, $roleLevel]
+            );
+            $companyRoleResult = $registerQuery(
+                'register.find_company_role_after_restore',
+                'SELECT id FROM ct_company_roles WHERE company_id = $1 AND name = $2 LIMIT 1',
+                [(int) $registrationCompany['id'], $companyRoleName]
+            );
+            $companyRole = $companyRoleResult ? pg_fetch_assoc($companyRoleResult) : false;
+        }
         if ($acronymConflict) {
             $messageKey = 'register_exists';
         } elseif ($globalRole && $companyRole && $registerQuery('register.begin', 'BEGIN')) {

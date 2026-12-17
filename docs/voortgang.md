@@ -19,6 +19,8 @@
 
 ## 17 december 2026
 
+- Een bedrijfsbeheerder kan nu een gewone bedrijfsrol verwijderen vanuit **Aanpassen**, maar alleen als er geen medewerker aan gekoppeld is. De server controleert dit opnieuw bij de verwijdering; systeemrollen blijven beschermd. Als de ingebouwde registratierol **Medewerker** verwijderd is, wordt die bij een volgende personeelsregistratie zonder rechten opnieuw aangemaakt. Geen databasemigratie nodig; versie verhoogd naar `0.18.312`.
+
 - Het beheerscherm voor vaste verpakkingen staat onder **Magistrale bereidingen → Instellingen** en is beschikbaar voor de bedrijfsbeheerder. Bij een individuele bereiding is nu ook **Varia** beschikbaar: de gebruiker vult de prijs eenmalig in. De omschrijving en prijs worden alleen als snapshot op die bereiding bewaard en komen niet als standaardwaarde in volgende bereidingen terecht. Geen databasemigratie nodig; de bestaande snapshotvelden worden gebruikt. Versie verhoogd naar `0.18.311`.
 
 - Dubbele bedrijfsrollen die alleen verschillen in hoofdletters worden met `migrations/20261217_191000_company_role_case_duplicates.sql` samengevoegd: toewijzingen van `beheerder` gaan naar `Beheerder`; ongebruikte varianten van `medewerker` verdwijnen en gebruikte eigen varianten krijgen een aparte naam met behoud van rechten. Versie verhoogd naar `0.18.310`.

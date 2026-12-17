@@ -38,40 +38,62 @@ $permissionCatalog = [
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
+    $action = (string) ($_POST['action'] ?? 'save');
     $id = (int) ($_POST['id'] ?? 0);
-    $name = trim((string) ($_POST['name'] ?? ''));
-    $description = trim((string) ($_POST['description'] ?? ''));
-    $level = filter_var($_POST['level'] ?? null, FILTER_VALIDATE_INT);
-    $permissions = array_values(array_intersect(
-        array_keys($permissionCatalog),
-        (array) ($_POST['permissions'] ?? [])
-    ));
-
-    if ($name === '' || $level === false || $level === null || $level < 1 || $level >= 200) {
-        $messageKey = $name === '' ? 'role_name_required' : 'company_role_level_invalid';
-    } else {
-        $permissionsJson = json_encode($permissions, JSON_THROW_ON_ERROR);
+    if ($action === 'delete') {
         try {
-            if ($id > 0) {
-                $result = db_query_params(
-                    'company_roles.update',
-                    'UPDATE ct_company_roles SET name=$1, description=$2, level=$3,
-                        permissions=$4::jsonb, updated_at=now()
-                     WHERE id=$5 AND company_id=$6 AND is_system=FALSE',
-                    [$name, $description, $level, $permissionsJson, $id, $company['id']]
-                );
-            } else {
-                $result = db_query_params(
-                    'company_roles.create',
-                    'INSERT INTO ct_company_roles (company_id, name, description, level, permissions)
-                     VALUES ($1, $2, $3, $4, $5::jsonb)',
-                    [$company['id'], $name, $description, $level, $permissionsJson]
-                );
-            }
+            $deleted = db_query_params(
+                'company_roles.delete',
+                'DELETE FROM ct_company_roles AS cr
+                 WHERE cr.id=$1 AND cr.company_id=$2 AND cr.is_system=FALSE
+                   AND NOT EXISTS (
+                       SELECT 1 FROM ct_company_users AS cu
+                       WHERE cu.company_id=cr.company_id
+                         AND cu.company_role_id=cr.id
+                   )',
+                [$id, $company['id']]
+            );
         } catch (GrompilDatabaseQueryException) {
-            $result = false;
+            $deleted = false;
         }
-        $messageKey = $result ? 'company_role_saved' : 'company_role_save_failed';
+        $messageKey = $deleted && pg_affected_rows($deleted) > 0
+            ? 'company_role_deleted'
+            : 'company_role_delete_blocked';
+    } else {
+        $name = trim((string) ($_POST['name'] ?? ''));
+        $description = trim((string) ($_POST['description'] ?? ''));
+        $level = filter_var($_POST['level'] ?? null, FILTER_VALIDATE_INT);
+        $permissions = array_values(array_intersect(
+            array_keys($permissionCatalog),
+            (array) ($_POST['permissions'] ?? [])
+        ));
+
+        if ($name === '' || $level === false || $level === null || $level < 1 || $level >= 200) {
+            $messageKey = $name === '' ? 'role_name_required' : 'company_role_level_invalid';
+        } else {
+            $permissionsJson = json_encode($permissions, JSON_THROW_ON_ERROR);
+            try {
+                if ($id > 0) {
+                    $result = db_query_params(
+                        'company_roles.update',
+                        'UPDATE ct_company_roles SET name=$1, description=$2, level=$3,
+                            permissions=$4::jsonb, updated_at=now()
+                         WHERE id=$5 AND company_id=$6 AND is_system=FALSE',
+                        [$name, $description, $level, $permissionsJson, $id, $company['id']]
+                    );
+                } else {
+                    $result = db_query_params(
+                        'company_roles.create',
+                        'INSERT INTO ct_company_roles (company_id, name, description, level, permissions)
+                         VALUES ($1, $2, $3, $4, $5::jsonb)',
+                        [$company['id'], $name, $description, $level, $permissionsJson]
+                    );
+                }
+            } catch (GrompilDatabaseQueryException) {
+                $result = false;
+            }
+            $messageKey = $result ? 'company_role_saved' : 'company_role_save_failed';
+        }
     }
 }
 
@@ -80,7 +102,11 @@ if (isset($_GET['edit'])) {
     try {
         $result = db_query_params(
             'company_roles.load_for_edit',
-            'SELECT * FROM ct_company_roles WHERE id=$1 AND company_id=$2 AND is_system=FALSE',
+            'SELECT cr.*,
+                    (SELECT count(*) FROM ct_company_users member
+                     WHERE member.company_id=cr.company_id AND member.company_role_id=cr.id) AS users_count
+             FROM ct_company_roles cr
+             WHERE cr.id=$1 AND cr.company_id=$2 AND cr.is_system=FALSE',
             [(int) $_GET['edit'], $company['id']]
         );
     } catch (GrompilDatabaseQueryException) {
@@ -90,6 +116,13 @@ if (isset($_GET['edit'])) {
 }
 
 $selectedPermissions = $editing ? (json_decode($editing['permissions'], true) ?: []) : [];
+$deleteRoleHtml = '';
+if ($editing && (int) $editing['users_count'] === 0) {
+    $deleteRoleHtml = '<form method="post" action="company_roles.php" class="mt-3" onsubmit="return confirm(this.dataset.confirm)" data-confirm="'
+        . e(fn_t('company_role_delete_confirm')) . '">' . csrf_field()
+        . '<input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="' . (int) $editing['id'] . '">'
+        . '<button class="btn btn-outline-danger" type="submit">' . e(fn_t('company_role_delete')) . '</button></form>';
+}
 $permissionChecks = '';
 foreach ($permissionCatalog as $permission => $label) {
     $permissionChecks .= fn_templateRender('roles_permission.html', [
@@ -141,6 +174,7 @@ echo fn_templateRender('company_roles.html', [
     'role_value' => (string) ($editing['name'] ?? ''),
     'description_value' => (string) ($editing['description'] ?? ''),
     'level_value' => (string) ($editing['level'] ?? '120'),
+    '_delete_role_html' => $deleteRoleHtml,
     '_permission_checks_html' => $permissionChecks,
     '_cancel_link_html' => $editing ? '<a class="ms-2" href="company_roles.php">' . e(fn_t('cancel')) . '</a>' : '',
     '_csrf_field_html' => csrf_field(),
