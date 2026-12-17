@@ -13,7 +13,7 @@ WITH ordered_forms AS (
 )
 UPDATE public.xt_compounding_galenic_forms AS form
 SET sort_order = lpad(ordered_forms.position::TEXT, 3, '0'),
-    show_in_galenic_forms = form.is_active
+    show_in_galenic_forms = FALSE
 FROM ordered_forms
 WHERE ordered_forms.form_code = form.form_code
   AND (form.sort_order = '' OR form.sort_order IS NULL);

@@ -135,12 +135,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $messageKey !== '') {
 page_start(fn_t('compounding_galenic_forms_admin_title'), $currentUser);
 echo '<div class="container-fluid py-3"><div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">'
     . '<div><h1 class="h3">' . e(fn_t('compounding_galenic_forms_admin_title')) . '</h1><p class="text-secondary mb-0">'
-    . e(fn_t('compounding_galenic_forms_admin_intro')) . '</p></div><a class="btn btn-outline-secondary" href="admin.php">'
-    . e(fn_t('back')) . '</a></div>';
+    . e(fn_t('compounding_galenic_forms_admin_intro')) . '</p></div><div class="d-flex gap-2"><button class="btn btn-primary" type="submit" form="galenic-forms-form">'
+    . e(fn_t('save')) . '</button><a class="btn btn-outline-secondary" href="admin.php">'
+    . e(fn_t('back')) . '</a></div></div>';
 if ($messageKey !== '') {
     echo '<div class="alert alert-' . e($messageType) . '">' . e(fn_t($messageKey)) . '</div>';
 }
-echo '<form method="post">' . csrf_field() . '<div class="table-responsive"><table class="table table-sm align-middle mb-0">'
+echo '<form id="galenic-forms-form" method="post">' . csrf_field() . '<div class="table-responsive"><table class="table table-sm align-middle mb-0">'
     . '<thead><tr><th>' . e(fn_t('compounding_galenic_forms_admin_code')) . '</th><th>'
     . e(fn_t('compounding_galenic_forms_admin_form')) . '</th><th>' . e(fn_t('compounding_galenic_forms_admin_sort'))
     . '</th><th>' . e(fn_t('compounding_galenic_forms_admin_visible')) . '</th><th>'
