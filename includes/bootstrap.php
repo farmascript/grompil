@@ -470,13 +470,12 @@ function seed_company_roles(int $companyId): bool
         "INSERT INTO ct_company_roles (company_id, name, description, level, permissions, is_system)
          SELECT $1, r.name, r.description, r.level,
                 CASE WHEN lower(r.name) = 'beheerder'
-                     THEN '[\"company.users.manage\", \"company.roles.manage\", \"company.settings.manage\", \"company.translations.manage\"]'::jsonb
-                     WHEN lower(r.name) = 'apotheker'
-                     THEN '[\"pharmacy.dispense\"]'::jsonb
+                     THEN '[\"company.users.manage\", \"company.roles.manage\", \"company.settings.manage\", \"company.products.manage\", \"company.translations.manage\", \"pharmacy.dispense\", \"pharmacy.compounding\"]'::jsonb
                      ELSE '[]'::jsonb
                 END,
-                r.is_system
+                lower(r.name) = 'beheerder'
          FROM ft_roles AS r
+         WHERE lower(r.name) IN ('beheerder', 'medewerker', 'publiek')
          ON CONFLICT (company_id, name) DO NOTHING",
         [$companyId]
     );

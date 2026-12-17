@@ -1162,33 +1162,27 @@ UPDATE ft_roles
 SET permissions = permissions || '["pharmacy.dispense"]'::jsonb
 WHERE lower(name) = 'apotheker' AND NOT (permissions ? 'pharmacy.dispense');
 UPDATE ct_company_roles
-SET permissions = permissions || '["company.translations.manage"]'::jsonb
-WHERE lower(name) = 'beheerder' AND NOT (permissions ? 'company.translations.manage');
-UPDATE ct_company_roles
-SET permissions = permissions || '["pharmacy.dispense"]'::jsonb
-WHERE lower(name) = 'apotheker' AND NOT (permissions ? 'pharmacy.dispense');
+SET permissions = '["company.users.manage", "company.roles.manage", "company.settings.manage", "company.products.manage", "company.translations.manage", "pharmacy.dispense", "pharmacy.compounding"]'::jsonb,
+    is_system = TRUE,
+    updated_at = now()
+WHERE lower(name) = 'beheerder';
 
 INSERT INTO ct_company_roles (company_id, name, description, level, permissions, is_system)
 SELECT c.id, r.name, r.description, r.level,
        CASE WHEN lower(r.name) = 'beheerder'
-                     THEN '["company.users.manage", "company.roles.manage", "company.settings.manage", "company.translations.manage"]'::jsonb
-            WHEN lower(r.name) = 'apotheker'
-                     THEN '["pharmacy.dispense"]'::jsonb
+            THEN '["company.users.manage", "company.roles.manage", "company.settings.manage", "company.products.manage", "company.translations.manage", "pharmacy.dispense", "pharmacy.compounding"]'::jsonb
             ELSE '[]'::jsonb
        END,
-       r.is_system
+       lower(r.name) = 'beheerder'
 FROM bt_companies AS c
-CROSS JOIN ft_roles AS r
+JOIN ft_roles AS r ON lower(r.name) IN ('beheerder', 'medewerker', 'publiek')
 ON CONFLICT (company_id, name) DO NOTHING;
 
 UPDATE ct_company_roles
-SET permissions = permissions || '["pharmacy.dispense"]'::jsonb
-WHERE lower(name) = 'apotheker' AND NOT (permissions ? 'pharmacy.dispense');
-
-UPDATE ct_company_roles
-SET is_system = TRUE, updated_at = now()
-WHERE lower(name) IN ('beheerder', 'apotheker', 'medewerker', 'publiek')
-  AND is_system = FALSE;
+SET permissions = '["company.users.manage", "company.roles.manage", "company.settings.manage", "company.products.manage", "company.translations.manage", "pharmacy.dispense", "pharmacy.compounding"]'::jsonb,
+    is_system = TRUE,
+    updated_at = now()
+WHERE lower(name) = 'beheerder';
 
 -- The one-time conversion of legacy global company memberships is handled by
 -- its historical migration before this user_code-based schema is applied.

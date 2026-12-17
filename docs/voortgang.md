@@ -19,6 +19,10 @@
 
 ## 17 december 2026
 
+- Dubbele bedrijfsrollen die alleen verschillen in hoofdletters worden met `migrations/20261217_191000_company_role_case_duplicates.sql` samengevoegd: toewijzingen van `beheerder` gaan naar `Beheerder`; ongebruikte varianten van `medewerker` verdwijnen en gebruikte eigen varianten krijgen een aparte naam met behoud van rechten. Versie verhoogd naar `0.18.310`.
+
+- Bedrijven krijgen voortaan één ingebouwde systeemrol: **Beheerder**, met alle zeven bedrijfsrechten, waaronder artikelbeheer, aflevering en magistrale bereidingen. De registratierollen **Medewerker** en **Publiek** blijven beschikbaar als gewone bedrijfsrollen, omdat accountregistratie ze gebruikt. De oude bedrijfs-systeemrol **Apotheker** wordt verwijderd als niemand hem gebruikt; bij bestaande toewijzingen blijft hij bestaan als gewone bewerkbare rol met de huidige beperkte rechten. De algemene accountrollen in `ft_roles` blijven ongewijzigd. Voer `migrations/20261217_190000_company_admin_only_system_role.sql` uit op bestaande databases. Versie verhoogd naar `0.18.309`.
+
 - De naam van elke galenische vorm is nu afzonderlijk bewerkbaar in NL, FR, EN en DE. De invoerlijst toont alleen de tekst van de gebruikerstaal en valt terug op NL als die vertaling leeg is; de eerdere combinatie NL/FR is weg. Voer `migrations/20261217_184000_compounding_galenic_forms_translations.sql` uit op bestaande databases. Versie verhoogd naar `0.18.308`.
 
 - Het galenische-vormbeheerscherm heeft nu bovenaan en onderaan een knop **Opslaan**. Versie verhoogd naar `0.18.307`.
