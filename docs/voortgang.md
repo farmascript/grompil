@@ -19,6 +19,8 @@
 
 ## 17 december 2026
 
+- Het beheerscherm voor vaste verpakkingen staat onder **Magistrale bereidingen → Instellingen** en is beschikbaar voor de bedrijfsbeheerder. Bij een individuele bereiding is nu ook **Varia** beschikbaar: de gebruiker vult de prijs eenmalig in. De omschrijving en prijs worden alleen als snapshot op die bereiding bewaard en komen niet als standaardwaarde in volgende bereidingen terecht. Geen databasemigratie nodig; de bestaande snapshotvelden worden gebruikt. Versie verhoogd naar `0.18.311`.
+
 - Dubbele bedrijfsrollen die alleen verschillen in hoofdletters worden met `migrations/20261217_191000_company_role_case_duplicates.sql` samengevoegd: toewijzingen van `beheerder` gaan naar `Beheerder`; ongebruikte varianten van `medewerker` verdwijnen en gebruikte eigen varianten krijgen een aparte naam met behoud van rechten. Versie verhoogd naar `0.18.310`.
 
 - Bedrijven krijgen voortaan één ingebouwde systeemrol: **Beheerder**, met alle zeven bedrijfsrechten, waaronder artikelbeheer, aflevering en magistrale bereidingen. De registratierollen **Medewerker** en **Publiek** blijven beschikbaar als gewone bedrijfsrollen, omdat accountregistratie ze gebruikt. De oude bedrijfs-systeemrol **Apotheker** wordt verwijderd als niemand hem gebruikt; bij bestaande toewijzingen blijft hij bestaan als gewone bewerkbare rol met de huidige beperkte rechten. De algemene accountrollen in `ft_roles` blijven ongewijzigd. Voer `migrations/20261217_190000_company_admin_only_system_role.sql` uit op bestaande databases. Versie verhoogd naar `0.18.309`.

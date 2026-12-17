@@ -920,6 +920,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $galenicFormCode = trim((string) ($_POST['galenic_form_code'] ?? ''));
             $galenicQuantity = $cleanDecimal($_POST['galenic_quantity'] ?? '', 6);
             $galenicUnit = is_scalar($_POST['galenic_unit'] ?? null) ? trim((string) $_POST['galenic_unit']) : '';
+            $packagingSelection = is_scalar($_POST['packaging_id'] ?? null) ? trim((string) $_POST['packaging_id']) : '';
+            $variaPrice = null;
+            if ($type === 'individual' && $packagingSelection === 'varia') {
+                $variaPrice = $cleanDecimal($_POST['varia_price'] ?? '', 2);
+                if ($variaPrice === false || $variaPrice === null || (float) $variaPrice < 0) {
+                    redirect($baseUrl . '?result=invalid#new-preparation');
+                }
+            }
             $allowedGalenicUnits = array_values(array_map(static fn(array $row): string => (string) $row['label'], dd_varia_get_options('compounding_units', '_root')));
             if (preg_match('/^(?:[0-9]{2}|L[0-9]{2})$/D', $galenicFormCode) !== 1 || $galenicQuantity === false
                 || $galenicQuantity === null || (float) $galenicQuantity <= 0 || !in_array($galenicUnit, $allowedGalenicUnits, true)) {
@@ -1035,8 +1043,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         [$companyId, $posologyLanguage, $posology, $actorCode]
                     );
                 }
-                $packagingId = filter_var($_POST['packaging_id'] ?? null, FILTER_VALIDATE_INT);
-                if ($type === 'individual' && $packagingId && $packagingId > 0) {
+                if ($type === 'individual' && $packagingSelection === 'varia') {
+                    db_query_params('company_compounding.create_varia_packaging_snapshot',
+                        'UPDATE dt_company_compounding_preparations
+                         SET packaging_id=NULL, packaging_description_snapshot=$3,
+                             packaging_price_snapshot=$4::NUMERIC, updated_at=now()
+                         WHERE company_id=$1 AND id=$2',
+                        [$companyId, $preparationId, fn_t('compounding_packaging_varia'), $variaPrice]);
+                } else {
+                    $packagingId = filter_var($packagingSelection, FILTER_VALIDATE_INT);
+                }
+                if ($type === 'individual' && $packagingSelection !== 'varia' && $packagingId && $packagingId > 0) {
                     db_query_params('company_compounding.create_packaging_snapshot',
                         'UPDATE dt_company_compounding_preparations preparation
                          SET packaging_id=packaging.id, packaging_description_snapshot=packaging.description,
@@ -1886,7 +1903,9 @@ if ($tab === 'preparations') {
         if ($item['is_active'] !== 't') continue;
         $packagingSelect .= '<option value="' . (int) $item['id'] . '">' . e((string) $item['description'] . ' · ' . $item['charge_price'] . ' €') . '</option>';
     }
+    $packagingSelect .= '<option value="varia">' . e(fn_t('compounding_packaging_varia')) . '</option>';
     $packagingSelect .= '</select>';
+    $variaPriceInput = '<div id="preparation-varia-price-wrap" class="mt-2" hidden><label class="form-label" for="preparation-varia-price">' . e(fn_t('compounding_packaging_varia_price')) . '</label><div class="input-group"><input id="preparation-varia-price" class="form-control" name="varia_price" inputmode="decimal"><span class="input-group-text">€</span></div><div class="form-text">' . e(fn_t('compounding_packaging_varia_help')) . '</div></div>';
     $content .= '<div class="d-flex justify-content-between align-items-center mb-3"><h2 class="h5 mb-0">' . e(fn_t('compounding_recent')) . '</h2>' . ($requestedProtocolId === 0 ? '<a class="btn btn-primary" href="#new-preparation">' . e(fn_t('compounding_new')) . '</a>' : '') . '</div>';
     if ($preparations === []) {
         $content .= '<div class="alert alert-light border">' . e(fn_t('compounding_no_preparations')) . '</div>';
@@ -1936,7 +1955,7 @@ if ($tab === 'preparations') {
         . '<div class="col-6 col-lg-2"><label class="form-label" for="ingredient-unit-1">' . e(fn_t('compounding_unit')) . '</label>' . $unitSelect('ingredient-unit-1', 'prescribed_unit[]') . '</div></div>';
     $content .= '</div></div></section></div>'
         . '<div class="col-12 col-md-3"><label class="form-label" for="galenic-form">' . e(fn_t('compounding_form')) . '</label>' . $galenicFormSelect . '</div><div class="col-6 col-md-2"><label class="form-label" for="galenic-quantity">' . e(fn_t('compounding_quantity')) . '</label><input id="galenic-quantity" class="form-control" name="galenic_quantity" inputmode="decimal" required></div><div class="col-6 col-md-2"><label class="form-label" for="galenic-unit">' . e(fn_t('compounding_unit')) . '</label>' . $unitSelect('galenic-unit', 'galenic_unit', '', true) . '</div>'
-        . '<div class="col-12 col-md-3" data-individual-only><label class="form-label" for="preparation-packaging">' . e(fn_t('compounding_packaging')) . '</label>' . $packagingSelect . '</div>'
+        . '<div class="col-12 col-md-3" data-individual-only><label class="form-label" for="preparation-packaging">' . e(fn_t('compounding_packaging')) . '</label>' . $packagingSelect . $variaPriceInput . '</div>'
         . '<div class="col-12"><label class="form-label" for="posology-template">' . e(fn_t('compounding_posology')) . '</label>' . $posologySelect . '<input id="posology" class="form-control" name="posology_text" maxlength="1000"><div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="save-posology-template" name="save_posology_template" value="1"><label class="form-check-label" for="save-posology-template">' . e(fn_t('compounding_posology_save_favorite')) . '</label></div></div>'
         . '<div class="col-12"><label class="form-label" for="preparation-notes">' . e(fn_t('compounding_notes')) . '</label><textarea class="form-control" id="preparation-notes" name="preparation_notes" rows="2"></textarea></div><div class="col-12"><button class="btn btn-primary" type="submit">' . e(fn_t('compounding_save_start')) . '</button></div></form></div></section>'
         . ($startModal ? '</div></div></div></div>' : '');
@@ -2206,6 +2225,16 @@ $content .= '</main><style>
   const preparationType = document.getElementById("preparation-type");
   const updatePreparationType = () => document.querySelectorAll("[data-individual-only]").forEach(element => { element.hidden = preparationType?.value !== "individual"; });
   preparationType?.addEventListener("change", updatePreparationType); updatePreparationType();
+  const packagingSelect = document.getElementById("preparation-packaging");
+  const variaPriceWrap = document.getElementById("preparation-varia-price-wrap");
+  const variaPriceInput = document.getElementById("preparation-varia-price");
+  const updateVariaPrice = () => {
+    const isVaria = packagingSelect?.value === "varia";
+    if (variaPriceWrap) variaPriceWrap.hidden = !isVaria;
+    if (variaPriceInput) variaPriceInput.required = isVaria;
+    if (!isVaria && variaPriceInput) variaPriceInput.value = "";
+  };
+  packagingSelect?.addEventListener("change", updateVariaPrice); updateVariaPrice();
   document.getElementById("posology-template")?.addEventListener("change", event => { const input=document.getElementById("posology"); if(input && event.target.value) input.value=event.target.value; });
   const entitySearchTimers = new WeakMap();
   const materialSearchTimers = new WeakMap();
