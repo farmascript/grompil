@@ -15,10 +15,11 @@ if (($currentUser['company_id'] ?? null) !== null || !is_platform_operator($curr
 
 $messageKey = '';
 $messageType = 'info';
+$formLanguages = ['NL' => 'description_nl', 'FR' => 'description_fr', 'EN' => 'description_en', 'DE' => 'description_de'];
 $forms = [];
 $result = db_query_params(
     'compounding_galenic_forms_admin.list',
-    'SELECT form_code, description_nl, description_fr, is_active,
+    'SELECT form_code, description_nl, description_fr, description_en, description_de, is_active,
             sort_order, show_in_galenic_forms, date_peremption
      FROM public.xt_compounding_galenic_forms
      ORDER BY sort_order COLLATE "C", form_code COLLATE "C"'
@@ -50,6 +51,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $isValid = false;
                 break;
             }
+            $descriptions = [];
+            foreach ($formLanguages as $language => $column) {
+                $descriptionInput = $row[$column] ?? null;
+                if (!is_scalar($descriptionInput)) {
+                    $isValid = false;
+                    break 2;
+                }
+                $description = trim((string) $descriptionInput);
+                $descriptionLength = function_exists('mb_strlen') ? mb_strlen($description, 'UTF-8') : strlen($description);
+                if (($language === 'NL' && $description === '') || $descriptionLength > 160) {
+                    $isValid = false;
+                    break 2;
+                }
+                $descriptions[$language] = $description;
+            }
             $sortOrder = trim((string) $sortOrderInput);
             $showValue = (string) $showInput;
             $monthsInput = trim((string) $monthsValue);
@@ -70,21 +86,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($monthsInput !== '') {
                 $months = (int) $monthsInput;
             }
-            $normalizedRows[$code] = [$sortOrder, $showValue === '1', $months];
+            $normalizedRows[$code] = [$descriptions, $sortOrder, $showValue === '1', $months];
         }
     }
 
     if ($isValid && array_diff(array_keys($submittedRows), $currentCodes) === []) {
         db_query_raw('compounding_galenic_forms_admin.transaction', 'BEGIN');
         try {
-            foreach ($normalizedRows as $code => [$sortOrder, $show, $months]) {
+            foreach ($normalizedRows as $code => [$descriptions, $sortOrder, $show, $months]) {
                 db_query_params(
                     'compounding_galenic_forms_admin.update',
                     'UPDATE public.xt_compounding_galenic_forms
-                     SET sort_order = $2, show_in_galenic_forms = $3::BOOLEAN,
-                         date_peremption = $4::SMALLINT
+                     SET description_nl = $2, description_fr = $3, description_en = $4, description_de = $5,
+                         sort_order = $6, show_in_galenic_forms = $7::BOOLEAN, date_peremption = $8::SMALLINT
                      WHERE form_code = $1',
-                    [$code, $sortOrder, $show ? 'true' : 'false', $months === null ? null : (string) $months]
+                    [$code, $descriptions['NL'], $descriptions['FR'], $descriptions['EN'], $descriptions['DE'],
+                        $sortOrder, $show ? 'true' : 'false', $months === null ? null : (string) $months]
                 );
             }
             db_query_raw('compounding_galenic_forms_admin.transaction', 'COMMIT');
@@ -114,7 +131,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $messageKey !== '') {
     $forms = [];
     $result = db_query_params(
         'compounding_galenic_forms_admin.list',
-        'SELECT form_code, description_nl, description_fr, is_active,
+        'SELECT form_code, description_nl, description_fr, description_en, description_de, is_active,
                 sort_order, show_in_galenic_forms, date_peremption
          FROM public.xt_compounding_galenic_forms
          ORDER BY sort_order COLLATE "C", form_code COLLATE "C"'
@@ -125,6 +142,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $messageKey !== '') {
     foreach ($forms as &$form) {
         $posted = $_POST['rows'][$form['form_code']] ?? null;
         if (!is_array($posted)) continue;
+        foreach ($formLanguages as $column) {
+            if (is_scalar($posted[$column] ?? null)) $form[$column] = (string) $posted[$column];
+        }
         $form['sort_order'] = is_scalar($posted['sort_order'] ?? null) ? (string) $posted['sort_order'] : $form['sort_order'];
         $form['show_in_galenic_forms'] = (string) ($posted['show_in_galenic_forms'] ?? '0') === '1' ? 't' : 'f';
         $form['date_peremption'] = is_scalar($posted['date_peremption'] ?? null) ? (string) $posted['date_peremption'] : '';
@@ -142,19 +162,24 @@ if ($messageKey !== '') {
     echo '<div class="alert alert-' . e($messageType) . '">' . e(fn_t($messageKey)) . '</div>';
 }
 echo '<form id="galenic-forms-form" method="post">' . csrf_field() . '<div class="table-responsive"><table class="table table-sm align-middle mb-0">'
-    . '<thead><tr><th>' . e(fn_t('compounding_galenic_forms_admin_code')) . '</th><th>'
-    . e(fn_t('compounding_galenic_forms_admin_form')) . '</th><th>' . e(fn_t('compounding_galenic_forms_admin_sort'))
+    . '<thead><tr><th>' . e(fn_t('compounding_galenic_forms_admin_code')) . '</th>';
+foreach ($formLanguages as $language => $column) {
+    echo '<th>' . e(fn_t('dd_varia_language_' . strtolower($language))) . '</th>';
+}
+echo '<th>' . e(fn_t('compounding_galenic_forms_admin_sort'))
     . '</th><th>' . e(fn_t('compounding_galenic_forms_admin_visible')) . '</th><th>'
     . e(fn_t('compounding_galenic_forms_admin_peremption')) . '</th></tr></thead><tbody>';
 foreach ($forms as $form) {
     $code = (string) $form['form_code'];
-    $label = trim((string) $form['description_nl']);
-    $frLabel = trim((string) $form['description_fr']);
-    if ($frLabel !== '') $label .= ' / ' . $frLabel;
     $active = (string) $form['is_active'] === 't';
     echo '<tr' . (!$active ? ' class="text-secondary"' : '') . '><td class="text-nowrap">' . e($code)
-        . ($active ? '' : ' · ' . e(fn_t('inactive'))) . '</td><td>'
-        . e($label) . '</td><td><input class="form-control form-control-sm" name="rows[' . e($code) . '][sort_order]" value="'
+        . ($active ? '' : ' · ' . e(fn_t('inactive'))) . '</td>';
+    foreach ($formLanguages as $language => $column) {
+        echo '<td><input class="form-control form-control-sm" style="min-width:12rem" maxlength="160" aria-label="'
+            . e(fn_t('dd_varia_language_' . strtolower($language))) . '" name="rows[' . e($code) . '][' . e($column)
+            . ']" value="' . e((string) $form[$column]) . '"' . ($language === 'NL' ? ' required' : '') . '></td>';
+    }
+    echo '<td><input class="form-control form-control-sm" name="rows[' . e($code) . '][sort_order]" value="'
         . e((string) $form['sort_order']) . '" maxlength="32" pattern="[A-Za-z0-9._-]{1,32}" required></td><td>'
         . '<input type="hidden" name="rows[' . e($code) . '][show_in_galenic_forms]" value="0">'
         . '<input class="form-check-input m-0" type="checkbox" value="1" aria-label="' . e(fn_t('compounding_galenic_forms_admin_visible'))

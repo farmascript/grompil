@@ -65,6 +65,17 @@ $generateBody = static function (): string {
     return $body;
 };
 $formatCode = static fn(string $prefix, string $body): string => $prefix . '-' . substr($body, 0, 2) . '-' . substr($body, 2, 2);
+$getGalenicFormLabel = static function (array $form, string $language): string {
+    $columns = ['NL' => 'description_nl', 'FR' => 'description_fr', 'EN' => 'description_en', 'DE' => 'description_de'];
+    $language = strtoupper($language);
+    foreach (array_unique([$language, 'NL', 'FR', 'EN', 'DE']) as $candidate) {
+        $column = $columns[$candidate] ?? '';
+        if ($column === '') continue;
+        $label = trim((string) ($form[$column] ?? ''));
+        if ($label !== '') return $label;
+    }
+    return '';
+};
 $typeCode = static fn(string $type): string => ['stock' => 'V', 'house_specialty' => 'H', 'semi_finished' => 'F'][$type] ?? 'M';
 $cleanDecimal = static function (mixed $value, int $scale = 6): string|false|null {
     if (!is_scalar($value)) return null;
@@ -916,13 +927,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $galenicForm = '';
             $galenicFormResult = db_query_params('company_compounding.galenic_form_validate',
-                'SELECT description_nl, description_fr FROM public.xt_compounding_galenic_forms
+                'SELECT description_nl, description_fr, description_en, description_de FROM public.xt_compounding_galenic_forms
                  WHERE form_code=$1 AND is_active AND show_in_galenic_forms', [$galenicFormCode]);
             $galenicFormRow = pg_fetch_assoc($galenicFormResult) ?: null;
             if ($galenicFormRow === null) redirect($baseUrl . '?result=invalid#new-preparation');
             $formLanguage = strtoupper((string) ($_SESSION['language'] ?? 'NL'));
-            $galenicFormLabel = $formLanguage === 'FR' && trim((string) $galenicFormRow['description_fr']) !== ''
-                ? (string) $galenicFormRow['description_fr'] : (string) $galenicFormRow['description_nl'];
+            $galenicFormLabel = $getGalenicFormLabel($galenicFormRow, $formLanguage);
             $galenicForm = $galenicFormLabel;
             $copyLines = [];
             $rawNames = is_array($_POST['ingredient_text'] ?? null) ? $_POST['ingredient_text'] : [];
@@ -1748,7 +1758,7 @@ try {
     $chemicalResultsPerPage = min(100, max(5, (int) pg_fetch_result($settingsResult, 0, 'chemical_results_per_page')));
     $formLanguage = strtoupper((string) ($_SESSION['language'] ?? 'NL'));
     $galenicFormsResult = db_query_params('company_compounding.galenic_forms_list',
-        'SELECT form_code, description_nl, description_fr, source_key FROM public.xt_compounding_galenic_forms
+        'SELECT form_code, description_nl, description_fr, description_en, description_de, source_key FROM public.xt_compounding_galenic_forms
          WHERE is_active AND show_in_galenic_forms
          ORDER BY sort_order COLLATE "C", form_code COLLATE "C"');
     $galenicForms = [];
@@ -1862,8 +1872,7 @@ if ($isSettingsPage) {
 if ($tab === 'preparations') {
     $galenicFormSelect = '<select class="form-select" id="galenic-form" name="galenic_form_code" required><option value="">' . e(fn_t('compounding_form_choose')) . '</option>';
     foreach ($galenicForms as $form) {
-        $formLabel = $formLanguage === 'FR' && trim((string) $form['description_fr']) !== ''
-            ? (string) $form['description_fr'] : (string) $form['description_nl'];
+        $formLabel = $getGalenicFormLabel($form, $formLanguage);
         $formCodePrefix = strtoupper((string) ($form['source_key'] ?? 'RIZIV')) === 'RIZIV'
             ? (string) $form['form_code'] . ' · ' : '';
         $galenicFormSelect .= '<option value="' . e((string) $form['form_code']) . '">' . e($formCodePrefix . $formLabel) . '</option>';

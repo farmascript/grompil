@@ -1,7 +1,7 @@
 window.GROMPIL_NAVIGATION = {
     "schemaVersion": 1,
     "application": "grompil",
-    "applicationVersion": "0.18.307",
+    "applicationVersion": "0.18.308",
     "defaultLanguage": "nl",
     "languages": [
         "nl",
@@ -581,22 +581,22 @@ window.GROMPIL_NAVIGATION = {
             "i18n": {
                 "nl": {
                     "title": "Galenische vormen beheren",
-                    "description": "Stel de volgorde, zichtbaarheid en geldigheidsduur van galenische vormen in. De zichtbaarheid en volgorde gelden voor de keuzelijst bij het invoeren van magistrale bereidingen.",
+                    "description": "Beheer per taal de naam, volgorde, zichtbaarheid en geldigheidsduur van galenische vormen. De invoerlijst toont de naam in de taal van de gebruiker en valt terug op Nederlands als die ontbreekt.",
                     "keywords": []
                 },
                 "fr": {
                     "title": "Gérer les formes galéniques",
-                    "description": "Définissez l’ordre, la visibilité et la durée de validité des formes galéniques. La visibilité et l’ordre s’appliquent à la liste lors de l’encodage des préparations magistrales.",
+                    "description": "Gérez le nom, l’ordre, la visibilité et la durée de validité des formes galéniques dans chaque langue. La liste affiche le nom dans la langue de l’utilisateur et utilise le néerlandais à défaut de traduction.",
                     "keywords": []
                 },
                 "en": {
                     "title": "Manage galenic forms",
-                    "description": "Set the order, visibility, and validity period of galenic forms. Visibility and order apply to the selector used when entering magistral preparations.",
+                    "description": "Manage each galenic form name, order, visibility, and validity period in all languages. The selector shows the user’s language and falls back to Dutch when a translation is missing.",
                     "keywords": []
                 },
                 "de": {
                     "title": "Galenische Formen verwalten",
-                    "description": "Legen Sie Reihenfolge, Sichtbarkeit und Gültigkeitsdauer galenischer Formen fest. Sichtbarkeit und Reihenfolge gelten für die Auswahlliste bei der Erfassung magistraler Zubereitungen.",
+                    "description": "Verwalten Sie Namen, Reihenfolge, Sichtbarkeit und Gültigkeitsdauer der galenischen Formen in allen Sprachen. Die Auswahlliste zeigt die Sprache des Benutzers und verwendet Niederländisch, wenn eine Übersetzung fehlt.",
                     "keywords": []
                 }
             },

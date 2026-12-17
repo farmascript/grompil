@@ -19,6 +19,8 @@
 
 ## 17 december 2026
 
+- De naam van elke galenische vorm is nu afzonderlijk bewerkbaar in NL, FR, EN en DE. De invoerlijst toont alleen de tekst van de gebruikerstaal en valt terug op NL als die vertaling leeg is; de eerdere combinatie NL/FR is weg. Voer `migrations/20261217_184000_compounding_galenic_forms_translations.sql` uit op bestaande databases. Versie verhoogd naar `0.18.308`.
+
 - Het galenische-vormbeheerscherm heeft nu bovenaan en onderaan een knop **Opslaan**. Versie verhoogd naar `0.18.307`.
 
 - De zichtbaarheid van alle bestaande galenische vormen is met `migrations/20261217_183000_compounding_galenic_forms_default_hidden.sql` op `false` gezet; ook nieuwe rijen starten standaard op `false`. De platformbeheerder vinkt de vormen aan die in de invoerlijst moeten verschijnen. Versie verhoogd naar `0.18.306`.

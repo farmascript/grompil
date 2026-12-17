@@ -12,9 +12,15 @@ The shared `xt_compounding_galenic_forms` catalogue is managed by platform
 operators from `compounding-galenic-forms.php`. Each row has an ASCII sort key,
 a flag controlling whether it appears in the magistral-entry selector, and an
 optional validity period in months (`date_peremption`). Existing active forms
-are enabled when the settings migration is applied; forms added later default
-to hidden. The selector orders enabled active forms using the database `C`
+start hidden after the settings migration; forms added later also default to
+hidden. The selector orders enabled active forms using the database `C`
 collation, and its save handler enforces the same visibility rule.
+
+Names are editable separately in Dutch, French, English and German. The
+magistral-entry selector shows only the current user's language and falls back
+to Dutch when that translation is empty. Run
+`migrations/20261217_184000_compounding_galenic_forms_translations.sql` on
+existing databases to add the English and German name columns.
 
 `date_peremption` is currently stored as reference configuration. It is not yet
 copied to a preparation record or used to calculate an expiry date. Run
