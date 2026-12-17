@@ -19,6 +19,8 @@
 
 ## 17 december 2026
 
+- Het galenische-vormbeheerscherm is vereenvoudigd tot een doorlopende tabel met één rij per vorm. De kolommen heten nu **Sorteer**, **Tonen** en **Vervalt**; de tekst naast het selectievakje is verwijderd. De geldigheidsduur heeft een compact invoerveld voor 1–99 maanden. Versie verhoogd naar `0.18.305`.
+
 - De platformbeheerder kan de gedeelde galenische-vormcatalogus beheren via `compounding-galenic-forms.php`: ASCII-sorteersleutel, opname in de keuzelijst en optionele geldigheidsduur in maanden. De keuzelijst bij invoer van magistrale bereidingen toont alleen actieve, aangevinkte vormen en sorteert op de ASCII-sleutel; dezelfde selectie wordt server-side gecontroleerd. Bestaande actieve vormen blijven zichtbaar na de migratie, nieuwe rijen starten standaard verborgen. Voer `migrations/20261217_180000_compounding_galenic_form_settings.sql` uit op bestaande databases. `date_peremption` wordt hier opgeslagen als configuratie; automatische berekening of opslag van een vervaldatum op bereidingen is nog niet aangesloten. Versie verhoogd naar `0.18.304`.
 
 - De galenische-vormkeuzelijst voor magistrale bereidingen is aangevuld met de vormen uit de twee aangeleverde schermafdrukken. Officiële RIZIV-codes blijven herkenbaar; bijkomende lokale opties gebruiken interne `L01`–`L66`-codes en zijn expliciet geen RIZIV-tariefcodes. Voer `migrations/20261217_173000_compounding_galenic_form_catalog.sql` uit op bestaande databases. Geen andere databasemigratie nodig; versie verhoogd naar `0.18.303`.

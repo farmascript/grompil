@@ -18,7 +18,7 @@ $messageType = 'info';
 $forms = [];
 $result = db_query_params(
     'compounding_galenic_forms_admin.list',
-    'SELECT form_code, description_nl, description_fr, source_key, is_active,
+    'SELECT form_code, description_nl, description_fr, is_active,
             sort_order, show_in_galenic_forms, date_peremption
      FROM public.xt_compounding_galenic_forms
      ORDER BY sort_order COLLATE "C", form_code COLLATE "C"'
@@ -57,8 +57,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (preg_match('/^[A-Za-z0-9._-]{1,32}$/D', $sortOrder) !== 1
                 || !in_array($showValue, ['0', '1'], true)
-                || ($monthsInput !== '' && (preg_match('/^[0-9]{1,5}$/D', $monthsInput) !== 1
-                    || (int) $monthsInput < 1 || (int) $monthsInput > 32767))) {
+                || ($monthsInput !== '' && (preg_match('/^[0-9]{1,2}$/D', $monthsInput) !== 1
+                    || (int) $monthsInput < 1 || (int) $monthsInput > 99))) {
                 $isValid = false;
                 break;
             }
@@ -114,7 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $messageKey !== '') {
     $forms = [];
     $result = db_query_params(
         'compounding_galenic_forms_admin.list',
-        'SELECT form_code, description_nl, description_fr, source_key, is_active,
+        'SELECT form_code, description_nl, description_fr, is_active,
                 sort_order, show_in_galenic_forms, date_peremption
          FROM public.xt_compounding_galenic_forms
          ORDER BY sort_order COLLATE "C", form_code COLLATE "C"'
@@ -140,7 +140,7 @@ echo '<div class="container-fluid py-3"><div class="d-flex flex-wrap justify-con
 if ($messageKey !== '') {
     echo '<div class="alert alert-' . e($messageType) . '">' . e(fn_t($messageKey)) . '</div>';
 }
-echo '<form method="post">' . csrf_field() . '<div class="table-responsive"><table class="table table-sm table-striped align-middle">'
+echo '<form method="post">' . csrf_field() . '<div class="table-responsive"><table class="table table-sm align-middle mb-0">'
     . '<thead><tr><th>' . e(fn_t('compounding_galenic_forms_admin_code')) . '</th><th>'
     . e(fn_t('compounding_galenic_forms_admin_form')) . '</th><th>' . e(fn_t('compounding_galenic_forms_admin_sort'))
     . '</th><th>' . e(fn_t('compounding_galenic_forms_admin_visible')) . '</th><th>'
@@ -152,17 +152,17 @@ foreach ($forms as $form) {
     if ($frLabel !== '') $label .= ' / ' . $frLabel;
     $active = (string) $form['is_active'] === 't';
     echo '<tr' . (!$active ? ' class="text-secondary"' : '') . '><td class="text-nowrap">' . e($code)
-        . '<div class="small text-secondary">' . e((string) $form['source_key']) . ($active ? '' : ' · ' . e(fn_t('inactive'))) . '</div></td><td>'
+        . ($active ? '' : ' · ' . e(fn_t('inactive'))) . '</td><td>'
         . e($label) . '</td><td><input class="form-control form-control-sm" name="rows[' . e($code) . '][sort_order]" value="'
         . e((string) $form['sort_order']) . '" maxlength="32" pattern="[A-Za-z0-9._-]{1,32}" required></td><td>'
         . '<input type="hidden" name="rows[' . e($code) . '][show_in_galenic_forms]" value="0">'
-        . '<div class="form-check"><input class="form-check-input" type="checkbox" value="1" name="rows[' . e($code)
-        . '][show_in_galenic_forms]"' . ($active ? '' : ' disabled')
-        . ((string) $form['show_in_galenic_forms'] === 't' ? ' checked' : '') . '><label class="form-check-label">'
-        . e(fn_t('compounding_galenic_forms_admin_show')) . '</label></div></td><td><div class="input-group input-group-sm">'
-        . '<input class="form-control" type="number" min="1" max="32767" step="1" name="rows[' . e($code)
-        . '][date_peremption]" value="' . e((string) ($form['date_peremption'] ?? '')) . '"><span class="input-group-text">'
-        . e(fn_t('compounding_galenic_forms_admin_months')) . '</span></div></td></tr>';
+        . '<input class="form-check-input m-0" type="checkbox" value="1" aria-label="' . e(fn_t('compounding_galenic_forms_admin_visible'))
+        . '" name="rows[' . e($code) . '][show_in_galenic_forms]"' . ($active ? '' : ' disabled')
+        . ((string) $form['show_in_galenic_forms'] === 't' ? ' checked' : '') . '></td><td>'
+        . '<div class="d-flex align-items-center gap-1"><input class="form-control form-control-sm text-center" type="text" inputmode="numeric"'
+        . ' pattern="[0-9]{1,2}" maxlength="2" size="2" style="width:3.5rem" aria-label="' . e(fn_t('compounding_galenic_forms_admin_peremption'))
+        . '" name="rows[' . e($code) . '][date_peremption]" value="' . e((string) ($form['date_peremption'] ?? ''))
+        . '"><span class="small text-secondary">' . e(fn_t('compounding_galenic_forms_admin_months')) . '</span></div></td></tr>';
 }
 echo '</tbody></table></div><div class="d-flex flex-wrap justify-content-between align-items-center gap-2">'
     . '<p class="small text-secondary mb-0">' . e(fn_t('compounding_galenic_forms_admin_sort_help')) . '</p><button class="btn btn-primary" type="submit">'
