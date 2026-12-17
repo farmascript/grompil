@@ -1,0 +1,41 @@
+info:
+  name: Search postal code
+  type: http
+  seq: 1
+  docs: Search Belgian postal code suggestions through Grompil's address API.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/address_api.php"
+  params:
+    - name: type
+      value: postal
+      type: query
+    - name: q
+      value: "1000"
+      type: query
+  headers:
+    - name: Accept
+      value: application/json
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Grompil returns HTTP 200", function () {
+          expect(res.status).to.equal(200);
+        });
+
+        test("response contains postal suggestions", function () {
+          const body = res.getBody();
+          expect(body).to.have.property("items");
+          expect(body.items).to.be.an("array").that.is.not.empty;
+          expect(body.items[0]).to.have.property("postal_code");
+          expect(body.items[0]).to.have.property("city");
+          expect(body.items[0]).to.have.property("label");
+        });
+
+settings:
+  encodeUrl: true
+  followRedirects: true
+  maxRedirects: 5
