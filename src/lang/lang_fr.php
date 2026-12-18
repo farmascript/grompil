@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-10-22 21:20:11
- * @date_mut: Sun 2026-12-13
+ * @date_mut: Fri 2026-12-18
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -1613,4 +1613,35 @@ $arrSubst = array (
   'company_house_specialties_title' => 'Spécialités maison',
   'company_house_specialties_intro' => 'Gérer les spécialités maison avec leur CNK et leur stock.',
   'you' => 'Vous',
+  'ddv_comp_conv_root' => 'Unités de conversion des préparations magistrales',
+  'ddv_comp_conv_biological_activity' => 'Activité biologique vers masse',
+  'ddv_comp_conv_mass_mass' => 'Dilutions et concentrations (masse/masse)',
+  'ddv_comp_conv_liquid_concentration' => 'Concentrations liquides et gouttes',
+  'ddv_comp_conv_density' => 'Densité',
+  'ddv_comp_conv_chemical_corrections' => 'Équivalences et corrections chimiques',
+  'ddv_comp_conv_ie_per_mg' => 'UI/mg',
+  'ddv_comp_conv_ie_per_g' => 'UI/g',
+  'ddv_comp_conv_enzyme_units_per_mg' => 'U/mg (unités enzymatiques)',
+  'ddv_comp_conv_mg_per_g' => 'mg/g',
+  'ddv_comp_conv_mcg_per_g' => 'mcg/g',
+  'ddv_comp_conv_percent_mass_mass' => '% (m/m)',
+  'ddv_comp_conv_g_per_100_g' => 'g/100 g',
+  'ddv_comp_conv_mg_per_kg' => 'mg/kg',
+  'ddv_comp_conv_ppm' => 'ppm (m/m)',
+  'ddv_comp_conv_mg_per_ml' => 'mg/ml',
+  'ddv_comp_conv_g_per_100_ml' => 'g/100 ml',
+  'ddv_comp_conv_percent_mass_volume' => '% (m/v)',
+  'ddv_comp_conv_percent_volume_volume' => '% (v/v)',
+  'ddv_comp_conv_drops_per_g' => 'gouttes/g',
+  'ddv_comp_conv_drops_per_ml' => 'gouttes/ml',
+  'ddv_comp_conv_g_per_ml' => 'g/ml',
+  'ddv_comp_conv_g_per_mol' => 'g/mol',
+  'ddv_comp_conv_factor' => 'facteur',
+  'ddv_comp_conv_percent_dry_basis' => '% sur matière sèche',
+  'ddv_comp_conv_mmol' => 'mmol',
+  'ddv_comp_conv_meq' => 'mEq',
+  'ddv_comp_conv_mmol_per_l' => 'mmol/l',
+  'ddv_comp_conv_meq_per_l' => 'mEq/l',
+  'compounding_register_id' => 'ID',
+  'compounding_label_button' => 'Étiquette',
 );

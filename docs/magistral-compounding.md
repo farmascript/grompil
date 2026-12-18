@@ -6,6 +6,20 @@ This document records the design principles and implementation sequence for
 magistral preparations in Grompil. Keep it current as decisions are made and
 modules are implemented.
 
+## Analysis-register interface
+
+The registered-pot table stays visible on the analysis-register page. The
+**Pot toevoegen aan het analyseregister** button opens the registration form
+in a Bootstrap modal. Opening the register from a weighing protocol opens this
+modal automatically, preserves the material and return identifiers, and returns
+to that protocol after registration. The table uses **ID** for its serial-number
+column. Active pots show **Etiket** and **Pot is leeg** on one line; inactive
+pots show only their status. Conversion explanations are tooltips on the header
+text, also available on keyboard focus, without separate information icons.
+Conversion-unit and category labels have source translations in all four
+languages, so lookup keys remain readable before database translations are
+published.
+
 ## Galenic-form catalogue
 
 The shared `xt_compounding_galenic_forms` catalogue is managed by platform

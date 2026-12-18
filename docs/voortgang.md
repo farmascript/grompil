@@ -19,6 +19,8 @@
 
 ## 18 december 2026
 
+- Het analyseregister toont het toevoegformulier in een modaal via **Pot toevoegen aan het analyseregister**; de geregistreerde potten blijven op de pagina staan. De kolom heet **ID**, conversie-eenheden hebben nu bronvertalingen in alle vier talen, en de toelichtingen verschijnen bij hover of toetsenbordfocus op de koptekst zonder info-icoon. Actieve potten tonen **Etiket** en **Pot is leeg** naast elkaar; inactieve potten tonen alleen hun status. Toevoegen vanuit een weegprotocol opent het modaal automatisch en behoudt de terugkeer naar het protocol. Geen databasemigratie nodig; versie verhoogd naar `0.18.319`.
+
 - De productsuggesties starten nu direct bij iedere toetsaanslag vanaf drie tekens; de debounce is verwijderd. Een eerdere browseraanvraag wordt bij de volgende invoer afgebroken. Versie verhoogd naar `0.18.318`.
 
 - Een productzoekopdracht met meerdere woorden gebruikt het eerste woord als naamvoorvoegsel en de volgende woorden als extra filters binnen dezelfde naam. Zo vindt `clamox 1000` ook `CLAMOXYL 1000`. De voorvoegselindex blijft bruikbaar. Versie verhoogd naar `0.18.317`.

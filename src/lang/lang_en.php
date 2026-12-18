@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-10-22 21:20:11
- * @date_mut: Wed 2026-12-02
+ * @date_mut: Fri 2026-12-18
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -1714,4 +1714,35 @@ $arrSubst = array (
   'qz_print_receipt_direct' => 'Print receipt directly',
   'qz_print_label_direct' => 'Print directly',
   'you' => 'You',
+  'ddv_comp_conv_root' => 'Compounding conversion units',
+  'ddv_comp_conv_biological_activity' => 'Biological activity to mass',
+  'ddv_comp_conv_mass_mass' => 'Dilutions and concentrations (mass/mass)',
+  'ddv_comp_conv_liquid_concentration' => 'Liquid concentrations and drops',
+  'ddv_comp_conv_density' => 'Density',
+  'ddv_comp_conv_chemical_corrections' => 'Chemical equivalence and corrections',
+  'ddv_comp_conv_ie_per_mg' => 'IU/mg',
+  'ddv_comp_conv_ie_per_g' => 'IU/g',
+  'ddv_comp_conv_enzyme_units_per_mg' => 'U/mg (enzyme units)',
+  'ddv_comp_conv_mg_per_g' => 'mg/g',
+  'ddv_comp_conv_mcg_per_g' => 'mcg/g',
+  'ddv_comp_conv_percent_mass_mass' => '% (w/w)',
+  'ddv_comp_conv_g_per_100_g' => 'g/100 g',
+  'ddv_comp_conv_mg_per_kg' => 'mg/kg',
+  'ddv_comp_conv_ppm' => 'ppm (w/w)',
+  'ddv_comp_conv_mg_per_ml' => 'mg/ml',
+  'ddv_comp_conv_g_per_100_ml' => 'g/100 ml',
+  'ddv_comp_conv_percent_mass_volume' => '% (w/v)',
+  'ddv_comp_conv_percent_volume_volume' => '% (v/v)',
+  'ddv_comp_conv_drops_per_g' => 'drops/g',
+  'ddv_comp_conv_drops_per_ml' => 'drops/ml',
+  'ddv_comp_conv_g_per_ml' => 'g/ml',
+  'ddv_comp_conv_g_per_mol' => 'g/mol',
+  'ddv_comp_conv_factor' => 'factor',
+  'ddv_comp_conv_percent_dry_basis' => '% dry basis',
+  'ddv_comp_conv_mmol' => 'mmol',
+  'ddv_comp_conv_meq' => 'mEq',
+  'ddv_comp_conv_mmol_per_l' => 'mmol/L',
+  'ddv_comp_conv_meq_per_l' => 'mEq/L',
+  'compounding_register_id' => 'ID',
+  'compounding_label_button' => 'Label',
 );
