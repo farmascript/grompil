@@ -19,6 +19,8 @@
 
 ## 18 december 2026
 
+- Bevestigingen bij toevoegen, inactief zetten en heractiveren noemen nu het potnummer en de grondstofnaam, bijvoorbeeld **De pot, #6 Levomenthol, is opnieuw actief.** De naam wordt binnen het huidige bedrijf uit de database opgehaald en veilig weergegeven. Geen databasemigratie nodig; versie verhoogd naar `0.18.323`.
+
 - Klikken op **Inactief** in het analyseregister activeert de pot opnieuw, maakt **Etiket** en **Pot is leeg** weer beschikbaar en toont een eigen bevestigingsmelding. De server controleert de pot binnen het huidige bedrijf en wist de eerdere leegmarkering met bijbehorende datum en gebruiker. De zoekterm en grondstofselectie blijven bij heractivering behouden. Geen databasemigratie nodig; versie verhoogd naar `0.18.322`.
 
 - Na **Pot is leeg** bevestigt het analyseregister nu dat de status van de pot is gewijzigd naar inactief. De melding over het toevoegen van een pot wordt alleen bij registratie gebruikt. De nieuwe bevestiging is beschikbaar in alle vier talen. Geen databasemigratie nodig; versie verhoogd naar `0.18.321`.

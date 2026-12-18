@@ -1650,4 +1650,7 @@ $arrSubst = array (
   'compounding_pot_inactive' => 'Le statut du pot a été modifié en inactif.',
   'compounding_reactivate_pot' => 'Réactiver le pot',
   'compounding_pot_reactivated' => 'Le pot est de nouveau actif. Vous pouvez à nouveau imprimer son étiquette et le marquer comme vide.',
+  'compounding_pot_saved_identified' => 'Le pot, {pot}, a été ajouté au registre d’analyse.',
+  'compounding_pot_inactive_identified' => 'Le pot, {pot}, a été marqué comme inactif.',
+  'compounding_pot_reactivated_identified' => 'Le pot, {pot}, est de nouveau actif. Vous pouvez à nouveau imprimer son étiquette et le marquer comme vide.',
 );

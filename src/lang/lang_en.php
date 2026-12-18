@@ -1751,4 +1751,7 @@ $arrSubst = array (
   'compounding_pot_inactive' => 'The pot status has been changed to inactive.',
   'compounding_reactivate_pot' => 'Reactivate pot',
   'compounding_pot_reactivated' => 'The pot is active again. Label printing and marking the pot as empty are available again.',
+  'compounding_pot_saved_identified' => 'The pot, {pot}, was added to the analysis register.',
+  'compounding_pot_inactive_identified' => 'The pot, {pot}, has been marked as inactive.',
+  'compounding_pot_reactivated_identified' => 'The pot, {pot}, is active again. Label printing and marking the pot as empty are available again.',
 );

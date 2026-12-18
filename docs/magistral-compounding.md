@@ -23,7 +23,10 @@ CSRF-protected POST to reactivate that pot within the current company, clears
 the empty marker and its timestamp/user, and restores both actions. A dedicated
 success message confirms the reactivation; existing search and material filters
 are preserved. Conversion explanations are tooltips on the header
-text, also available on keyboard focus, without separate information icons.
+text. Registration, empty-marking and reactivation confirmations identify the
+pot by its serial number and raw-material name, loaded within the current
+company and HTML-escaped. Conversion tooltips are also available on keyboard
+focus, without separate information icons.
 Conversion-unit and category labels have source translations in all four
 languages, so lookup keys remain readable before database translations are
 published.

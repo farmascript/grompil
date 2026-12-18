@@ -1153,10 +1153,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($action === 'mark_pot_empty') {
             $serial = filter_var($_POST['serial_number'] ?? null, FILTER_VALIDATE_INT);
             if (!$serial || $serial < 1) redirect($baseUrl . '?tab=analysis&result=invalid');
-            db_query_params('company_compounding.analysis_mark_empty',
+            $emptied = db_query_params('company_compounding.analysis_mark_empty',
                 'UPDATE dt_company_compounding_analysis_register SET is_empty=TRUE, emptied_by_user_code=$1, emptied_at=now()
-                 WHERE company_id=$2 AND serial_number=$3', [$actorCode, $companyId, $serial]);
-            redirect($baseUrl . '?tab=analysis&result=pot_inactive');
+                 WHERE company_id=$2 AND serial_number=$3 RETURNING serial_number', [$actorCode, $companyId, $serial]);
+            if (pg_num_rows($emptied) === 0) redirect($baseUrl . '?tab=analysis&result=invalid');
+            redirect($baseUrl . '?tab=analysis&result=pot_inactive&pot_serial=' . $serial);
         }
 
         if ($action === 'reactivate_pot') {
@@ -1168,7 +1169,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                  WHERE company_id=$1 AND serial_number=$2 AND is_empty
                  RETURNING serial_number', [$companyId, $serial]);
             if (pg_num_rows($reactivated) === 0) redirect($baseUrl . '?tab=analysis&result=invalid');
-            $returnQuery = ['tab' => 'analysis', 'result' => 'pot_reactivated'];
+            $returnQuery = ['tab' => 'analysis', 'result' => 'pot_reactivated', 'pot_serial' => $serial];
             foreach (['analysis_search', 'raw_material_id', 'material_name', 'return_protocol_id', 'return_line_id'] as $key) {
                 if (isset($_GET[$key]) && is_scalar($_GET[$key])) $returnQuery[$key] = (string) $_GET[$key];
             }
@@ -1241,7 +1242,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     [$rawMaterialId, $companyId, $returnProtocolId, $returnLineId]);
                 redirect('company-compounding.php?protocol=' . $returnProtocolId . '&result=pot_saved&pot_serial=' . $serial . '&pot_line_id=' . $returnLineId . '&pot_confirmation=1');
             }
-            redirect($baseUrl . '?tab=analysis&result=pot_saved');
+            redirect($baseUrl . '?tab=analysis&result=pot_saved&pot_serial=' . $serial);
         }
 
         $preparationId = filter_var($_POST['preparation_id'] ?? null, FILTER_VALIDATE_INT);
@@ -1706,7 +1707,17 @@ $currentPreparation = null;
 $preparationLines = [];
 $weighingsByLine = [];
 $unitValues = [];
+$flashPot = null;
 try {
+    $flashPotSerial = filter_var($_GET['pot_serial'] ?? null, FILTER_VALIDATE_INT) ?: 0;
+    if ($flashPotSerial > 0 && in_array($flashKey, ['pot_saved', 'pot_inactive', 'pot_reactivated'], true)) {
+        $flashPotResult = db_query_params('company_compounding.analysis_flash_pot',
+            'SELECT pot.serial_number, material.preferred_name_nl
+             FROM dt_company_compounding_analysis_register pot
+             JOIN xt_compounding_raw_materials material ON material.id=pot.raw_material_id
+             WHERE pot.company_id=$1 AND pot.serial_number=$2', [$companyId, $flashPotSerial]);
+        $flashPot = pg_fetch_assoc($flashPotResult) ?: null;
+    }
     if ($requestedProtocolId > 0 || $requestedViewId > 0) {
         $targetId = $requestedProtocolId ?: $requestedViewId;
         $prepResult = db_query_params('company_compounding.preparation_load',
@@ -1841,9 +1852,16 @@ if ($requestedProtocolId > 0 && $currentPreparation !== null
     while ($revisionPdfResult && $revisionPdf = pg_fetch_assoc($revisionPdfResult)) $formulaRevisionPdfs[] = $revisionPdf;
 }
 
-$alert = isset($flashMap[$flashKey])
-    ? '<div class="alert alert-' . e($flashMap[$flashKey][0]) . '" role="status">' . e(fn_t($flashMap[$flashKey][1])) . '</div>'
-    : '';
+$alert = '';
+if (isset($flashMap[$flashKey])) {
+    $flashText = fn_t($flashMap[$flashKey][1]);
+    if ($flashPot !== null) {
+        $flashText = strtr(fn_t($flashMap[$flashKey][1] . '_identified'), [
+            '{pot}' => '#' . (int) $flashPot['serial_number'] . ' ' . (string) $flashPot['preferred_name_nl'],
+        ]);
+    }
+    $alert = '<div class="alert alert-' . e($flashMap[$flashKey][0]) . '" role="status">' . e($flashText) . '</div>';
+}
 $tabs = '';
 
 $materialsWidget = static function (string $idPrefix, string $name, string $hiddenName = 'raw_material_id[]', ?string $textFieldName = null, bool $showLocationFilter = false, string $initialText = '', int $initialId = 0): string {
