@@ -19,10 +19,10 @@ declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
 
 /**
- * Find SAM catalog rows by exact CNK or fuzzy Dutch/French prescription name.
+ * Find SAM catalog rows by exact CNK or Dutch/French name prefix.
  * Numeric input is treated as an exact CNK lookup. Other input is matched
  * against the displayed prescription name and package display. PostgreSQL
- * pg_trgm similarity is added when the extension is available.
+ * Name-prefix lookup is supported by ordinary B-tree indexes.
  * A CNK can belong to multiple AMP/AMPP registrations, so CNK lookups may
  * return multiple rows.
  * Callers must enforce the appropriate authentication and company context.
@@ -131,146 +131,28 @@ function grompil_sam_product_search(
         );
     } else {
         $queryLength = function_exists('mb_strlen') ? mb_strlen($query, 'UTF-8') : strlen($query);
-        // Trigrams need at least three characters to provide useful indexed matches.
         if ($queryLength < 3) {
             return [];
         }
 
-        $tokenQuery = function_exists('mb_strtolower')
-            ? mb_strtolower($query, 'UTF-8')
-            : strtolower($query);
-        $tokenQuery = preg_replace('/([\p{L}])([\p{N}])/u', '$1 $2', $tokenQuery) ?? $tokenQuery;
-        $tokenQuery = preg_replace('/([\p{N}])([\p{L}])/u', '$1 $2', $tokenQuery) ?? $tokenQuery;
-        $tokens = preg_split('/[^\p{L}\p{N}]+/u', $tokenQuery, -1, PREG_SPLIT_NO_EMPTY) ?: [];
-        if ($tokens === []) {
-            return [];
-        }
-
-        // Keep these as direct column expressions so the matching trigram
-        // indexes in schema_sam_public_products_search.sql remain usable.
         $nameFields = [
             'prescription_name_nl',
             'prescription_name_fr',
             'pack_display_nl',
             'pack_display_fr',
         ];
-        // A compact alphabetic query can be an abbreviation made by taking
-        // the start of successive words (for example "dafcod" for
-        // "Dafalgan Codeine"). Keep the full token as a candidate and also
-        // try word-prefix splits for compact abbreviations.
-        $alternatives = [[
-            'terms' => array_map(
-                static fn (string $token): array => ['value' => $token, 'word_prefix' => false],
-                $tokens
-            ),
-        ]];
-        $compactQuery = preg_match('/^[\p{L}\p{N}]+$/u', $query) === 1;
-        if ($compactQuery) {
-            foreach ($tokens as $tokenIndex => $token) {
-                $isLetters = preg_match('/^\p{L}{6,}$/u', $token) === 1;
-                $isLongNumber = ctype_digit($token) && strlen($token) >= 4;
-                if (!$isLetters && !$isLongNumber) {
-                    continue;
-                }
-                $length = function_exists('mb_strlen') ? mb_strlen($token, 'UTF-8') : strlen($token);
-                for ($splitAt = 2; $splitAt <= $length - 2 && count($alternatives) < 30; $splitAt++) {
-                    $left = function_exists('mb_substr') ? mb_substr($token, 0, $splitAt, 'UTF-8') : substr($token, 0, $splitAt);
-                    $right = function_exists('mb_substr') ? mb_substr($token, $splitAt, null, 'UTF-8') : substr($token, $splitAt);
-                    $candidate = array_map(
-                        static fn (string $part): array => ['value' => $part, 'word_prefix' => false],
-                        $tokens
-                    );
-                    array_splice(
-                        $candidate,
-                        $tokenIndex,
-                        1,
-                        [
-                            ['value' => $left, 'word_prefix' => $isLetters],
-                            ['value' => $right, 'word_prefix' => $isLetters],
-                        ]
-                    );
-                    $alternatives[] = ['terms' => $candidate];
-                }
-            }
-        }
-
-        $params = [$query];
-        $alternativeConditions = [];
-        foreach ($alternatives as $alternative) {
-            $termConditions = [];
-            foreach ($alternative['terms'] as $term) {
-                $token = $term['value'];
-                $placeholder = '$' . (count($params) + 1);
-                if (ctype_digit($token)) {
-                    // Match whole numeric components so 50 does not match 150.
-                    $params[] = '(^|[^0-9])' . $token . '([^0-9]|$)';
-                    $fieldConditions = array_map(
-                        static fn (string $field): string => "{$field} ~* {$placeholder}",
-                        $nameFields
-                    );
-                } elseif ($term['word_prefix']) {
-                    $params[] = '(^|[^[:alnum:]])' . $token;
-                    $fieldConditions = array_map(
-                        static fn (string $field): string => "lower({$field}) ~* {$placeholder}",
-                        $nameFields
-                    );
-                } else {
-                    $params[] = '%' . $token . '%';
-                    $fieldConditions = array_map(
-                        static fn (string $field): string => "lower({$field}) LIKE {$placeholder}",
-                        $nameFields
-                    );
-                    if ($compactQuery && preg_match('/^\p{L}+$/u', $token) === 1) {
-                        $normalizedPlaceholder = '$' . (count($params) + 1);
-                        $params[] = '%' . $token . '%';
-                        $fieldConditions = array_merge(
-                            $fieldConditions,
-                            array_map(
-                                static fn (string $field): string => "regexp_replace(lower(COALESCE({$field}, '')), '[^[:alnum:]]', '', 'g') LIKE {$normalizedPlaceholder}",
-                                $nameFields
-                            )
-                        );
-                    }
-                }
-                $termConditions[] = '(' . implode(' OR ', $fieldConditions) . ')';
-            }
-            $alternativeConditions[] = '(' . implode(' AND ', $termConditions) . ')';
-        }
-        $allTermsMatch = '(' . implode(' OR ', $alternativeConditions) . ')';
-        $limitPlaceholder = '$' . (count($params) + 1);
-        $params[] = $limit;
+        $prefix = function_exists('mb_strtolower')
+            ? mb_strtolower($query, 'UTF-8')
+            : strtolower($query);
+        $prefix = strtr($prefix, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%';
+        $params = [$prefix, $limit];
         $statusFilter = $makeStatusFilter($params);
         $stockFilter = $makeStockFilter($params);
-
-        try {
-            $extensionResult = db_query_params(
-                'sam_products.check_trigram_extension',
-                "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm')"
-            );
-            $trigramsAvailable = pg_fetch_result($extensionResult, 0, 0) === 't';
-        } catch (GrompilDatabaseQueryException) {
-            // Prefix/substring matching remains available without the optional extension.
-            $trigramsAvailable = false;
-        }
-        $similarityExpressions = array_map(
-            static fn (string $field): string => "COALESCE(similarity(lower({$field}), lower($1)), 0)",
+        $prefixConditions = implode(' OR ', array_map(
+            static fn (string $field): string => "lower({$field}) LIKE $1 ESCAPE E'\\\\'",
             $nameFields
-        );
-        $similaritySelect = $trigramsAvailable
-            ? 'GREATEST(' . implode(', ', $similarityExpressions) . ')::real'
-            : 'CASE WHEN ' . implode(' OR ', array_map(
-                static fn (string $field): string => "lower({$field}) LIKE lower($1) || '%'",
-                $nameFields
-            )) . ' THEN 1.0 ELSE 0.0 END::real';
-        $fuzzyConditions = $trigramsAvailable
-            ? 'OR ' . implode(' OR ', array_map(
-                static fn (string $field): string => "lower({$field}) % lower($1)",
-                $nameFields
-            ))
-            : '';
-        if (count($tokens) > 1) {
-            $fuzzyConditions = '';
-        }
+        ));
+        $limitPlaceholder = '$2';
 
         $result = db_query_params(
             'sam_products.search_name',
@@ -288,18 +170,13 @@ function grompil_sam_product_search(
                 delivery_modus_codes_json,
                 delivery_modus_specification_codes_json,
                 amp_data_json, ampp_data_json, dmpp_data_json,
-                {$similaritySelect} AS match_score,
-                CASE WHEN {$allTermsMatch} THEN 'terms' ELSE 'fuzzy' END::text AS match_type
+                1.0::real AS match_score,
+                'terms'::text AS match_type
              FROM public.xt_sam_public_products
-             WHERE (
-                    {$allTermsMatch}
-                    {$fuzzyConditions}
-                )
+             WHERE ({$prefixConditions})
                AND {$statusFilter}
                {$stockFilter}
              ORDER BY
-                ({$allTermsMatch}) DESC,
-                match_score DESC,
                 CASE WHEN ampp_status = 'AUTHORIZED' THEN 0 ELSE 1 END,
                 amp_code, ampp_code
              LIMIT {$limitPlaceholder}",

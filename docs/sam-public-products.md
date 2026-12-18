@@ -155,6 +155,9 @@ auditable APB import after source mapping; preserve the distinction between
 the APB source snapshot, SAM registrations, chemical identities, company
 prices and dated RIZIV reimbursement rules.
 
+The architecture agreement for the future tariffing of specialties and
+magistral preparations is in [tariffing-architecture.md](tariffing-architecture.md).
+
 Initially use this only with the test database. Keep production credentials
 out of the test server environment.
 
@@ -166,19 +169,20 @@ limits the response and the number of result rows rendered in the browser; it
 is a practical payload and interface limit, not a PostgreSQL restriction. The
 total match count is still calculated for the “shown of total” message.
 
-Numeric input is an exact CNK lookup. Other input uses PostgreSQL `pg_trgm`
-similarity when the extension is installed, and otherwise falls back to
-substring/token matching. Compact fragment searches such as `dafcod` work in
-either mode; typo similarity requires `pg_trgm`. Searches shorter than three
-characters return no fuzzy matches. A CNK may map to more than one SAM
+Numeric input is an exact CNK lookup. Text input matches only prefixes of the
+Dutch/French product or package names; text searches shorter than three
+characters return no matches. Substring, abbreviation, and typo-tolerant
+matching are deliberately omitted so the database can use compact B-tree
+prefix indexes without optional extensions. A CNK may map to more than one SAM
 registration, so a CNK lookup can return multiple rows.
 
 For an existing catalog, run `scripts/schema_sam_public_products_pack_display.sql`
 as the table owner. It creates the localized package columns and fills them
 from the preserved `ampp_data_json`. Run
-`scripts/schema_sam_public_products_search.sql` only on a server where
-`pg_trgm` is installed and available. Fresh database creation through
-`scripts/schema_sam_public_products.sql` works without that optional extension.
+`scripts/schema_sam_public_products_search.sql` to add the B-tree indexes used
+by case-insensitive prefix searches. It does not require `pg_trgm` or another
+optional extension. Existing dispensing databases receive the matching indexes
+through `migrations/20261218_140000_product_prefix_search.sql`.
 
 Callers must apply authentication and company access checks before showing
 results. The helper returns SAM snapshot data; it does not decide whether a

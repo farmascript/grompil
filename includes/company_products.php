@@ -138,9 +138,9 @@ function grompil_company_product_catalog_search(string $query, int $limit = 25):
 }
 
 /**
- * Search the shared xt_prod catalog for dispensing, with the optional CNK 05 filter.
+ * Search the shared xt_prod catalog by exact CNK or name prefix, with the optional CNK 05 filter.
  * One result is returned per CNK; volgcode 0 supplies the displayed names while
- * all sequence names and source codes remain searchable.
+ * all sequence names remain searchable.
  *
  * @param string $query Search term or CNK.
  * @param int $limit Maximum rows.
@@ -161,19 +161,23 @@ function grompil_xt_prod_dispensing_search(
     if ($query === '' || strlen($query) > 200 || !in_array('xt_prod', grompil_company_product_catalog_sources(), true)) {
         return [];
     }
+    $queryLength = function_exists('mb_strlen') ? mb_strlen($query, 'UTF-8') : strlen($query);
+    if ($queryLength < 3) {
+        return [];
+    }
 
     $cnkQuery = preg_match('/^[0-9 .-]+$/', $query) === 1
         ? (preg_replace('/[ .-]/', '', $query) ?? '')
         : '';
-    $tokens = preg_split('/\s+/u', $query, -1, PREG_SPLIT_NO_EMPTY) ?: [];
-    $params = [$cnkQuery, $query];
-    $tokenConditions = [];
-    foreach ($tokens as $token) {
-        $params[] = $token;
-        $placeholder = '$' . count($params);
-        $tokenConditions[] = "strpos(lower(concat_ws(' ', product.description_nl, product.description_fr, product.source_code)), lower({$placeholder})) > 0";
-    }
-    $textMatch = $tokenConditions === [] ? 'FALSE' : '(' . implode(' AND ', $tokenConditions) . ')';
+    $prefix = function_exists('mb_strtolower')
+        ? mb_strtolower($query, 'UTF-8')
+        : strtolower($query);
+    $prefix = strtr($prefix, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%';
+    $params = [$cnkQuery !== '' ? $cnkQuery : $prefix];
+    $catalogPredicate = $cnkQuery !== ''
+        ? 'product.cnk = $1'
+        : "(lower(product.description_nl) LIKE $1 ESCAPE E'\\\\'
+            OR lower(product.description_fr) LIKE $1 ESCAPE E'\\\\')";
     $stockCteSql = '';
     $stockJoinSql = '';
     if ($nonZeroStockOnly && $companyId !== null && $companyId > 0) {
@@ -203,8 +207,7 @@ function grompil_xt_prod_dispensing_search(
             FROM public.xt_prod product
             {$stockJoinSql}
             WHERE {$cnkFilter}
-              AND (($1 <> '' AND product.cnk = $1)
-                OR (length($1) = 0 AND length($2) >= 3 AND {$textMatch}))
+              AND {$catalogPredicate}
          ), products AS (
             SELECT matched.cnk, details.description_nl, details.description_fr
             FROM matched_cnks matched
@@ -218,8 +221,7 @@ function grompil_xt_prod_dispensing_search(
          )
          SELECT cnk, description_nl, description_fr, count(*) OVER() AS total_count
          FROM products
-         ORDER BY CASE WHEN cnk = $1 AND $1 <> '' THEN 0 ELSE 1 END,
-                  lower(COALESCE(NULLIF(description_nl, ''), description_fr, '')), cnk
+         ORDER BY lower(COALESCE(NULLIF(description_nl, ''), description_fr, '')), cnk
          LIMIT {$limitPlaceholder}",
         $params
     );

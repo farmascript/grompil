@@ -2,7 +2,7 @@
 /**
  *
  * @date_cre: Wed 2026-10-14 19:46:31
- * @date_mut: Sat 2026-11-07
+ * @date_mut: Fri 2026-12-18
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -18,6 +18,14 @@
 # Grompil — PHP 8 en PostgreSQL
 
 Procedurele PHP 8-app voor bedrijven. PostgreSQL gebruikt de pgsql-extensie; de interface gebruikt Bootstrap 5.3.8.
+
+Voor toekomstige tarificatie van specialiteiten en magistrale bereidingen
+kunnen complexe tariefregels en berekeningen objectgeoriënteerd worden
+opgebouwd. Ook bestaande modules mogen geleidelijk die kant op groeien wanneer
+ze voor ander werk worden aangepast en dat duidelijke grenzen of hergebruik
+oplevert. De bestaande URL-entrypoints blijven behouden. Zie
+[docs/tariffing-architecture.md](docs/tariffing-architecture.md) voor de
+architectuurafspraak en de aandachtspunten rond prestaties.
 
 De losse browsergebaseerde URL-manager staat in `url-manager/`. Zie [docs/url-manager.md](docs/url-manager.md) voor gebruik en de JSON-catalogusgenerator.
 

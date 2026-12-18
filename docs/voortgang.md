@@ -2,7 +2,7 @@
 /**
  *
  * @date_cre: Sun 2026-10-18 20:35:46
- * @date_mut: Thu 2026-12-17
+ * @date_mut: Fri 2026-12-18
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -16,6 +16,14 @@
 -->
 
 # Voortgang Grompil
+
+## 18 december 2026
+
+- De specialiteitenzoeker gebruikt nu alleen exact CNK of een naam die met de ingevoerde tekst begint. Substring-, afkortings- en fuzzy-zoekwerk is verwijderd. B-tree-prefixindexen ondersteunen de naamzoekactie zonder `pg_trgm`; bestaande databanken hebben `migrations/20261218_140000_product_prefix_search.sql` nodig. Versie verhoogd naar `0.18.315`.
+
+- De architectuurafspraak is uitgebreid: ook bestaande modules mogen geleidelijk objectgeoriënteerd worden aangepast wanneer ze voor ander werk toch worden gewijzigd, als dit de grenzen of herbruikbaarheid verbetert. Dit gebeurt per onderdeel en zonder algemene herschrijving. Versie verhoogd naar `0.18.314`.
+
+- Vastgelegd als architectuurafspraak: toekomstige tarificatie op basis van APB-bestanden voor specialiteiten en magistrale bereidingen mag objectgeoriënteerd worden opgebouwd waar dit complexe regels, berekeningen en hergebruik helder segmenteert. De bestaande procedurele entrypoints en schermen blijven de integratie verzorgen; er komt geen algemene herschrijving. Snelheid wordt beoordeeld op basis van metingen, met aandacht voor bestandsinvoer, databaseverkeer en bulkverwerking. Zie [tariffing-architecture.md](tariffing-architecture.md). Versie verhoogd naar `0.18.313`.
 
 ## 17 december 2026
 

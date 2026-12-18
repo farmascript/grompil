@@ -129,6 +129,11 @@ tariff calculations. Until then, do not derive prices or reimbursable amounts
 from sample/display data. Preserve source identifiers, effective dates,
 versions and provenance for every imported record.
 
+The agreed implementation style for future tariff rules is documented in
+[tariffing-architecture.md](tariffing-architecture.md). Tariffing may use
+object-oriented domain components for complex rules and calculations,
+integrated through the existing procedural pages and entrypoints.
+
 Keep these concepts distinct:
 
 1. **Source formula:** the SAM or other source definition, including version.

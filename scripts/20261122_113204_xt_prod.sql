@@ -18,6 +18,12 @@ CREATE TABLE IF NOT EXISTS public.xt_prod (
     CONSTRAINT xt_prod_source_code_nonempty_ck CHECK (btrim(source_code) <> '')
 );
 
+CREATE INDEX IF NOT EXISTS xt_prod_description_nl_prefix_idx
+    ON public.xt_prod (lower(description_nl) text_pattern_ops);
+
+CREATE INDEX IF NOT EXISTS xt_prod_description_fr_prefix_idx
+    ON public.xt_prod (lower(description_fr) text_pattern_ops);
+
 COMMENT ON TABLE public.xt_prod IS
     'Shared product master keyed by CNK and source sequence; descriptions and source are global, company data is stored separately.';
 COMMENT ON COLUMN public.xt_prod.cnk IS
