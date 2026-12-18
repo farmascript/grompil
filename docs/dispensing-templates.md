@@ -29,6 +29,11 @@ Before finishing a GUI change, compare the affected page and component files in
 all variants, preserve the JavaScript interaction contract, and note any
 intentional difference that means a change should appear in only some variants.
 
+Product-line CNK codes are rendered by the shared `assets/dispensing.js` as
+links to a Google search for the quoted text `"cnk <code>"`, opening in a new
+tab. Hover and focus retain the ATC tooltip when classification information is
+available. Both `standard` and `wide` use this shared renderer and styling.
+
 ## Add a design variant
 
 Create a folder such as `tmpl/modules/dispensing/<new-name>/`. Add a

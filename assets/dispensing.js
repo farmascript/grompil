@@ -2293,9 +2293,12 @@
                 statusCell.append(statusBadge);
 
                 const cnkCell = document.createElement('td');
-                const cnk = document.createElement('small');
+                const cnk = document.createElement('a');
                 cnk.className = 'dispense-line-cnk';
                 cnk.textContent = product.cnk;
+                cnk.href = 'https://www.google.com/search?' + new URLSearchParams({ q: `"cnk ${product.cnk}"` });
+                cnk.target = '_blank';
+                cnk.rel = 'noopener noreferrer';
                 const atcCode = String(product.atc_code || '').trim();
                 const atcClassPath = String(product.atc_class_path || '').trim();
                 if (atcClassPath) {

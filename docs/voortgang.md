@@ -19,6 +19,8 @@
 
 ## 18 december 2026
 
+- De CNK-code op iedere productlijn in het afleverscherm opent bij klikken een Google-zoekopdracht naar de exacte tekst `"cnk <code>"` in een nieuw tabblad. Hover en toetsenbordfocus blijven de ATC-klasse tonen. De wijziging geldt voor zowel de standaard- als brede schermvariant via de gedeelde JavaScript- en CSS-bestanden. Geen databasemigratie nodig; versie verhoogd naar `0.18.327`.
+
 - De activiteitsconversie toont consequent precies drie decimalen in zowel het pottenoverzicht als het bewerkmodaal: `3665.000000` wordt `3665.000`. De oorspronkelijke databaseprecisie blijft bij ongewijzigd opslaan behouden. Geen databasemigratie nodig; versie verhoogd naar `0.18.326`.
 
 - De activiteitsconversie in het bewerkmodaal van een pot toont maximaal drie decimalen zonder overbodige nullen, net als het overzicht. Bij opslaan zonder wijziging van die conversie blijft de oorspronkelijke databaseprecisie behouden. Geen databasemigratie nodig; versie verhoogd naar `0.18.325`.
