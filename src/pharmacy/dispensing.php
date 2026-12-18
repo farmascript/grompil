@@ -1208,7 +1208,7 @@ foreach ($dispensingAssetPaths as $assetPath) {
 }
 $dispensingAssetVersion = $dispensingAssetHashes !== []
     ? substr(hash('sha256', implode('|', $dispensingAssetHashes)), 0, 16)
-    : '0.18.315';
+    : '0.18.316';
 $companyDashboardLinkHtml = '';
 if (grompil_is_company_administrator($currentUser, $company)) {
     $dashboardLabel = fn_t('nav_dashboard');

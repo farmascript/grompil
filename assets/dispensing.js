@@ -3514,7 +3514,7 @@
                 suggestions.append(message);
                 suggestions.classList.remove('d-none');
             }
-        }, 120);
+        }, 40);
     });
     withdrawnToggle?.addEventListener('change', () => {
         try {

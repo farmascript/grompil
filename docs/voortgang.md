@@ -19,6 +19,8 @@
 
 ## 18 december 2026
 
+- De productsuggesties starten na 40 ms zonder nieuwe toetsaanslag in plaats van 120 ms. De korte debounce voorkomt nog steeds een databaseverzoek per getypte letter. Versie verhoogd naar `0.18.316`.
+
 - De specialiteitenzoeker gebruikt nu alleen exact CNK of een naam die met de ingevoerde tekst begint. Substring-, afkortings- en fuzzy-zoekwerk is verwijderd. B-tree-prefixindexen ondersteunen de naamzoekactie zonder `pg_trgm`; bestaande databanken hebben `migrations/20261218_140000_product_prefix_search.sql` nodig. Versie verhoogd naar `0.18.315`.
 
 - De architectuurafspraak is uitgebreid: ook bestaande modules mogen geleidelijk objectgeoriënteerd worden aangepast wanneer ze voor ander werk toch worden gewijzigd, als dit de grenzen of herbruikbaarheid verbetert. Dit gebeurt per onderdeel en zonder algemene herschrijving. Versie verhoogd naar `0.18.314`.
