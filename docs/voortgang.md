@@ -19,6 +19,8 @@
 
 ## 18 december 2026
 
+- De Helder Farma-themamigratie gebruikte een hoofdlettergevoelige reguliere expressie en kon daardoor `Apotheek Helder Farma` niet vinden. De naam wordt nu eerst genormaliseerd; het herstelbestand kiest de bestaande company rechtstreeks via slug `helder`. Versie `0.18.330`.
+
 - Het thema **Kern** is geïmplementeerd voor de publieke bedrijfssite: strakke navigatie, responsive pagina’s en een vrijstaand groen apothekerskruis met scrollende datum, tweelettige dagcode, tijd en bedrijfsnaam. De Contactpagina haalt het openbare hoofdadres en openbare contactkanalen van de apotheek op; het facturatie-e-mailadres blijft privé. Nieuwe bedrijven starten standaard met Kern. Migratiescript stelt Helder Farma in op Kern en publiceert het hoofdtelefoonnummer. Versie `0.18.329`.
 
 - Na sessieverloop verwijzen beveiligde pagina’s naar het inlogscherm van de laatst actieve company. De company-id blijft uitsluitend als navigatiehint bewaard bij een time-out en in een HttpOnly-cookie voor het geval de PHP-sessie verdwenen is. De login-URL wordt opnieuw opgezocht voor een actief bedrijf; aanmelden en alle toegangscontroles blijven vereist. Bij terugkeer naar platformbeheer wordt de hint gewist. Geen databasemigratie nodig; versie verhoogd naar `0.18.328`.
