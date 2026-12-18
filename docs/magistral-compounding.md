@@ -9,7 +9,11 @@ modules are implemented.
 ## Analysis-register interface
 
 The registered-pot table stays visible on the analysis-register page. The
-**Pot toevoegen aan het analyseregister** button opens the registration form
+header includes a raw-material-name search using a parameterized,
+case-insensitive `%term%` match before the result limit. Submitting an empty
+search restores the list within the current material filter, if any. Search
+requests preserve protocol return identifiers without reopening the add modal.
+The **Pot toevoegen aan het analyseregister** button opens the registration form
 in a Bootstrap modal. Opening the register from a weighing protocol opens this
 modal automatically, preserves the material and return identifiers, and returns
 to that protocol after registration. The table uses **ID** for its serial-number

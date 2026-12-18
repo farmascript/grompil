@@ -1745,4 +1745,7 @@ $arrSubst = array (
   'ddv_comp_conv_meq_per_l' => 'mEq/l',
   'compounding_register_id' => 'ID',
   'compounding_label_button' => 'Etiket',
+  'compounding_register_search' => 'Zoek op grondstofnaam',
+  'compounding_register_search_button' => 'Zoeken',
+  'compounding_register_no_results' => 'Geen potten gevonden voor deze zoekterm.',
 );

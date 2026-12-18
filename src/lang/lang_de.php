@@ -1644,4 +1644,7 @@ $arrSubst = array (
   'ddv_comp_conv_meq_per_l' => 'mEq/l',
   'compounding_register_id' => 'ID',
   'compounding_label_button' => 'Etikett',
+  'compounding_register_search' => 'Nach Rohstoffname suchen',
+  'compounding_register_search_button' => 'Suchen',
+  'compounding_register_no_results' => 'Keine Töpfe für diese Suche gefunden.',
 );

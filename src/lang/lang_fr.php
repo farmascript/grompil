@@ -1644,4 +1644,7 @@ $arrSubst = array (
   'ddv_comp_conv_meq_per_l' => 'mEq/l',
   'compounding_register_id' => 'ID',
   'compounding_label_button' => 'Étiquette',
+  'compounding_register_search' => 'Rechercher par nom de matière première',
+  'compounding_register_search_button' => 'Rechercher',
+  'compounding_register_no_results' => 'Aucun pot trouvé pour cette recherche.',
 );

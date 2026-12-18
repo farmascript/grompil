@@ -1745,4 +1745,7 @@ $arrSubst = array (
   'ddv_comp_conv_meq_per_l' => 'mEq/L',
   'compounding_register_id' => 'ID',
   'compounding_label_button' => 'Label',
+  'compounding_register_search' => 'Search by raw material name',
+  'compounding_register_search_button' => 'Search',
+  'compounding_register_no_results' => 'No pots found for this search.',
 );
