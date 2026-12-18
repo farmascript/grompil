@@ -20,6 +20,9 @@ to that protocol after registration. The table uses **ID** for its serial-number
 column. Active pots show a pencil button, **Etiket** and **Pot is leeg** on one
 line. The pencil opens the registration modal in edit mode with the existing raw material, order
 line, supplier, lot, expiry, conversions, density, location and purchase price.
+Activity conversion displays exactly three decimal places, including trailing
+zeros, in both the register table and the edit modal. Saving it unchanged
+preserves the original database precision.
 **OK** updates that active pot within the current company, retains its serial
 number and search context, and shows an identified confirmation. **Annuleren**
 closes without submitting. Opening the add modal again resets the form to

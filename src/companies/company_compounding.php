@@ -2056,7 +2056,7 @@ if ($tab === 'analysis') {
         $content .= '<tr><td colspan="8" class="text-secondary">' . e(fn_t($analysisSearch !== '' ? 'compounding_register_no_results' : 'compounding_register_empty_for_material')) . '</td></tr>';
     }
     foreach ($analysisPots as $pot) {
-        $potStrength = $formatQuantity($pot['pot_strength'] ?? null);
+        $potStrength = is_numeric($pot['pot_strength'] ?? null) ? number_format((float) $pot['pot_strength'], 3, '.', '') : '';
         $potConversion = $formatQuantity($pot['pot_conversion_value'] ?? null);
         $potDensity = $formatQuantity($pot['density'] ?? null);
         $editFields = [
@@ -2069,7 +2069,7 @@ if ($tab === 'analysis') {
             $editFields[$field] = $pot[$field];
         }
         $editPotData = json_encode(['serial_number' => (int) $pot['serial_number'],
-            'material_name' => (string) $pot['preferred_name_nl'], 'fields' => $editFields],
+            'material_name' => (string) $pot['preferred_name_nl'], 'display_strength' => $potStrength, 'fields' => $editFields],
             JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
         $content .= '<tr><td>#' . (int) $pot['serial_number'] . '</td><td>' . e((string) $pot['preferred_name_nl']) . '</td><td>' . e((string) $pot['supplier_lot_number']) . '</td><td>' . e((string) ($pot['expires_on'] ?? '—')) . '</td><td>' . e((string) ($pot['location_code'] ?: '—')) . '</td><td>' . e(trim(($potStrength !== '' ? $potStrength : '—') . ' ' . $conversionUnitLabel($pot['pot_strength_unit']))) . '</td><td>' . e(trim(($potConversion !== '' ? $potConversion : '—') . ' ' . $conversionUnitLabel($pot['pot_conversion_unit']) . ($potDensity !== '' ? ' · ' . $potDensity . ' ' . $conversionUnitLabel($pot['density_unit']) : ''))) . '</td><td class="text-end">'
             . ($pot['is_empty'] === 't' ? '<form method="post" class="d-inline">' . csrf_field() . '<input type="hidden" name="action" value="reactivate_pot"><input type="hidden" name="serial_number" value="' . (int) $pot['serial_number'] . '"><button class="btn btn-link p-0 text-body text-decoration-none" type="submit" title="' . e(fn_t('compounding_reactivate_pot')) . '" aria-label="' . e(fn_t('compounding_reactivate_pot')) . '">' . e(fn_t('compounding_inactive')) . '</button></form>' : '<div class="d-inline-flex align-items-center gap-1 flex-nowrap">'
@@ -2249,9 +2249,17 @@ $content .= '</main><style>
     if (!modal) return;
     const form = modal.querySelector("form"), title = document.getElementById("analysis-add-pot-title");
     const submit = document.getElementById("analysis-pot-submit"), addTitle = title.textContent, addSubmit = submit.textContent;
+    const strength = form.elements.namedItem("pot_strength");
+    form.addEventListener("submit", () => {
+      if (strength.dataset.analysisOriginalValue !== undefined && strength.value === strength.dataset.analysisDisplayValue) {
+        strength.value = strength.dataset.analysisOriginalValue;
+      }
+    });
     modal.addEventListener("show.bs.modal", event => {
       form.querySelectorAll("[data-analysis-current-order]").forEach(option => option.remove());
       form.reset();
+      delete strength.dataset.analysisOriginalValue;
+      delete strength.dataset.analysisDisplayValue;
       modal.querySelectorAll("[data-material-results]").forEach(box => { box.replaceChildren(); box.classList.add("d-none"); });
       const encoded = event.relatedTarget?.dataset.analysisEdit;
       const pot = encoded ? JSON.parse(encoded) : null;
@@ -2273,6 +2281,9 @@ $content .= '</main><style>
         }
         input.value = value ?? "";
       }
+      strength.dataset.analysisOriginalValue = pot.fields.pot_strength ?? "";
+      strength.dataset.analysisDisplayValue = pot.display_strength;
+      strength.value = pot.display_strength;
     });
     modal.addEventListener("shown.bs.modal", () => document.getElementById("analysis-material-search")?.focus());
     if (modal.hasAttribute("data-analysis-auto-open") && window.bootstrap?.Modal) {

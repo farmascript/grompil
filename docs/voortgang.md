@@ -19,6 +19,10 @@
 
 ## 18 december 2026
 
+- De activiteitsconversie toont consequent precies drie decimalen in zowel het pottenoverzicht als het bewerkmodaal: `3665.000000` wordt `3665.000`. De oorspronkelijke databaseprecisie blijft bij ongewijzigd opslaan behouden. Geen databasemigratie nodig; versie verhoogd naar `0.18.326`.
+
+- De activiteitsconversie in het bewerkmodaal van een pot toont maximaal drie decimalen zonder overbodige nullen, net als het overzicht. Bij opslaan zonder wijziging van die conversie blijft de oorspronkelijke databaseprecisie behouden. Geen databasemigratie nodig; versie verhoogd naar `0.18.325`.
+
 - Actieve potten hebben vóór **Etiket** een potloodknop. Deze opent het bestaande registratieformulier als bewerkmodaal met alle ingevulde potgegevens, **OK** en **Annuleren**. Opslaan wijzigt de bestaande pot binnen het huidige bedrijf zonder een nieuw potnummer toe te kennen; de zoekcontext blijft behouden en de bevestiging vermeldt potnummer en grondstofnaam. Annuleren bewaart niets. Geen databasemigratie nodig; versie verhoogd naar `0.18.324`.
 
 - Bevestigingen bij toevoegen, inactief zetten en heractiveren noemen nu het potnummer en de grondstofnaam, bijvoorbeeld **De pot, #6 Levomenthol, is opnieuw actief.** De naam wordt binnen het huidige bedrijf uit de database opgehaald en veilig weergegeven. Geen databasemigratie nodig; versie verhoogd naar `0.18.323`.
