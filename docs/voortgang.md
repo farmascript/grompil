@@ -19,6 +19,8 @@
 
 ## 18 december 2026
 
+- De productsuggesties starten nu direct bij iedere toetsaanslag vanaf drie tekens; de debounce is verwijderd. Een eerdere browseraanvraag wordt bij de volgende invoer afgebroken. Versie verhoogd naar `0.18.318`.
+
 - Een productzoekopdracht met meerdere woorden gebruikt het eerste woord als naamvoorvoegsel en de volgende woorden als extra filters binnen dezelfde naam. Zo vindt `clamox 1000` ook `CLAMOXYL 1000`. De voorvoegselindex blijft bruikbaar. Versie verhoogd naar `0.18.317`.
 
 - De productsuggesties starten na 40 ms zonder nieuwe toetsaanslag in plaats van 120 ms. De korte debounce voorkomt nog steeds een databaseverzoek per getypte letter. Versie verhoogd naar `0.18.316`.

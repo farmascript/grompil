@@ -900,15 +900,12 @@
     };
     const caregiverByParty = new Map();
     let pendingSessionCaregiver = null;
-    let timer = 0;
     let requestController = null;
     let productSearchRequestId = 0;
     let activeSuggestionIndex = -1;
 
     function invalidateProductSearchRequest() {
         productSearchRequestId += 1;
-        window.clearTimeout(timer);
-        timer = 0;
         requestController?.abort();
         requestController = null;
     }
@@ -3472,7 +3469,7 @@
             hideSuggestions();
             return;
         }
-        timer = window.setTimeout(async () => {
+        (async () => {
             const requestId = ++productSearchRequestId;
             const requestStatus = page.dataset.dispenseStatus || 'free_sale';
             const requestMode = page.dataset.dispenseMode || 'patient';
@@ -3514,7 +3511,7 @@
                 suggestions.append(message);
                 suggestions.classList.remove('d-none');
             }
-        }, 40);
+        })();
     });
     withdrawnToggle?.addEventListener('change', () => {
         try {
