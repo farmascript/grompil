@@ -1647,4 +1647,5 @@ $arrSubst = array (
   'compounding_register_search' => 'Nach Rohstoffname suchen',
   'compounding_register_search_button' => 'Suchen',
   'compounding_register_no_results' => 'Keine Töpfe für diese Suche gefunden.',
+  'compounding_pot_inactive' => 'Der Status des Topfes wurde auf inaktiv geändert.',
 );

@@ -19,6 +19,8 @@
 
 ## 18 december 2026
 
+- Na **Pot is leeg** bevestigt het analyseregister nu dat de status van de pot is gewijzigd naar inactief. De melding over het toevoegen van een pot wordt alleen bij registratie gebruikt. De nieuwe bevestiging is beschikbaar in alle vier talen. Geen databasemigratie nodig; versie verhoogd naar `0.18.321`.
+
 - Naast **Geregistreerde potten** staat een zoekveld voor de grondstofnaam. De server zoekt hoofdletterongevoelig met `%zoekterm%`, binnen het actieve bedrijf en een eventuele bestaande grondstofselectie. Leeg zoeken herstelt het overzicht; bij geen treffers verschijnt een melding. Geen databasemigratie nodig; versie verhoogd naar `0.18.320`.
 
 - Het analyseregister toont het toevoegformulier in een modaal via **Pot toevoegen aan het analyseregister**; de geregistreerde potten blijven op de pagina staan. De kolom heet **ID**, conversie-eenheden hebben nu bronvertalingen in alle vier talen, en de toelichtingen verschijnen bij hover of toetsenbordfocus op de koptekst zonder info-icoon. Actieve potten tonen **Etiket** en **Pot is leeg** naast elkaar; inactieve potten tonen alleen hun status. Toevoegen vanuit een weegprotocol opent het modaal automatisch en behoudt de terugkeer naar het protocol. Geen databasemigratie nodig; versie verhoogd naar `0.18.319`.

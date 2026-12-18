@@ -1748,4 +1748,5 @@ $arrSubst = array (
   'compounding_register_search' => 'Search by raw material name',
   'compounding_register_search_button' => 'Search',
   'compounding_register_no_results' => 'No pots found for this search.',
+  'compounding_pot_inactive' => 'The pot status has been changed to inactive.',
 );

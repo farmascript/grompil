@@ -1647,4 +1647,5 @@ $arrSubst = array (
   'compounding_register_search' => 'Rechercher par nom de matière première',
   'compounding_register_search_button' => 'Rechercher',
   'compounding_register_no_results' => 'Aucun pot trouvé pour cette recherche.',
+  'compounding_pot_inactive' => 'Le statut du pot a été modifié en inactif.',
 );

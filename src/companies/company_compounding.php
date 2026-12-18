@@ -446,6 +446,7 @@ $flashMap = [
     'synonym_deleted' => ['success', 'compounding_synonym_deleted'],
     'synonym_exists' => ['warning', 'compounding_synonym_exists'],
     'pot_saved' => ['success', 'compounding_pot_saved'],
+    'pot_inactive' => ['success', 'compounding_pot_inactive'],
     'settings_saved' => ['success', 'compounding_settings_saved'],
     'packaging_saved' => ['success', 'compounding_packaging_saved'],
     'validated' => ['success', 'compounding_validated'],
@@ -1154,7 +1155,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             db_query_params('company_compounding.analysis_mark_empty',
                 'UPDATE dt_company_compounding_analysis_register SET is_empty=TRUE, emptied_by_user_code=$1, emptied_at=now()
                  WHERE company_id=$2 AND serial_number=$3', [$actorCode, $companyId, $serial]);
-            redirect($baseUrl . '?tab=analysis&result=pot_saved');
+            redirect($baseUrl . '?tab=analysis&result=pot_inactive');
         }
 
         if ($action === 'add_pot') {

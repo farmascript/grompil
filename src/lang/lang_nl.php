@@ -1748,4 +1748,5 @@ $arrSubst = array (
   'compounding_register_search' => 'Zoek op grondstofnaam',
   'compounding_register_search_button' => 'Zoeken',
   'compounding_register_no_results' => 'Geen potten gevonden voor deze zoekterm.',
+  'compounding_pot_inactive' => 'De status van de pot is gewijzigd naar inactief.',
 );
