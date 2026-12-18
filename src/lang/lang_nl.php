@@ -1754,4 +1754,9 @@ $arrSubst = array (
   'compounding_pot_saved_identified' => 'De pot, {pot}, is aan het analyseregister toegevoegd.',
   'compounding_pot_inactive_identified' => 'De pot, {pot}, is op inactief gezet.',
   'compounding_pot_reactivated_identified' => 'De pot, {pot}, is opnieuw actief. Etiket afdrukken en de pot als leeg markeren zijn weer beschikbaar.',
+  'compounding_pot_edit' => 'Pot aanpassen',
+  'compounding_pot_edit_ok' => 'OK',
+  'compounding_order_line_selected' => 'Gekoppelde bestelregel',
+  'compounding_pot_updated' => 'De pot is aangepast.',
+  'compounding_pot_updated_identified' => 'De pot, {pot}, is aangepast.',
 );

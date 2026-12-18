@@ -1653,4 +1653,9 @@ $arrSubst = array (
   'compounding_pot_saved_identified' => 'Der Topf, {pot}, wurde zum Analysenregister hinzugefügt.',
   'compounding_pot_inactive_identified' => 'Der Topf, {pot}, wurde als inaktiv markiert.',
   'compounding_pot_reactivated_identified' => 'Der Topf, {pot}, ist wieder aktiv. Sie können das Etikett erneut drucken und den Topf als leer markieren.',
+  'compounding_pot_edit' => 'Topf bearbeiten',
+  'compounding_pot_edit_ok' => 'OK',
+  'compounding_order_line_selected' => 'Verknüpfte Bestellposition',
+  'compounding_pot_updated' => 'Der Topf wurde angepasst.',
+  'compounding_pot_updated_identified' => 'Der Topf, {pot}, wurde angepasst.',
 );

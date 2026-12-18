@@ -19,6 +19,8 @@
 
 ## 18 december 2026
 
+- Actieve potten hebben vóór **Etiket** een potloodknop. Deze opent het bestaande registratieformulier als bewerkmodaal met alle ingevulde potgegevens, **OK** en **Annuleren**. Opslaan wijzigt de bestaande pot binnen het huidige bedrijf zonder een nieuw potnummer toe te kennen; de zoekcontext blijft behouden en de bevestiging vermeldt potnummer en grondstofnaam. Annuleren bewaart niets. Geen databasemigratie nodig; versie verhoogd naar `0.18.324`.
+
 - Bevestigingen bij toevoegen, inactief zetten en heractiveren noemen nu het potnummer en de grondstofnaam, bijvoorbeeld **De pot, #6 Levomenthol, is opnieuw actief.** De naam wordt binnen het huidige bedrijf uit de database opgehaald en veilig weergegeven. Geen databasemigratie nodig; versie verhoogd naar `0.18.323`.
 
 - Klikken op **Inactief** in het analyseregister activeert de pot opnieuw, maakt **Etiket** en **Pot is leeg** weer beschikbaar en toont een eigen bevestigingsmelding. De server controleert de pot binnen het huidige bedrijf en wist de eerdere leegmarkering met bijbehorende datum en gebruiker. De zoekterm en grondstofselectie blijven bij heractivering behouden. Geen databasemigratie nodig; versie verhoogd naar `0.18.322`.

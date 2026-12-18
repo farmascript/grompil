@@ -448,6 +448,7 @@ $flashMap = [
     'pot_saved' => ['success', 'compounding_pot_saved'],
     'pot_inactive' => ['success', 'compounding_pot_inactive'],
     'pot_reactivated' => ['success', 'compounding_pot_reactivated'],
+    'pot_updated' => ['success', 'compounding_pot_updated'],
     'settings_saved' => ['success', 'compounding_settings_saved'],
     'packaging_saved' => ['success', 'compounding_packaging_saved'],
     'validated' => ['success', 'compounding_validated'],
@@ -1176,10 +1177,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect($baseUrl . '?' . http_build_query($returnQuery));
         }
 
-        if ($action === 'add_pot') {
+        if (in_array($action, ['add_pot', 'update_pot'], true)) {
+            $isPotEdit = $action === 'update_pot';
+            $serial = $isPotEdit ? (filter_var($_POST['serial_number'] ?? null, FILTER_VALIDATE_INT) ?: 0) : 0;
+            if ($isPotEdit && $serial < 1) redirect($baseUrl . '?tab=analysis&result=invalid');
             $rawMaterialId = filter_var($_POST['raw_material_id'] ?? null, FILTER_VALIDATE_INT);
-            $returnProtocolId = filter_var($_POST['return_protocol_id'] ?? null, FILTER_VALIDATE_INT) ?: 0;
-            $returnLineId = filter_var($_POST['return_line_id'] ?? null, FILTER_VALIDATE_INT) ?: 0;
+            $returnProtocolId = $isPotEdit ? 0 : (filter_var($_POST['return_protocol_id'] ?? null, FILTER_VALIDATE_INT) ?: 0);
+            $returnLineId = $isPotEdit ? 0 : (filter_var($_POST['return_line_id'] ?? null, FILTER_VALIDATE_INT) ?: 0);
             $purchaseLineId = filter_var($_POST['purchase_order_line_id'] ?? null, FILTER_VALIDATE_INT);
             $purchaseLineId = $purchaseLineId && $purchaseLineId > 0 ? $purchaseLineId : null;
             $supplier = trim((string) ($_POST['supplier_name'] ?? ''));
@@ -1222,6 +1226,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'SELECT 1 FROM dt_purchase_order_lines WHERE company_id=$1 AND id=$2 AND quantity_received > 0',
                     [$companyId, $purchaseLineId]);
                 if (pg_num_rows($purchaseLine) === 0) redirect($baseUrl . '?tab=analysis&result=invalid');
+            }
+            if ($isPotEdit) {
+                $updated = db_query_params('company_compounding.analysis_register_update',
+                    'UPDATE dt_company_compounding_analysis_register
+                     SET raw_material_id=$1, supplier_name_snapshot=$2, supplier_lot_number=$3, purchase_order_line_id=$4,
+                         expires_on=NULLIF($5,\'\')::DATE, pot_strength=$6::NUMERIC, pot_strength_unit=$7,
+                         pot_conversion_value=$8::NUMERIC, pot_conversion_unit=$9, density=$10::NUMERIC,
+                         density_unit=$11, location_code=$12, purchase_price=$13::NUMERIC
+                     WHERE company_id=$14 AND serial_number=$15 AND NOT is_empty
+                     RETURNING serial_number',
+                    [$rawMaterialId, $supplier, $lot, $purchaseLineId, $expires, $strength, $strengthUnit,
+                        $conversionValue, $conversionUnit, $density, $densityUnit, $location, $price, $companyId, $serial]);
+                if (pg_num_rows($updated) === 0) redirect($baseUrl . '?tab=analysis&result=invalid');
+                $returnQuery = ['tab' => 'analysis', 'result' => 'pot_updated', 'pot_serial' => $serial];
+                foreach (['analysis_search', 'raw_material_id', 'material_name', 'return_protocol_id', 'return_line_id'] as $key) {
+                    if (isset($_GET[$key]) && is_scalar($_GET[$key])) $returnQuery[$key] = (string) $_GET[$key];
+                }
+                redirect($baseUrl . '?' . http_build_query($returnQuery));
             }
             $serial = $nextCounter('analysis_pot');
             db_query_params(
@@ -1710,7 +1732,7 @@ $unitValues = [];
 $flashPot = null;
 try {
     $flashPotSerial = filter_var($_GET['pot_serial'] ?? null, FILTER_VALIDATE_INT) ?: 0;
-    if ($flashPotSerial > 0 && in_array($flashKey, ['pot_saved', 'pot_inactive', 'pot_reactivated'], true)) {
+    if ($flashPotSerial > 0 && in_array($flashKey, ['pot_saved', 'pot_inactive', 'pot_reactivated', 'pot_updated'], true)) {
         $flashPotResult = db_query_params('company_compounding.analysis_flash_pot',
             'SELECT pot.serial_number, material.preferred_name_nl
              FROM dt_company_compounding_analysis_register pot
@@ -2017,9 +2039,9 @@ if ($tab === 'analysis') {
         : '';
     $content .= $analysisReturnLink
         . '<div class="mb-3"><button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#analysis-add-pot-modal">' . e(fn_t('compounding_register_add')) . '</button></div>'
-        . '<div class="modal fade" id="analysis-add-pot-modal" tabindex="-1" aria-labelledby="analysis-add-pot-title" aria-hidden="true"' . ($analysisReturnIsValid && !isset($_GET['analysis_search']) ? ' data-analysis-auto-open' : '') . '><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5" id="analysis-add-pot-title">' . e(fn_t('compounding_register_add')) . '</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="' . e(fn_t('close')) . '"></button></div><div class="modal-body"><p class="small text-secondary">' . e(fn_t('compounding_register_intro')) . '</p><form method="post" class="row g-3">' . csrf_field() . '<input id="analysis-action" type="hidden" name="action" value="add_pot">' . $returnFields . '<div class="col-12 col-md-5">' . $materialsWidget('analysis-material-search', fn_t('compounding_material'), 'raw_material_id', null, false, $analysisMaterialName, $analysisMaterialId) . '</div>'
+        . '<div class="modal fade" id="analysis-add-pot-modal" data-edit-title="' . e(fn_t('compounding_pot_edit')) . '" data-edit-ok="' . e(fn_t('compounding_pot_edit_ok')) . '" data-order-line-label="' . e(fn_t('compounding_order_line_selected')) . '" tabindex="-1" aria-labelledby="analysis-add-pot-title" aria-hidden="true"' . ($analysisReturnIsValid && !isset($_GET['analysis_search']) ? ' data-analysis-auto-open' : '') . '><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5" id="analysis-add-pot-title">' . e(fn_t('compounding_register_add')) . '</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="' . e(fn_t('close')) . '"></button></div><div class="modal-body"><p class="small text-secondary" data-analysis-registration-intro>' . e(fn_t('compounding_register_intro')) . '</p><form method="post" class="row g-3">' . csrf_field() . '<input id="analysis-action" type="hidden" name="action" value="add_pot"><input id="analysis-edit-serial" type="hidden" name="serial_number" value="">' . $returnFields . '<div class="col-12 col-md-5">' . $materialsWidget('analysis-material-search', fn_t('compounding_material'), 'raw_material_id', null, false, $analysisMaterialName, $analysisMaterialId) . '</div>'
         . '<div class="col-12 col-md-3"><label class="form-label" for="analysis-order-line">' . e(fn_t('compounding_purchase_order_line')) . '</label><select id="analysis-order-line" class="form-select" name="purchase_order_line_id">' . $purchaseLineOptions . '</select></div><div class="col-12 col-md-3"><label class="form-label" for="analysis-supplier">' . e(fn_t('compounding_supplier')) . '</label><input id="analysis-supplier" class="form-control" name="supplier_name"></div><div class="col-12 col-md-2"><label class="form-label" for="analysis-lot">' . e(fn_t('compounding_lot')) . '</label><input id="analysis-lot" class="form-control" name="supplier_lot_number"></div><div class="col-12 col-md-2"><label class="form-label" for="analysis-expiry">' . e(fn_t('compounding_expiry')) . '</label><input id="analysis-expiry" type="date" class="form-control" name="expires_on"></div>'
-        . '<div class="col-6 col-md-2"><label class="form-label" for="analysis-strength">' . $tooltipLabel(fn_t('compounding_activity_conversion'), fn_t('compounding_activity_conversion_help')) . '</label><input id="analysis-strength" class="form-control" name="pot_strength" inputmode="decimal"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-strength-unit">' . e(fn_t('compounding_unit')) . '</label><select id="analysis-strength-unit" class="form-select" name="pot_strength_unit">' . $renderConversionUnitOptions($activityUnitOptions) . '</select></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-conversion">' . $tooltipLabel(fn_t('compounding_salt_conversion'), fn_t('compounding_salt_conversion_help')) . '</label><input id="analysis-conversion" class="form-control" name="pot_conversion_value" inputmode="decimal"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-conversion-unit">' . e(fn_t('compounding_unit')) . '</label><select id="analysis-conversion-unit" class="form-select" name="pot_conversion_unit">' . $renderConversionUnitOptions($saltConversionUnitOptions) . '</select></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-density">' . e(fn_t('compounding_density')) . '</label><input id="analysis-density" class="form-control" name="density" inputmode="decimal"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-density-unit">' . e(fn_t('compounding_unit')) . '</label><select id="analysis-density-unit" class="form-select" name="density_unit">' . $renderConversionUnitOptions($densityUnitOptions) . '</select></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-location">' . e(fn_t('compounding_location')) . '</label><input id="analysis-location" class="form-control" name="location_code"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-price">' . e(fn_t('compounding_purchase_price')) . '</label><input id="analysis-price" class="form-control" name="purchase_price" inputmode="decimal"></div><div class="col-12"><button class="btn btn-primary" type="submit">' . e(fn_t('compounding_register_save')) . '</button><button class="btn btn-outline-secondary ms-2" type="button" data-bs-dismiss="modal">' . e(fn_t('close')) . '</button></div></form></div></div></div></div>';
+        . '<div class="col-6 col-md-2"><label class="form-label" for="analysis-strength">' . $tooltipLabel(fn_t('compounding_activity_conversion'), fn_t('compounding_activity_conversion_help')) . '</label><input id="analysis-strength" class="form-control" name="pot_strength" inputmode="decimal"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-strength-unit">' . e(fn_t('compounding_unit')) . '</label><select id="analysis-strength-unit" class="form-select" name="pot_strength_unit">' . $renderConversionUnitOptions($activityUnitOptions) . '</select></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-conversion">' . $tooltipLabel(fn_t('compounding_salt_conversion'), fn_t('compounding_salt_conversion_help')) . '</label><input id="analysis-conversion" class="form-control" name="pot_conversion_value" inputmode="decimal"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-conversion-unit">' . e(fn_t('compounding_unit')) . '</label><select id="analysis-conversion-unit" class="form-select" name="pot_conversion_unit">' . $renderConversionUnitOptions($saltConversionUnitOptions) . '</select></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-density">' . e(fn_t('compounding_density')) . '</label><input id="analysis-density" class="form-control" name="density" inputmode="decimal"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-density-unit">' . e(fn_t('compounding_unit')) . '</label><select id="analysis-density-unit" class="form-select" name="density_unit">' . $renderConversionUnitOptions($densityUnitOptions) . '</select></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-location">' . e(fn_t('compounding_location')) . '</label><input id="analysis-location" class="form-control" name="location_code"></div><div class="col-6 col-md-2"><label class="form-label" for="analysis-price">' . e(fn_t('compounding_purchase_price')) . '</label><input id="analysis-price" class="form-control" name="purchase_price" inputmode="decimal"></div><div class="col-12"><button id="analysis-pot-submit" class="btn btn-primary" type="submit">' . e(fn_t('compounding_register_save')) . '</button><button class="btn btn-outline-secondary ms-2" type="button" data-bs-dismiss="modal">' . e(fn_t('cancel')) . '</button></div></form></div></div></div></div>';
     $searchContextFields = $analysisReturnIsValid
         ? '<input type="hidden" name="return_protocol_id" value="' . $analysisReturnProtocolId . '"><input type="hidden" name="return_line_id" value="' . $analysisReturnLineId . '">'
         : '';
@@ -2037,8 +2059,21 @@ if ($tab === 'analysis') {
         $potStrength = $formatQuantity($pot['pot_strength'] ?? null);
         $potConversion = $formatQuantity($pot['pot_conversion_value'] ?? null);
         $potDensity = $formatQuantity($pot['density'] ?? null);
+        $editFields = [
+            'raw_material_id' => $pot['raw_material_id'],
+            'purchase_order_line_id' => $pot['purchase_order_line_id'],
+            'supplier_name' => $pot['supplier_name_snapshot'],
+        ];
+        foreach (['supplier_lot_number', 'expires_on', 'pot_strength', 'pot_strength_unit', 'pot_conversion_value',
+            'pot_conversion_unit', 'density', 'density_unit', 'location_code', 'purchase_price'] as $field) {
+            $editFields[$field] = $pot[$field];
+        }
+        $editPotData = json_encode(['serial_number' => (int) $pot['serial_number'],
+            'material_name' => (string) $pot['preferred_name_nl'], 'fields' => $editFields],
+            JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
         $content .= '<tr><td>#' . (int) $pot['serial_number'] . '</td><td>' . e((string) $pot['preferred_name_nl']) . '</td><td>' . e((string) $pot['supplier_lot_number']) . '</td><td>' . e((string) ($pot['expires_on'] ?? '—')) . '</td><td>' . e((string) ($pot['location_code'] ?: '—')) . '</td><td>' . e(trim(($potStrength !== '' ? $potStrength : '—') . ' ' . $conversionUnitLabel($pot['pot_strength_unit']))) . '</td><td>' . e(trim(($potConversion !== '' ? $potConversion : '—') . ' ' . $conversionUnitLabel($pot['pot_conversion_unit']) . ($potDensity !== '' ? ' · ' . $potDensity . ' ' . $conversionUnitLabel($pot['density_unit']) : ''))) . '</td><td class="text-end">'
             . ($pot['is_empty'] === 't' ? '<form method="post" class="d-inline">' . csrf_field() . '<input type="hidden" name="action" value="reactivate_pot"><input type="hidden" name="serial_number" value="' . (int) $pot['serial_number'] . '"><button class="btn btn-link p-0 text-body text-decoration-none" type="submit" title="' . e(fn_t('compounding_reactivate_pot')) . '" aria-label="' . e(fn_t('compounding_reactivate_pot')) . '">' . e(fn_t('compounding_inactive')) . '</button></form>' : '<div class="d-inline-flex align-items-center gap-1 flex-nowrap">'
+                . '<button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#analysis-add-pot-modal" data-analysis-edit="' . e((string) $editPotData) . '" title="' . e(fn_t('compounding_pot_edit')) . '" aria-label="' . e(fn_t('compounding_pot_edit')) . '"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 16 16" aria-hidden="true"><path d="m10.5 2.5 3 3M2.5 13.5l3.5-.8L14 4.7a1 1 0 0 0 0-1.4l-1.3-1.3a1 1 0 0 0-1.4 0l-8 8-.8 3.5Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"/></svg></button>'
                 . '<a class="btn btn-sm btn-outline-secondary text-nowrap" href="' . e($baseUrl . '?label=' . (int) $pot['serial_number']) . '" target="_blank" rel="noopener">' . e(fn_t('compounding_label_button')) . '</a>'
                 . '<form method="post" class="d-inline">' . csrf_field() . '<input id="empty-pot-action-' . (int) $pot['serial_number'] . '" type="hidden" name="action" value="mark_pot_empty"><input id="empty-pot-serial-' . (int) $pot['serial_number'] . '" type="hidden" name="serial_number" value="' . (int) $pot['serial_number'] . '"><button class="btn btn-sm btn-outline-warning text-nowrap" type="submit">' . e(fn_t('compounding_mark_empty')) . '</button></form></div>') . '</td></tr>';
     }
@@ -2212,6 +2247,33 @@ $content .= '</main><style>
   document.addEventListener("DOMContentLoaded", () => {
     const modal = document.getElementById("analysis-add-pot-modal");
     if (!modal) return;
+    const form = modal.querySelector("form"), title = document.getElementById("analysis-add-pot-title");
+    const submit = document.getElementById("analysis-pot-submit"), addTitle = title.textContent, addSubmit = submit.textContent;
+    modal.addEventListener("show.bs.modal", event => {
+      form.querySelectorAll("[data-analysis-current-order]").forEach(option => option.remove());
+      form.reset();
+      modal.querySelectorAll("[data-material-results]").forEach(box => { box.replaceChildren(); box.classList.add("d-none"); });
+      const encoded = event.relatedTarget?.dataset.analysisEdit;
+      const pot = encoded ? JSON.parse(encoded) : null;
+      form.elements.namedItem("action").value = pot ? "update_pot" : "add_pot";
+      form.elements.namedItem("serial_number").value = pot?.serial_number || "";
+      form.querySelectorAll("[name=return_protocol_id], [name=return_line_id]").forEach(input => { input.disabled = Boolean(pot); });
+      title.textContent = pot ? modal.dataset.editTitle + " · #" + pot.serial_number + " " + pot.material_name : addTitle;
+      submit.textContent = pot ? modal.dataset.editOk : addSubmit;
+      modal.querySelector("[data-analysis-registration-intro]").hidden = Boolean(pot);
+      if (!pot) return;
+      document.getElementById("analysis-material-search").value = pot.material_name;
+      for (const [name, value] of Object.entries(pot.fields)) {
+        const input = form.elements.namedItem(name);
+        if (!input) continue;
+        if (name === "purchase_order_line_id" && value && !Array.from(input.options).some(option => option.value === String(value))) {
+          const option = new Option(modal.dataset.orderLineLabel + " #" + value, String(value));
+          option.dataset.analysisCurrentOrder = "";
+          input.add(option);
+        }
+        input.value = value ?? "";
+      }
+    });
     modal.addEventListener("shown.bs.modal", () => document.getElementById("analysis-material-search")?.focus());
     if (modal.hasAttribute("data-analysis-auto-open") && window.bootstrap?.Modal) {
       window.bootstrap.Modal.getOrCreateInstance(modal).show();

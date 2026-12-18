@@ -17,8 +17,14 @@ The **Pot toevoegen aan het analyseregister** button opens the registration form
 in a Bootstrap modal. Opening the register from a weighing protocol opens this
 modal automatically, preserves the material and return identifiers, and returns
 to that protocol after registration. The table uses **ID** for its serial-number
-column. Active pots show **Etiket** and **Pot is leeg** on one line; inactive
-pots show their status as a clickable **Inactief** label. Clicking it submits a
+column. Active pots show a pencil button, **Etiket** and **Pot is leeg** on one
+line. The pencil opens the registration modal in edit mode with the existing raw material, order
+line, supplier, lot, expiry, conversions, density, location and purchase price.
+**OK** updates that active pot within the current company, retains its serial
+number and search context, and shows an identified confirmation. **Annuleren**
+closes without submitting. Opening the add modal again resets the form to
+registration mode. Inactive pots show their status as a clickable **Inactief**
+label. Clicking it submits a
 CSRF-protected POST to reactivate that pot within the current company, clears
 the empty marker and its timestamp/user, and restores both actions. A dedicated
 success message confirms the reactivation; existing search and material filters

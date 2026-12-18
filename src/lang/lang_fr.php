@@ -1653,4 +1653,9 @@ $arrSubst = array (
   'compounding_pot_saved_identified' => 'Le pot, {pot}, a été ajouté au registre d’analyse.',
   'compounding_pot_inactive_identified' => 'Le pot, {pot}, a été marqué comme inactif.',
   'compounding_pot_reactivated_identified' => 'Le pot, {pot}, est de nouveau actif. Vous pouvez à nouveau imprimer son étiquette et le marquer comme vide.',
+  'compounding_pot_edit' => 'Modifier le pot',
+  'compounding_pot_edit_ok' => 'OK',
+  'compounding_order_line_selected' => 'Ligne de commande liée',
+  'compounding_pot_updated' => 'Le pot a été modifié.',
+  'compounding_pot_updated_identified' => 'Le pot, {pot}, a été modifié.',
 );
