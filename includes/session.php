@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-11-05
- * @date_mut: Thu 2026-11-26
+ * @date_mut: Fri 2026-12-18
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -75,7 +75,55 @@ function grompil_start_session(): void
 }
 
 /**
- * Expire an authenticated session after inactivity, preserving language for the login screen.
+ * Return the last company as a login-page hint, never as authentication context.
+ *
+ * @return int The company ID, or zero when no hint is available.
+ */
+function grompil_login_company_hint(): int
+{
+    $companyId = filter_var(
+        $_SESSION['active_company_id'] ?? $_SESSION['login_company_id'] ?? $_COOKIE['grompil_login_company'] ?? null,
+        FILTER_VALIDATE_INT
+    );
+    return $companyId !== false && $companyId > 0 ? $companyId : 0;
+}
+
+/**
+ * Remember or clear the company used only to choose the next login page.
+ *
+ * @param ?int $companyId The company ID, or null to clear the hint.
+ * @return void
+ */
+function grompil_remember_login_company(?int $companyId): void
+{
+    $companyId = max(0, $companyId ?? 0);
+    if ($companyId > 0) {
+        $_SESSION['login_company_id'] = $companyId;
+    } else {
+        unset($_SESSION['login_company_id']);
+    }
+    $value = $companyId > 0 ? (string) $companyId : '';
+    if (($_COOKIE['grompil_login_company'] ?? '') === $value) return;
+    if (!headers_sent()) {
+        $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        setcookie('grompil_login_company', $value, [
+            'expires' => time() + ($companyId > 0 ? 60 * 60 * 24 * 30 : -3600),
+            'path' => '/',
+            'secure' => $https,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
+    if ($value === '') {
+        unset($_COOKIE['grompil_login_company']);
+    } else {
+        $_COOKIE['grompil_login_company'] = $value;
+    }
+}
+
+/**
+ * Expire an authenticated session, preserving language and the login-company hint.
  *
  * @return void No value is returned.
  */
@@ -106,11 +154,13 @@ function grompil_enforce_session_idle_timeout(): void
             $language = 'NL';
         }
         $languagePreferenceSet = !empty($_SESSION['language_preference_set']);
+        $loginCompanyId = grompil_login_company_hint();
         $_SESSION = [
             'language' => $language,
             'language_preference_set' => $languagePreferenceSet,
             'session_expired' => true,
         ];
+        if ($loginCompanyId > 0) $_SESSION['login_company_id'] = $loginCompanyId;
         session_regenerate_id(true);
         return;
     }

@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Sun 2026-10-18 20:35:46
- * @date_mut: Thu 2026-11-26
+ * @date_mut: Fri 2026-12-18
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -50,6 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST'
         grompil_login_history_record('logout', $activeCompanyId, (string) $user['user_code'], true);
     }
     unset($_SESSION['active_company_id']);
+    grompil_remember_login_company(null);
     set_database_tenant_context(0, (string) $user['user_code'], true);
     redirect('admin.php');
 }

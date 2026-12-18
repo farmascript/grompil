@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-10-14 19:34:29
- * @date_mut: Thu 2026-12-03
+ * @date_mut: Fri 2026-12-18
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -282,6 +282,35 @@ function set_database_tenant_context(int $companyId, string $userCode, bool $pla
 }
 
 /**
+ * Return the login URL for the last active company, if it is still available.
+ *
+ * @return string The local login URL.
+ */
+function grompil_login_url(): string
+{
+    $companyId = grompil_login_company_hint();
+    if ($companyId < 1) return 'login.php';
+    $enabled = grompil_bootstrap_query('bootstrap.login_company_hint.enable',
+        "SELECT set_config('grompil.company_login_lookup', 'true', false)");
+    if (!$enabled) return 'login.php';
+    try {
+        $result = grompil_bootstrap_query('bootstrap.login_company_hint',
+            'SELECT slug FROM bt_companies WHERE id=$1 AND is_active', [$companyId]);
+        if ($result === false) return 'login.php';
+        $company = pg_fetch_assoc($result);
+    } finally {
+        grompil_bootstrap_query('bootstrap.login_company_hint.disable',
+            "SELECT set_config('grompil.company_login_lookup', 'false', false)");
+    }
+    if (!$company || preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', (string) $company['slug']) !== 1) {
+        grompil_remember_login_company(null);
+        return 'login.php';
+    }
+    grompil_remember_login_company($companyId);
+    return 'login.php?c=' . rawurlencode((string) $company['slug']);
+}
+
+/**
  * Requires an authenticated user.
  *
  * @return array
@@ -291,7 +320,7 @@ function require_login(): array
     $user = current_user();
 
     if ($user === null) {
-        redirect('login.php');
+        redirect(grompil_login_url());
     }
 
     $activeCompanyId = (int) ($_SESSION['active_company_id'] ?? 0);
@@ -520,6 +549,7 @@ function set_active_company(int $companyId, array $user): bool
         grompil_login_history_record('logout', $previousCompanyId, (string) $user['user_code'], true);
     }
     $_SESSION['active_company_id'] = $companyId;
+    grompil_remember_login_company($companyId);
     set_database_tenant_context($companyId, (string) $user['user_code'], is_platform_operator($user));
     if (is_platform_operator($user) && $previousCompanyId !== $companyId) {
         grompil_login_history_record('login', $companyId, (string) $user['user_code'], true);
@@ -572,6 +602,7 @@ function current_company_context(?array $user = null): ?array
     $company['company_role_level'] = $company['company_role_level'] === null ? null : (int) $company['company_role_level'];
     $company['company_permissions'] = json_decode((string) ($company['company_permissions'] ?? '[]'), true) ?: [];
     $company['is_platform_operator'] = $platformOperator;
+    grompil_remember_login_company($company['id']);
     return $company;
 }
 
@@ -608,6 +639,7 @@ function redirect_after_login(array $user): never
     // silently restore their only company membership after they leave it.
     if (is_platform_operator($user)) {
         unset($_SESSION['active_company_id']);
+        grompil_remember_login_company(null);
         redirect('admin.php');
     }
 
@@ -616,6 +648,7 @@ function redirect_after_login(array $user): never
         $company = $result ? pg_fetch_assoc($result) : false;
         if ($company) {
             $_SESSION['active_company_id'] = (int) $user['company_id'];
+            grompil_remember_login_company((int) $user['company_id']);
             redirect('dashboard.php');
         }
     }
