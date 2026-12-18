@@ -18,7 +18,11 @@ in a Bootstrap modal. Opening the register from a weighing protocol opens this
 modal automatically, preserves the material and return identifiers, and returns
 to that protocol after registration. The table uses **ID** for its serial-number
 column. Active pots show **Etiket** and **Pot is leeg** on one line; inactive
-pots show only their status. Conversion explanations are tooltips on the header
+pots show their status as a clickable **Inactief** label. Clicking it submits a
+CSRF-protected POST to reactivate that pot within the current company, clears
+the empty marker and its timestamp/user, and restores both actions. A dedicated
+success message confirms the reactivation; existing search and material filters
+are preserved. Conversion explanations are tooltips on the header
 text, also available on keyboard focus, without separate information icons.
 Conversion-unit and category labels have source translations in all four
 languages, so lookup keys remain readable before database translations are

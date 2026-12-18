@@ -1648,4 +1648,6 @@ $arrSubst = array (
   'compounding_register_search_button' => 'Rechercher',
   'compounding_register_no_results' => 'Aucun pot trouvé pour cette recherche.',
   'compounding_pot_inactive' => 'Le statut du pot a été modifié en inactif.',
+  'compounding_reactivate_pot' => 'Réactiver le pot',
+  'compounding_pot_reactivated' => 'Le pot est de nouveau actif. Vous pouvez à nouveau imprimer son étiquette et le marquer comme vide.',
 );

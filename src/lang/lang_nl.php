@@ -1749,4 +1749,6 @@ $arrSubst = array (
   'compounding_register_search_button' => 'Zoeken',
   'compounding_register_no_results' => 'Geen potten gevonden voor deze zoekterm.',
   'compounding_pot_inactive' => 'De status van de pot is gewijzigd naar inactief.',
+  'compounding_reactivate_pot' => 'Pot opnieuw activeren',
+  'compounding_pot_reactivated' => 'De pot is opnieuw actief. Etiket afdrukken en de pot als leeg markeren zijn weer beschikbaar.',
 );

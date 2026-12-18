@@ -447,6 +447,7 @@ $flashMap = [
     'synonym_exists' => ['warning', 'compounding_synonym_exists'],
     'pot_saved' => ['success', 'compounding_pot_saved'],
     'pot_inactive' => ['success', 'compounding_pot_inactive'],
+    'pot_reactivated' => ['success', 'compounding_pot_reactivated'],
     'settings_saved' => ['success', 'compounding_settings_saved'],
     'packaging_saved' => ['success', 'compounding_packaging_saved'],
     'validated' => ['success', 'compounding_validated'],
@@ -1156,6 +1157,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'UPDATE dt_company_compounding_analysis_register SET is_empty=TRUE, emptied_by_user_code=$1, emptied_at=now()
                  WHERE company_id=$2 AND serial_number=$3', [$actorCode, $companyId, $serial]);
             redirect($baseUrl . '?tab=analysis&result=pot_inactive');
+        }
+
+        if ($action === 'reactivate_pot') {
+            $serial = filter_var($_POST['serial_number'] ?? null, FILTER_VALIDATE_INT);
+            if (!$serial || $serial < 1) redirect($baseUrl . '?tab=analysis&result=invalid');
+            $reactivated = db_query_params('company_compounding.analysis_reactivate',
+                'UPDATE dt_company_compounding_analysis_register
+                 SET is_empty=FALSE, emptied_by_user_code=NULL, emptied_at=NULL
+                 WHERE company_id=$1 AND serial_number=$2 AND is_empty
+                 RETURNING serial_number', [$companyId, $serial]);
+            if (pg_num_rows($reactivated) === 0) redirect($baseUrl . '?tab=analysis&result=invalid');
+            $returnQuery = ['tab' => 'analysis', 'result' => 'pot_reactivated'];
+            foreach (['analysis_search', 'raw_material_id', 'material_name', 'return_protocol_id', 'return_line_id'] as $key) {
+                if (isset($_GET[$key]) && is_scalar($_GET[$key])) $returnQuery[$key] = (string) $_GET[$key];
+            }
+            redirect($baseUrl . '?' . http_build_query($returnQuery));
         }
 
         if ($action === 'add_pot') {
@@ -2003,7 +2020,7 @@ if ($tab === 'analysis') {
         $potConversion = $formatQuantity($pot['pot_conversion_value'] ?? null);
         $potDensity = $formatQuantity($pot['density'] ?? null);
         $content .= '<tr><td>#' . (int) $pot['serial_number'] . '</td><td>' . e((string) $pot['preferred_name_nl']) . '</td><td>' . e((string) $pot['supplier_lot_number']) . '</td><td>' . e((string) ($pot['expires_on'] ?? '—')) . '</td><td>' . e((string) ($pot['location_code'] ?: '—')) . '</td><td>' . e(trim(($potStrength !== '' ? $potStrength : '—') . ' ' . $conversionUnitLabel($pot['pot_strength_unit']))) . '</td><td>' . e(trim(($potConversion !== '' ? $potConversion : '—') . ' ' . $conversionUnitLabel($pot['pot_conversion_unit']) . ($potDensity !== '' ? ' · ' . $potDensity . ' ' . $conversionUnitLabel($pot['density_unit']) : ''))) . '</td><td class="text-end">'
-            . ($pot['is_empty'] === 't' ? e(fn_t('compounding_inactive')) : '<div class="d-inline-flex align-items-center gap-1 flex-nowrap">'
+            . ($pot['is_empty'] === 't' ? '<form method="post" class="d-inline">' . csrf_field() . '<input type="hidden" name="action" value="reactivate_pot"><input type="hidden" name="serial_number" value="' . (int) $pot['serial_number'] . '"><button class="btn btn-link p-0 text-body text-decoration-none" type="submit" title="' . e(fn_t('compounding_reactivate_pot')) . '" aria-label="' . e(fn_t('compounding_reactivate_pot')) . '">' . e(fn_t('compounding_inactive')) . '</button></form>' : '<div class="d-inline-flex align-items-center gap-1 flex-nowrap">'
                 . '<a class="btn btn-sm btn-outline-secondary text-nowrap" href="' . e($baseUrl . '?label=' . (int) $pot['serial_number']) . '" target="_blank" rel="noopener">' . e(fn_t('compounding_label_button')) . '</a>'
                 . '<form method="post" class="d-inline">' . csrf_field() . '<input id="empty-pot-action-' . (int) $pot['serial_number'] . '" type="hidden" name="action" value="mark_pot_empty"><input id="empty-pot-serial-' . (int) $pot['serial_number'] . '" type="hidden" name="serial_number" value="' . (int) $pot['serial_number'] . '"><button class="btn btn-sm btn-outline-warning text-nowrap" type="submit">' . e(fn_t('compounding_mark_empty')) . '</button></form></div>') . '</td></tr>';
     }

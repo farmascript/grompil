@@ -1749,4 +1749,6 @@ $arrSubst = array (
   'compounding_register_search_button' => 'Search',
   'compounding_register_no_results' => 'No pots found for this search.',
   'compounding_pot_inactive' => 'The pot status has been changed to inactive.',
+  'compounding_reactivate_pot' => 'Reactivate pot',
+  'compounding_pot_reactivated' => 'The pot is active again. Label printing and marking the pot as empty are available again.',
 );

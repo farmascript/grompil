@@ -1648,4 +1648,6 @@ $arrSubst = array (
   'compounding_register_search_button' => 'Suchen',
   'compounding_register_no_results' => 'Keine Töpfe für diese Suche gefunden.',
   'compounding_pot_inactive' => 'Der Status des Topfes wurde auf inaktiv geändert.',
+  'compounding_reactivate_pot' => 'Topf erneut aktivieren',
+  'compounding_pot_reactivated' => 'Der Topf ist wieder aktiv. Sie können das Etikett erneut drucken und den Topf als leer markieren.',
 );

@@ -19,6 +19,8 @@
 
 ## 18 december 2026
 
+- Klikken op **Inactief** in het analyseregister activeert de pot opnieuw, maakt **Etiket** en **Pot is leeg** weer beschikbaar en toont een eigen bevestigingsmelding. De server controleert de pot binnen het huidige bedrijf en wist de eerdere leegmarkering met bijbehorende datum en gebruiker. De zoekterm en grondstofselectie blijven bij heractivering behouden. Geen databasemigratie nodig; versie verhoogd naar `0.18.322`.
+
 - Na **Pot is leeg** bevestigt het analyseregister nu dat de status van de pot is gewijzigd naar inactief. De melding over het toevoegen van een pot wordt alleen bij registratie gebruikt. De nieuwe bevestiging is beschikbaar in alle vier talen. Geen databasemigratie nodig; versie verhoogd naar `0.18.321`.
 
 - Naast **Geregistreerde potten** staat een zoekveld voor de grondstofnaam. De server zoekt hoofdletterongevoelig met `%zoekterm%`, binnen het actieve bedrijf en een eventuele bestaande grondstofselectie. Leeg zoeken herstelt het overzicht; bij geen treffers verschijnt een melding. Geen databasemigratie nodig; versie verhoogd naar `0.18.320`.
