@@ -19,6 +19,10 @@
 
 ## 18 december 2026
 
+- De pagina **Over ons** volgt nu de Kern-mockup met een kleurvlak en grote kop naast elkaar; voor Helder Farma staat **HELDERE ZORG** in het vlak, voor nieuwe bedrijven een vertaalde algemene zorgboodschap. Het scrolltempo van het digitale kruis is verhoogd van 22 naar 10 seconden per lus; bij voorkeur voor minder beweging is dat 15 seconden. Versie `0.18.332`.
+
+- De publieke Kern-layout is live bevestigd op de testwebsite nadat de themawaarde voor slug `helder` was hersteld. De toegankelijkheidsnamen van het mobiele menu en de navigatie worden nu ook correct in de layout ingevuld. Versie `0.18.331`.
+
 - De Helder Farma-themamigratie gebruikte een hoofdlettergevoelige reguliere expressie en kon daardoor `Apotheek Helder Farma` niet vinden. De naam wordt nu eerst genormaliseerd; het herstelbestand kiest de bestaande company rechtstreeks via slug `helder`. Versie `0.18.330`.
 
 - Het thema **Kern** is geïmplementeerd voor de publieke bedrijfssite: strakke navigatie, responsive pagina’s en een vrijstaand groen apothekerskruis met scrollende datum, tweelettige dagcode, tijd en bedrijfsnaam. De Contactpagina haalt het openbare hoofdadres en openbare contactkanalen van de apotheek op; het facturatie-e-mailadres blijft privé. Nieuwe bedrijven starten standaard met Kern. Migratiescript stelt Helder Farma in op Kern en publiceert het hoofdtelefoonnummer. Versie `0.18.329`.

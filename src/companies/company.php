@@ -42,25 +42,25 @@ $defaults = [
     'NL' => [
         'home' => ['Welkom bij @company@', 'Welkom op de website van @company@. Hier vind je informatie over onze diensten en contactgegevens.'],
         'services' => ['Onze diensten', 'We helpen je graag verder met onze diensten en persoonlijke ondersteuning.'],
-        'about_us' => ['Over ons', 'We zijn een bedrijf met aandacht voor onze klanten en de kwaliteit van onze dienstverlening.'],
+        'about_us' => ['Over ons', 'We staan klaar voor zorg die dichtbij en begrijpelijk blijft. We luisteren, denken mee en helpen je met kennis van zaken.'],
         'contact' => ['Contact', 'Neem contact met ons op via de gegevens die je van ons hebt ontvangen.'],
     ],
     'FR' => [
         'home' => ['Bienvenue chez @company@', 'Bienvenue sur le site de @company@. Vous trouverez ici des informations sur nos services et nos coordonnées.'],
         'services' => ['Nos services', 'Nous vous accompagnons avec nos services et un soutien personnalisé.'],
-        'about_us' => ['À propos', 'Nous sommes une entreprise attentive à ses clients et à la qualité de ses services.'],
+        'about_us' => ['À propos', 'Nous sommes là pour des soins proches et faciles à comprendre. Nous vous écoutons, réfléchissons avec vous et vous aidons avec notre savoir-faire.'],
         'contact' => ['Contact', 'Contactez-nous en utilisant les coordonnées que nous vous avons communiquées.'],
     ],
     'EN' => [
         'home' => ['Welcome to @company@', 'Welcome to the @company@ website. Find information about our services and contact details here.'],
         'services' => ['Our services', 'We are happy to help with our services and personal support.'],
-        'about_us' => ['About us', 'We are a business that cares about its customers and the quality of our services.'],
+        'about_us' => ['About us', 'We are here to make care close and easy to understand. We listen, think along with you, and help with our professional knowledge.'],
         'contact' => ['Contact', 'Please contact us using the details we have provided.'],
     ],
     'DE' => [
         'home' => ['Willkommen bei @company@', 'Willkommen auf der Website von @company@. Hier finden Sie Informationen zu unseren Dienstleistungen und Kontaktdaten.'],
         'services' => ['Unsere Dienste', 'Wir unterstützen Sie gerne mit unseren Dienstleistungen und persönlicher Beratung.'],
-        'about_us' => ['Über uns', 'Wir sind ein Unternehmen, dem seine Kunden und die Qualität seiner Dienstleistungen wichtig sind.'],
+        'about_us' => ['Über uns', 'Wir stehen für eine wohnortnahe und verständliche Versorgung. Wir hören zu, denken mit und helfen mit fachlichem Wissen.'],
         'contact' => ['Kontakt', 'Kontaktieren Sie uns über die Kontaktdaten, die wir Ihnen mitgeteilt haben.'],
     ],
 ];
@@ -205,6 +205,14 @@ if ($user === null) {
     $accountLinks = '<a class="btn btn-outline-primary" href="dashboard.php">' . e(fn_t('workspace_label')) . '</a>';
 }
 $accountLinks = $identityHtml . $accountLinks;
+$menuLabel = ['NL' => 'Menu', 'FR' => 'Menu', 'EN' => 'Menu', 'DE' => 'Menü'][$language];
+$navLabel = ['NL' => 'Navigatie', 'FR' => 'Navigation', 'EN' => 'Navigation', 'DE' => 'Navigation'][$language];
+$aboutStampHtml = $slug === 'helder'
+    ? 'HELDERE<br>ZORG'
+    : [
+        'NL' => 'ZORG<br>DICHTBIJ', 'FR' => 'SOINS<br>PROCHES',
+        'EN' => 'CARE<br>NEARBY', 'DE' => 'PFLEGE<br>VOR ORT',
+    ][$language];
 $pageContent = fn_templateRenderPath(fn_companySitePageTemplatePath($company, $page), [
     'company_name' => (string) $company['name'],
     'page_title' => $title,
@@ -240,8 +248,17 @@ $pageContent = fn_templateRenderPath(fn_companySitePageTemplatePath($company, $p
         'NL' => 'Persoonlijke zorg, dichtbij.', 'FR' => 'Des soins personnels, tout près.',
         'EN' => 'Personal care, close to home.', 'DE' => 'Persönliche Betreuung ganz in der Nähe.',
     ][$language],
-    '_menu_label' => ['NL' => 'Menu', 'FR' => 'Menu', 'EN' => 'Menu', 'DE' => 'Menü'][$language],
-    '_nav_label' => ['NL' => 'Navigatie', 'FR' => 'Navigation', 'EN' => 'Navigation', 'DE' => 'Navigation'][$language],
+    '_about_stamp_html' => $aboutStampHtml,
+    '_about_eyebrow' => [
+        'NL' => 'De apotheek', 'FR' => 'La pharmacie',
+        'EN' => 'The pharmacy', 'DE' => 'Die Apotheke',
+    ][$language],
+    '_about_headline_html' => [
+        'NL' => 'Een vertrouwd gezicht.<br>Een helder antwoord.',
+        'FR' => 'Un visage familier.<br>Des réponses claires.',
+        'EN' => 'A familiar face.<br>A clear answer.',
+        'DE' => 'Ein vertrautes Gesicht.<br>Eine klare Antwort.',
+    ][$language],
 ]);
 echo fn_templateRenderPath(fn_companySiteLayoutTemplatePath($company), [
     'html_language' => strtolower($language),
@@ -251,6 +268,8 @@ echo fn_templateRenderPath(fn_companySiteLayoutTemplatePath($company), [
     '_navigation_html' => $nav,
     '_account_links_html' => $accountLinks,
     '_language_selector_html' => fn_languageSelector(),
+    '_menu_label' => $menuLabel,
+    '_nav_label' => $navLabel,
     '_page_content_html' => $pageContent,
 ]);
 
