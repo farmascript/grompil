@@ -141,18 +141,26 @@ function grompil_sam_product_search(
             'pack_display_nl',
             'pack_display_fr',
         ];
-        $prefix = function_exists('mb_strtolower')
+        $searchText = function_exists('mb_strtolower')
             ? mb_strtolower($query, 'UTF-8')
             : strtolower($query);
-        $prefix = strtr($prefix, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%';
-        $params = [$prefix, $limit];
+        $tokens = preg_split('/\s+/u', $searchText, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $prefix = strtr($tokens[0] ?? $searchText, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%';
+        $params = [$prefix];
+        $fieldConditions = [];
+        foreach ($nameFields as $field) {
+            $conditions = ["lower({$field}) LIKE $1 ESCAPE E'\\\\'"];
+            foreach (array_slice($tokens, 1) as $token) {
+                $params[] = $token;
+                $conditions[] = 'strpos(lower(' . $field . '), $' . count($params) . ') > 0';
+            }
+            $fieldConditions[] = '(' . implode(' AND ', $conditions) . ')';
+        }
+        $prefixConditions = implode(' OR ', $fieldConditions);
+        $params[] = $limit;
+        $limitPlaceholder = '$' . count($params);
         $statusFilter = $makeStatusFilter($params);
         $stockFilter = $makeStockFilter($params);
-        $prefixConditions = implode(' OR ', array_map(
-            static fn (string $field): string => "lower({$field}) LIKE $1 ESCAPE E'\\\\'",
-            $nameFields
-        ));
-        $limitPlaceholder = '$2';
 
         $result = db_query_params(
             'sam_products.search_name',

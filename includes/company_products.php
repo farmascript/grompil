@@ -169,15 +169,26 @@ function grompil_xt_prod_dispensing_search(
     $cnkQuery = preg_match('/^[0-9 .-]+$/', $query) === 1
         ? (preg_replace('/[ .-]/', '', $query) ?? '')
         : '';
-    $prefix = function_exists('mb_strtolower')
+    $searchText = function_exists('mb_strtolower')
         ? mb_strtolower($query, 'UTF-8')
         : strtolower($query);
-    $prefix = strtr($prefix, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%';
+    $tokens = preg_split('/\s+/u', $searchText, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    $prefix = strtr($tokens[0] ?? $searchText, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%';
     $params = [$cnkQuery !== '' ? $cnkQuery : $prefix];
-    $catalogPredicate = $cnkQuery !== ''
-        ? 'product.cnk = $1'
-        : "(lower(product.description_nl) LIKE $1 ESCAPE E'\\\\'
-            OR lower(product.description_fr) LIKE $1 ESCAPE E'\\\\')";
+    if ($cnkQuery !== '') {
+        $catalogPredicate = 'product.cnk = $1';
+    } else {
+        $nameConditions = [];
+        foreach (['description_nl', 'description_fr'] as $field) {
+            $conditions = ["lower(product.{$field}) LIKE $1 ESCAPE E'\\\\'"];
+            foreach (array_slice($tokens, 1) as $token) {
+                $params[] = $token;
+                $conditions[] = 'strpos(lower(product.' . $field . '), $' . count($params) . ') > 0';
+            }
+            $nameConditions[] = '(' . implode(' AND ', $conditions) . ')';
+        }
+        $catalogPredicate = '(' . implode(' OR ', $nameConditions) . ')';
+    }
     $stockCteSql = '';
     $stockJoinSql = '';
     if ($nonZeroStockOnly && $companyId !== null && $companyId > 0) {

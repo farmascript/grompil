@@ -169,10 +169,11 @@ limits the response and the number of result rows rendered in the browser; it
 is a practical payload and interface limit, not a PostgreSQL restriction. The
 total match count is still calculated for the “shown of total” message.
 
-Numeric input is an exact CNK lookup. Text input matches only prefixes of the
-Dutch/French product or package names; text searches shorter than three
-characters return no matches. Substring, abbreviation, and typo-tolerant
-matching are deliberately omitted so the database can use compact B-tree
+Numeric input is an exact CNK lookup. For text input, the first word must begin
+the Dutch/French product or package name; any following words act as extra
+filters within that same name. Text searches shorter than three characters
+return no matches. Substring search on the first word, abbreviation guesses,
+and typo-tolerant matching are omitted so the database can use compact B-tree
 prefix indexes without optional extensions. A CNK may map to more than one SAM
 registration, so a CNK lookup can return multiple rows.
 
