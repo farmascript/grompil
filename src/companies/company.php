@@ -89,6 +89,80 @@ if (!$custom && $language !== $company['default_language']) {
 }
 $title = $custom && trim((string) $custom['title']) !== '' ? (string) $custom['title'] : str_replace('@company@', (string) $company['name'], $content[0]);
 $bodyText = $custom ? (string) $custom['body'] : str_replace('@company@', (string) $company['name'], $content[1]);
+$publicAddressHtml = '';
+$publicContactsHtml = '';
+if ($page === 'contact') {
+try {
+    $addressResult = db_query_params(
+        'company_site.public_head_office',
+        "SELECT street, house_number, box_number, postal_code, city, country_code
+         FROM dt_company_locations
+         WHERE company_id = $1 AND address_type_key = 'headquarters'
+           AND is_primary AND is_public AND is_active
+         LIMIT 1",
+        [(int) $company['id']]
+    );
+    $address = $addressResult ? pg_fetch_assoc($addressResult) : false;
+    if ($address) {
+        $streetLine = trim((string) $address['street'] . ' ' . (string) $address['house_number']);
+        if (trim((string) $address['box_number']) !== '') {
+            $boxLabels = ['NL' => 'bus', 'FR' => 'boîte', 'EN' => 'box', 'DE' => 'Postfach'];
+            $streetLine .= ' ' . $boxLabels[$language] . ' ' . trim((string) $address['box_number']);
+        }
+        $cityLine = trim((string) $address['postal_code'] . ' ' . (string) $address['city']);
+        $countryCode = strtoupper((string) $address['country_code']);
+        if ($countryCode !== '' && $countryCode !== 'BE') {
+            $cityLine .= ' · ' . $countryCode;
+        }
+        $addressLines = array_filter([$streetLine, $cityLine], static fn (string $line): bool => $line !== '');
+        if ($addressLines !== []) {
+            $addressLabels = ['NL' => 'Adres', 'FR' => 'Adresse', 'EN' => 'Address', 'DE' => 'Adresse'];
+            $publicAddressHtml = '<div class="kern-contact-row"><span class="kern-contact-label">'
+                . e($addressLabels[$language]) . '</span><strong>'
+                . implode('<br>', array_map('e', $addressLines)) . '</strong></div>';
+        }
+    }
+    $contactResult = db_query_params(
+        'company_site.public_contacts',
+        'SELECT contact_type_key, contact_value, label FROM dt_company_contacts
+         WHERE company_id = $1 AND is_active AND is_public
+         ORDER BY sort_order, is_primary DESC, id',
+        [(int) $company['id']]
+    );
+    $contactTypeLabels = [
+        'NL' => ['email' => 'E-mail', 'facebook' => 'Facebook', 'fax' => 'Fax', 'linkedin' => 'LinkedIn', 'mobile' => 'Gsm', 'other' => 'Contact', 'phone' => 'Telefoon', 'website' => 'Website', 'whatsapp' => 'WhatsApp'],
+        'FR' => ['email' => 'E-mail', 'facebook' => 'Facebook', 'fax' => 'Fax', 'linkedin' => 'LinkedIn', 'mobile' => 'GSM', 'other' => 'Contact', 'phone' => 'Téléphone', 'website' => 'Site web', 'whatsapp' => 'WhatsApp'],
+        'EN' => ['email' => 'Email', 'facebook' => 'Facebook', 'fax' => 'Fax', 'linkedin' => 'LinkedIn', 'mobile' => 'Mobile', 'other' => 'Contact', 'phone' => 'Phone', 'website' => 'Website', 'whatsapp' => 'WhatsApp'],
+        'DE' => ['email' => 'E-Mail', 'facebook' => 'Facebook', 'fax' => 'Fax', 'linkedin' => 'LinkedIn', 'mobile' => 'Mobil', 'other' => 'Kontakt', 'phone' => 'Telefon', 'website' => 'Website', 'whatsapp' => 'WhatsApp'],
+    ];
+    while ($contactResult && $contact = pg_fetch_assoc($contactResult)) {
+        $type = (string) $contact['contact_type_key'];
+        $value = trim((string) $contact['contact_value']);
+        if ($value === '') {
+            continue;
+        }
+        $href = match ($type) {
+            'email' => 'mailto:' . $value,
+            'phone', 'mobile' => 'tel:' . (preg_replace('/[^0-9+]/', '', $value) ?? ''),
+            'website' => preg_match('/^https?:\/\//i', $value) === 1 ? $value : 'https://' . $value,
+            default => '',
+        };
+        $displayValue = $type === 'website' ? preg_replace('/^https?:\/\//i', '', $value) : $value;
+        $label = trim((string) $contact['label']);
+        if ($label === '') {
+            $label = $contactTypeLabels[$language][$type] ?? $contactTypeLabels[$language]['other'];
+        }
+        $valueHtml = $href !== ''
+            ? '<a href="' . e($href) . '"' . ($type === 'website' ? ' target="_blank" rel="noopener noreferrer"' : '') . '>' . e((string) $displayValue) . '</a>'
+            : e((string) $displayValue);
+        $publicContactsHtml .= '<div class="kern-contact-row"><span class="kern-contact-label">' . e($label)
+            . '</span><strong>' . $valueHtml . '</strong></div>';
+    }
+} catch (GrompilDatabaseQueryException) {
+    $publicAddressHtml = '';
+    $publicContactsHtml = '';
+}
+}
 $navLabels = [
     'home' => ['NL' => 'Home', 'FR' => 'Accueil', 'EN' => 'Home', 'DE' => 'Startseite'],
     'services' => ['NL' => 'Diensten', 'FR' => 'Services', 'EN' => 'Services', 'DE' => 'Dienste'],
@@ -134,7 +208,40 @@ $accountLinks = $identityHtml . $accountLinks;
 $pageContent = fn_templateRenderPath(fn_companySitePageTemplatePath($company, $page), [
     'company_name' => (string) $company['name'],
     'page_title' => $title,
+    'company_slug' => $slug,
     '_page_body_html' => nl2br(e($bodyText)),
+    '_public_address_html' => $publicAddressHtml,
+    '_public_contacts_html' => $publicContactsHtml,
+    '_no_public_contact_html' => $publicAddressHtml === '' && $publicContactsHtml === ''
+        ? '<p class="kern-contact-empty">' . e([
+            'NL' => 'De contactgegevens zijn nog niet gepubliceerd.',
+            'FR' => 'Les coordonnées ne sont pas encore publiées.',
+            'EN' => 'Contact details have not been published yet.',
+            'DE' => 'Die Kontaktdaten wurden noch nicht veröffentlicht.',
+        ][$language]) . '</p>'
+        : '',
+    '_services_link_label' => [
+        'NL' => 'Bekijk onze diensten', 'FR' => 'Découvrir nos services',
+        'EN' => 'Explore our services', 'DE' => 'Unsere Dienstleistungen',
+    ][$language],
+    '_contact_link_label' => [
+        'NL' => 'Contact en adres', 'FR' => 'Contact et adresse',
+        'EN' => 'Contact and address', 'DE' => 'Kontakt und Adresse',
+    ][$language],
+    '_sign_label' => [
+        'NL' => 'Apotheek · live', 'FR' => 'Pharmacie · en direct',
+        'EN' => 'Pharmacy · live', 'DE' => 'Apotheke · live',
+    ][$language],
+    '_sign_accessible_label' => [
+        'NL' => 'Apothekerskruis met actuele datum en tijd', 'FR' => 'Croix de pharmacie avec la date et l’heure actuelles',
+        'EN' => 'Pharmacy cross showing the current date and time', 'DE' => 'Apothekenkreuz mit aktuellem Datum und aktueller Uhrzeit',
+    ][$language],
+    '_home_note' => [
+        'NL' => 'Persoonlijke zorg, dichtbij.', 'FR' => 'Des soins personnels, tout près.',
+        'EN' => 'Personal care, close to home.', 'DE' => 'Persönliche Betreuung ganz in der Nähe.',
+    ][$language],
+    '_menu_label' => ['NL' => 'Menu', 'FR' => 'Menu', 'EN' => 'Menu', 'DE' => 'Menü'][$language],
+    '_nav_label' => ['NL' => 'Navigatie', 'FR' => 'Navigation', 'EN' => 'Navigation', 'DE' => 'Navigation'][$language],
 ]);
 echo fn_templateRenderPath(fn_companySiteLayoutTemplatePath($company), [
     'html_language' => strtolower($language),

@@ -505,6 +505,7 @@ $arrSubst = array (
   'company_store_logo' => 'Logodatei',
   'company_store_media_help' => 'Legen Sie die Bilddateien im Medienordner dieses Unternehmens ab und geben Sie nur den Dateinamen ein.',
   'company_store_theme' => 'Thema',
+  'company_theme_kern' => 'Kern',
   'company_street' => 'Straße und Hausnummer',
   'close' => 'Schließen',
   'contact_type_email' => 'E-Mail',

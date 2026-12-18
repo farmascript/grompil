@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publieke apotheekwebsite — visuele richtingen</title>
+<style>
+  :root { color-scheme: light; font-family: Inter, "Segoe UI", Arial, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px; background: #e9edf0; color: #17212b; }
+  button { font: inherit; }
+  .workbench { width: min(1380px, 100%); margin: 0 auto; }
+  .workbench-head { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin: 0 auto 18px; }
+  .workbench h1 { margin: 0; font-size: clamp(22px, 3vw, 32px); letter-spacing: -.04em; }
+  .workbench p { margin: 6px 0 0; color: #61707c; font-size: 14px; }
+  .switches { display: flex; flex-wrap: wrap; gap: 8px; }
+  .switch { border: 1px solid #c7d0d6; border-radius: 999px; padding: 10px 14px; background: #fff; color: #23313d; cursor: pointer; font-size: 13px; }
+  .switch[aria-pressed="true"] { background: #17212b; color: #fff; border-color: #17212b; }
+  .browser { overflow: hidden; min-height: 790px; border: 1px solid #d5dce1; border-radius: 18px; background: #fff; box-shadow: 0 20px 70px #16233020; }
+  .browser-bar { height: 34px; display: flex; align-items: center; gap: 7px; padding: 0 14px; background: #f9fafb; border-bottom: 1px solid #e6eaed; }
+  .browser-dot { width: 8px; height: 8px; border-radius: 50%; background: #d3d9dd; }
+  .address { margin-left: 9px; color: #88939a; font-size: 11px; }
+  .site { min-height: 755px; --ink: #17212b; --muted: #65717a; --paper: #fff; --canvas: #f6f7f5; --line: #d9e0e2; --accent: #214be0; --accent-2: #d4fa57; --display: Inter, "Segoe UI", sans-serif; --radius: 4px; background: var(--canvas); color: var(--ink); transition: background .2s, color .2s; }
+  .site-header { min-height: 82px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 clamp(22px, 5vw, 72px); border-bottom: 1px solid var(--line); }
+  .brand { display: inline-flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; font-weight: 750; letter-spacing: -.025em; }
+  .brand-mark { display: grid; width: 38px; height: 38px; place-items: center; background: var(--accent); color: var(--canvas); font-size: 22px; font-weight: 500; }
+  .site-nav { display: flex; align-items: center; gap: 5px; }
+  .site-nav button { border: 0; border-radius: 999px; padding: 10px 14px; background: transparent; color: var(--muted); cursor: pointer; font-size: 13px; }
+  .site-nav button[aria-current="page"] { color: var(--ink); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
+  .lang { margin-left: 9px; color: var(--muted); font-size: 11px; letter-spacing: .12em; }
+  .page { display: none; }
+  .page.active { display: block; }
+  .content { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
+  .eyebrow { color: var(--accent); font-size: 11px; font-weight: 750; letter-spacing: .17em; text-transform: uppercase; }
+  h2, h3, p { margin-top: 0; }
+  .hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(280px, .9fr); align-items: center; gap: 54px; padding: 84px 0 72px; }
+  .hero h2 { max-width: 760px; margin: 16px 0 20px; font-family: var(--display); font-size: clamp(48px, 7vw, 92px); font-weight: 650; letter-spacing: -.075em; line-height: .96; }
+  .hero-copy { max-width: 490px; color: var(--muted); font-size: 17px; line-height: 1.7; }
+  .graphic { position: relative; display: grid; min-height: 330px; place-items: center; overflow: hidden; background: var(--accent); color: var(--canvas); }
+  .graphic-number { position: absolute; top: 16px; left: 20px; font-size: 11px; letter-spacing: .15em; }
+  .graphic-sun { width: 196px; height: 196px; display: grid; place-items: center; border: 1px solid currentColor; border-radius: 50%; font-size: 68px; font-weight: 300; line-height: 1; }
+  .graphic-sun::after { content: "+"; position: absolute; font-size: 105px; font-weight: 200; }
+  .graphic-orbit { position: absolute; width: 260px; height: 260px; border: 1px solid #ffffff79; border-radius: 50%; transform: rotate(-35deg) scaleX(.55); }
+  .graphic-tag { position: absolute; right: 18px; bottom: 18px; padding: 9px 11px; background: var(--accent-2); color: var(--ink); font-size: 10px; font-weight: 750; letter-spacing: .11em; text-transform: uppercase; }
+  .visual-slot { position: relative; min-height: 330px; }
+  .visual-slot > .graphic { height: 100%; }
+  .signage { display: none; position: relative; min-height: 360px; align-items: center; justify-items: center; overflow: hidden; }
+  [data-concept="kern"] .visual-slot > .graphic { display: none; }
+  [data-concept="kern"] .signage { display: grid; }
+  .sign-meta { position: absolute; top: 10px; right: 8px; color: #617365; font-size: 10px; font-weight: 700; letter-spacing: .16em; }
+  .cross-shape { position: relative; width: 286px; height: 286px; filter: drop-shadow(0 13px 15px #174c3225); }
+  .cross-vertical, .cross-horizontal { position: absolute; display: block; border: 5px solid #bdf2d2; background: linear-gradient(145deg, #38d981 0%, #18b865 52%, #0c9b53 100%); box-shadow: inset 0 0 0 2px #07944d; }
+  .cross-vertical { top: 0; left: 80px; width: 126px; height: 286px; border-radius: 21px; }
+  .cross-horizontal { top: 80px; left: 0; width: 286px; height: 126px; border-radius: 21px; }
+  .cross-highlight { position: absolute; z-index: 1; top: 11px; left: 91px; width: 104px; height: 22px; border-radius: 15px; background: #ffffff55; }
+  .cross-display { position: absolute; z-index: 3; left: 50%; top: 50%; width: 308px; height: 48px; display: flex; align-items: center; overflow: hidden; transform: translate(-50%, -50%); border: 3px solid #d6ffe5; border-radius: 5px; background: #073820; box-shadow: 0 0 0 2px #078748, inset 0 0 12px #0008; }
+  .ticker-track { display: flex; width: max-content; align-items: center; animation: pharmacy-ticker 19s linear infinite; }
+  .ticker-track span { flex: 0 0 auto; padding: 0 18px; color: #a7ff75; font-family: "Consolas", "Courier New", monospace; font-size: 17px; font-weight: 700; letter-spacing: .06em; text-shadow: 0 0 8px #8fff69a8; white-space: nowrap; }
+  @keyframes pharmacy-ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  .sign-note { position: absolute; bottom: 2px; color: #65756a; font-size: 11px; letter-spacing: .08em; }
+  .info-strip { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .info-item { padding: 22px 24px; border-right: 1px solid var(--line); }
+  .info-item:last-child { border: 0; }
+  .info-label { display: block; margin-bottom: 7px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+  .info-value { font-size: 14px; font-weight: 650; }
+  .section-intro { padding: 72px 0 45px; }
+  .section-intro h2 { max-width: 780px; margin: 12px 0; font-family: var(--display); font-size: clamp(42px, 6vw, 76px); letter-spacing: -.065em; line-height: 1; }
+  .section-copy { max-width: 690px; color: var(--muted); font-size: 17px; line-height: 1.75; }
+  .service-list { padding: 0 0 76px; }
+  .service-row { display: grid; grid-template-columns: 90px minmax(180px, .65fr) 1.35fr 24px; align-items: center; gap: 20px; min-height: 105px; border-top: 1px solid var(--line); }
+  .service-row:last-child { border-bottom: 1px solid var(--line); }
+  .service-n { color: var(--accent); font-family: var(--display); font-size: 21px; }
+  .service-row h3 { margin: 0; font-size: 18px; letter-spacing: -.025em; }
+  .service-row p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+  .arrow { color: var(--accent); font-size: 22px; }
+  .about-grid { display: grid; grid-template-columns: .8fr 1.2fr; gap: 8%; align-items: start; padding: 72px 0 90px; }
+  .about-stamp { min-height: 320px; display: grid; place-items: center; background: var(--accent-2); color: var(--ink); font-size: clamp(42px, 7vw, 84px); font-weight: 780; letter-spacing: -.09em; }
+  .about-text h2 { max-width: 650px; margin: 12px 0 24px; font-family: var(--display); font-size: clamp(43px, 5vw, 66px); letter-spacing: -.065em; line-height: 1; }
+  .about-text p { max-width: 630px; color: var(--muted); font-size: 17px; line-height: 1.8; }
+  .contact-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 8%; padding: 72px 0 90px; }
+  .contact-layout h2 { margin: 12px 0 20px; font-family: var(--display); font-size: clamp(48px, 6vw, 78px); letter-spacing: -.07em; line-height: .98; }
+  .contact-card { padding: 32px; border: 1px solid var(--line); background: var(--paper); }
+  .contact-line { padding: 17px 0; border-bottom: 1px solid var(--line); }
+  .contact-line:last-child { border: 0; }
+  .contact-line span { display: block; margin-bottom: 5px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+  .contact-line strong { font-size: 16px; }
+  .site-footer { display: flex; justify-content: space-between; gap: 20px; padding: 22px clamp(22px, 5vw, 72px); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  .site-footer b { color: var(--ink); }
+
+  /* Direction 02: dark, technical, high contrast */
+  [data-concept="signal"] { --ink: #eff8f6; --muted: #a4b7b6; --paper: #162c31; --canvas: #0c2025; --line: #2b4449; --accent: #b7f35c; --accent-2: #ff765e; --radius: 0; }
+  [data-concept="signal"] .site-header { border-bottom-color: var(--line); }
+  [data-concept="signal"] .brand-mark { color: #0c2025; }
+  [data-concept="signal"] .site-nav button[aria-current="page"] { box-shadow: inset 0 0 0 1px var(--line); }
+  [data-concept="signal"] .graphic { min-height: 390px; background: var(--paper); }
+  [data-concept="signal"] .graphic-sun { width: 240px; height: 240px; border: 0; background: var(--accent); color: #0c2025; font-size: 18px; font-weight: 800; letter-spacing: .1em; }
+  [data-concept="signal"] .graphic-sun::after { content: "✳"; font-size: 76px; font-weight: 300; }
+  [data-concept="signal"] .graphic-orbit { border-color: #b7f35c7c; }
+  [data-concept="signal"] .service-n { display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid var(--accent); border-radius: 50%; }
+  [data-concept="signal"] .about-stamp { background: var(--paper); color: var(--accent); }
+  [data-concept="signal"] .contact-card { background: var(--paper); }
+
+  /* Direction 03: warm editorial with sharp color blocks */
+  [data-concept="atelier"] { --ink: #222b24; --muted: #69756c; --paper: #fffdf8; --canvas: #f3efe4; --line: #d9d3c3; --accent: #b54835; --accent-2: #d8e3c1; --display: Georgia, "Times New Roman", serif; --radius: 0; }
+  [data-concept="atelier"] .site-header { min-height: 94px; border-bottom: 2px solid var(--ink); }
+  [data-concept="atelier"] .brand-mark { width: 43px; height: 43px; transform: rotate(45deg); }
+  [data-concept="atelier"] .brand-mark span { transform: rotate(-45deg); }
+  [data-concept="atelier"] .hero { gap: 7%; }
+  [data-concept="atelier"] .hero h2 { font-weight: 500; }
+  [data-concept="atelier"] .graphic { min-height: 355px; background: var(--accent-2); color: var(--ink); }
+  [data-concept="atelier"] .graphic-sun { width: 205px; height: 250px; border-radius: 49% 49% 10px 10px; background: var(--accent); color: #fff9ee; border: 0; }
+  [data-concept="atelier"] .graphic-sun::after { content: "✳"; font-size: 65px; }
+  [data-concept="atelier"] .graphic-orbit { width: 285px; height: 285px; border-color: #222b243d; transform: rotate(35deg) scaleX(.75); }
+  [data-concept="atelier"] .graphic-tag { background: var(--ink); color: #fffdf8; }
+  [data-concept="atelier"] .service-row { grid-template-columns: 80px minmax(190px, .75fr) 1.25fr 24px; }
+  [data-concept="atelier"] .service-n { font-style: italic; }
+  [data-concept="atelier"] .about-stamp { min-height: 350px; writing-mode: vertical-rl; }
+  [data-concept="atelier"] .contact-card { border: 2px solid var(--ink); box-shadow: 9px 9px 0 var(--accent-2); }
+
+  @media (max-width: 760px) {
+    body { padding: 14px; }
+    .workbench-head { display: block; }
+    .switches { margin-top: 14px; }
+    .browser { min-height: 0; }
+    .site { min-height: 700px; }
+    .site-header { align-items: flex-start; flex-direction: column; padding: 18px 20px; }
+    .site-nav { width: 100%; overflow-x: auto; }
+    .site-nav button { flex: 0 0 auto; padding: 9px 11px; }
+    .content { width: min(100% - 36px, 590px); }
+    .hero, .about-grid, .contact-layout { grid-template-columns: 1fr; gap: 28px; padding: 46px 0; }
+    .graphic { min-height: 230px !important; }
+    .signage { min-height: 300px; }
+    .cross-shape { transform: scale(.82); }
+    .graphic-sun { transform: scale(.78); }
+    .info-strip { grid-template-columns: 1fr; }
+    .info-item { border-right: 0; border-bottom: 1px solid var(--line); }
+    .info-item:last-child { border-bottom: 0; }
+    .service-row { grid-template-columns: 42px 1fr 20px; gap: 12px; padding: 17px 0; }
+    .service-row p { grid-column: 2; }
+    .service-row .arrow { grid-column: 3; grid-row: 1; }
+    .about-stamp { min-height: 180px; }
+    [data-concept="atelier"] .about-stamp { writing-mode: horizontal-tb; }
+    .site-footer { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+<main class="workbench">
+  <header class="workbench-head">
+    <div>
+      <h1>Publieke apotheekwebsite</h1>
+      <p>Drie grafische richtingen · dezelfde vier bestaande pagina’s</p>
+    </div>
+    <div class="switches" role="group" aria-label="Kies een visuele richting">
+      <button class="switch" type="button" data-pick-concept="kern" aria-pressed="true">01 · Kern</button>
+      <button class="switch" type="button" data-pick-concept="signal" aria-pressed="false">02 · Signaal</button>
+      <button class="switch" type="button" data-pick-concept="atelier" aria-pressed="false">03 · Atelier</button>
+    </div>
+  </header>
+
+  <div class="browser">
+    <div class="browser-bar"><i class="browser-dot"></i><i class="browser-dot"></i><i class="browser-dot"></i><span class="address">apotheek-voorbeeld.be</span></div>
+    <div class="site" data-concept="kern">
+      <header class="site-header">
+        <a class="brand" href="#" aria-label="Apotheek Helder Farma"><span class="brand-mark"><span>+</span></span><span>Apotheek Helder Farma</span></a>
+        <nav class="site-nav" aria-label="Hoofdnavigatie">
+          <button type="button" data-page="home" aria-current="page">Home</button>
+          <button type="button" data-page="services">Diensten</button>
+          <button type="button" data-page="about_us">Over ons</button>
+          <button type="button" data-page="contact">Contact</button>
+          <span class="lang">NL&nbsp;⌄</span>
+        </nav>
+      </header>
+
+      <main>
+        <section class="page active" data-view="home">
+          <div class="content hero">
+            <div>
+              <span class="eyebrow">Apotheek · persoonlijk advies</span>
+              <h2>Zorg, helder geregeld.</h2>
+              <p class="hero-copy">Welkom bij Apotheek Helder Farma. We staan klaar met deskundig advies en aandacht voor wat jij nodig hebt.</p>
+            </div>
+            <div class="visual-slot">
+              <div class="signage" aria-label="Groen apothekerskruis met actuele datum en tijd en een lichtkrant">
+                <span class="sign-meta">APOTHEEK · OPEN COMMUNICATIE</span>
+                <div class="cross-shape" aria-hidden="true"><i class="cross-vertical"></i><i class="cross-horizontal"></i><i class="cross-highlight"></i></div>
+                <div class="cross-display" aria-live="off"><div class="ticker-track"><span data-sign-message></span><span data-sign-message-copy aria-hidden="true"></span></div></div>
+                <span class="sign-note">ZICHTBAAR · HELDER · DICHTBIJ</span>
+              </div>
+              <div class="graphic" aria-label="Abstract grafisch kruis">
+                <span class="graphic-number">ZORG / 01</span><span class="graphic-orbit"></span><span class="graphic-sun"></span><span class="graphic-tag">Dichtbij · deskundig</span>
+              </div>
+            </div>
+          </div>
+          <div class="content info-strip">
+            <div class="info-item"><span class="info-label">Waarvoor kan je bij ons terecht?</span><span class="info-value">Advies en begeleiding</span></div>
+            <div class="info-item"><span class="info-label">Onze aanpak</span><span class="info-value">Persoonlijk en zorgvuldig</span></div>
+            <div class="info-item"><span class="info-label">Volgende stap</span><span class="info-value">Ontdek onze diensten&nbsp; ↗</span></div>
+          </div>
+        </section>
+
+        <section class="page" data-view="services">
+          <div class="content">
+            <div class="section-intro"><span class="eyebrow">Wat we doen</span><h2>Meer dan geneesmiddelen.</h2><p class="section-copy">Een heldere dienstenpagina maakt snel zichtbaar hoe de apotheek kan helpen. De inhoud blijft de bestaande eigen tekst; de vorm geeft die meer ritme en hiërarchie.</p></div>
+            <div class="service-list">
+              <article class="service-row"><span class="service-n">01</span><h3>Persoonlijk advies</h3><p>We nemen tijd om je vragen te beantwoorden en leggen je behandeling duidelijk uit.</p><span class="arrow">↗</span></article>
+              <article class="service-row"><span class="service-n">02</span><h3>Medicatiebegeleiding</h3><p>Ondersteuning bij correct en veilig gebruik van je geneesmiddelen.</p><span class="arrow">↗</span></article>
+              <article class="service-row"><span class="service-n">03</span><h3>Magistrale bereidingen</h3><p>Een bereiding op maat, met aandacht voor kwaliteit en jouw persoonlijke situatie.</p><span class="arrow">↗</span></article>
+            </div>
+          </div>
+        </section>
+
+        <section class="page" data-view="about_us">
+          <div class="content about-grid"><div class="about-stamp">HELDERE<br>ZORG</div><article class="about-text"><span class="eyebrow">De apotheek</span><h2>Een vertrouwd gezicht. Een helder antwoord.</h2><p>Apotheek Helder Farma is er voor zorg die dichtbij en begrijpelijk blijft. We luisteren, denken mee en helpen je met kennis van zaken.</p><p>Deze pagina geeft het verhaal van de apotheek ruimte zonder lange generieke blok tekst.</p></article></div>
+        </section>
+
+        <section class="page" data-view="contact">
+          <div class="content contact-layout"><div><span class="eyebrow">We helpen je graag</span><h2>Kom gerust<br>even binnen.</h2><p class="section-copy">Contactgegevens en openingsuren kunnen als gewone inhoud worden ingevuld en krijgen hier een duidelijke, scanbare presentatie.</p></div><div class="contact-card"><div class="contact-line"><span>Adres</span><strong>Voorbeeldstraat 12 · 2000 Antwerpen</strong></div><div class="contact-line"><span>Telefoon</span><strong>03 555 12 34</strong></div><div class="contact-line"><span>Openingsuren</span><strong>Ma–vr · 08:30–18:00</strong></div><div class="contact-line"><span>Mail</span><strong>info@helderfarma.be</strong></div></div></div>
+        </section>
+      </main>
+      <footer class="site-footer"><b>Apotheek Helder Farma</b><span>Persoonlijke zorg, dichtbij.</span><span>Publieke website · Grompil</span></footer>
+    </div>
+  </div>
+  <p style="margin:12px 2px 0;font-size:12px;color:#687681">Mockup met voorbeeldtekst. De pagina’s Home, Diensten, Over ons en Contact sluiten aan op de bestaande secties; de schakelaars bovenaan tonen drie stijlen.</p>
+</main>
+<script>
+  const site = document.querySelector('.site');
+  document.querySelectorAll('[data-pick-concept]').forEach((button) => {
+    button.addEventListener('click', () => {
+      site.dataset.concept = button.dataset.pickConcept;
+      document.querySelectorAll('[data-pick-concept]').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
+    });
+  });
+  document.querySelectorAll('[data-page]').forEach((button) => {
+    button.addEventListener('click', () => {
+      document.querySelectorAll('[data-page]').forEach((item) => item.removeAttribute('aria-current'));
+      button.setAttribute('aria-current', 'page');
+      document.querySelectorAll('[data-view]').forEach((view) => view.classList.toggle('active', view.dataset.view === button.dataset.page));
+    });
+  });
+  const dateFormatter = new Intl.DateTimeFormat('nl-BE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const timeFormatter = new Intl.DateTimeFormat('nl-BE', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  const updatePharmacySign = () => {
+    const now = new Date();
+    const message = `${dateFormatter.format(now)}  ·  ${timeFormatter.format(now)}  ·  HELDER FARMA  ·  `;
+    document.querySelectorAll('[data-sign-message], [data-sign-message-copy]').forEach((line) => { line.textContent = message; });
+  };
+  updatePharmacySign();
+  window.setInterval(updatePharmacySign, 1000);
+</script>
+</body>
+</html>

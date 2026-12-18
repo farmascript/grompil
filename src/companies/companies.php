@@ -110,7 +110,7 @@ $fields = [
     'wgs84_longitude' => grompil_address_coordinate($_POST['wgs84_longitude'] ?? '', -180, 180, 7) ?? '',
     'country_code' => strtoupper(trim((string) ($_POST['country_code'] ?? 'BE'))),
     'default_language' => strtoupper(trim((string) ($_POST['default_language'] ?? 'NL'))),
-    'store_theme' => trim((string) ($_POST['store_theme'] ?? 'default')),
+    'store_theme' => trim((string) ($_POST['store_theme'] ?? 'kern')),
     'store_logo_file' => trim((string) ($_POST['store_logo_file'] ?? '')),
     'store_hero_image_file' => trim((string) ($_POST['store_hero_image_file'] ?? '')),
 ];
@@ -286,7 +286,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $fields['default_language'] = 'NL';
                 $fields['enterprise_number_status'] = 'unknown';
                 $fields['vat_number_status'] = 'unknown';
-                $fields['store_theme'] = 'default';
+                $fields['store_theme'] = 'kern';
                 $fields['enterprise_number'] = '';
                 $fields['vat_number'] = '';
                 $publicEnabled = false;

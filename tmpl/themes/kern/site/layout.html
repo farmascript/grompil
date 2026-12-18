@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="@html_language@">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="description" content="@page_title@ · @company_name@">
+        <title>@page_title@ · @company_name@</title>
+        <link rel="icon" type="image/png" href="@_asset_base_href@media/gromPilLogo.png">
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+        <link rel="stylesheet" href="@_asset_base_href@assets/app.css?v=6">
+        <link rel="stylesheet" href="@_asset_base_href@assets/company-theme-kern.css?v=1">
+    </head>
+    <body class="company-site company-site-kern">
+        <header class="kern-header">
+            <div class="kern-container kern-header-inner">
+                <a class="kern-brand" href="index.php?c=@company_slug@">
+                    <span class="kern-brand-mark" aria-hidden="true"><span></span></span>
+                    <span>@company_name@</span>
+                </a>
+                <button class="kern-menu-toggle" type="button" aria-expanded="false" aria-controls="kern-navigation" aria-label="@_menu_label@">
+                    <span></span><span></span>
+                </button>
+                <nav class="kern-navigation" id="kern-navigation" aria-label="@_nav_label@">
+                    @_navigation_html@
+                    <span class="kern-account-links">@_account_links_html@</span>
+                    <span class="kern-language">@_language_selector_html@</span>
+                </nav>
+            </div>
+        </header>
+        <main>
+            @_page_content_html@
+        </main>
+        <footer class="kern-footer">
+            <div class="kern-container kern-footer-inner">
+                <strong>@company_name@</strong>
+                <span>Grompil</span>
+            </div>
+        </footer>
+        <script src="@_asset_base_href@assets/company-theme-kern.js?v=1"></script>
+        <script src="@_asset_base_href@assets/language-selector.js"></script>
+    </body>
+</html>

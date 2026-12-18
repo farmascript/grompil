@@ -353,12 +353,12 @@ function grompil_save_company_contact(int $companyId, string $typeKey, string $p
         $result = db_query_params(
             'contacts.save_company_contact',
             'INSERT INTO dt_company_contacts (
-                company_id, contact_type_key, purpose_key, contact_value, is_primary, is_active
-             ) VALUES ($1, $2, $3, $4, TRUE, TRUE)
+                company_id, contact_type_key, purpose_key, contact_value, is_primary, is_public, is_active
+             ) VALUES ($1, $2, $3, $4, TRUE, $5, TRUE)
              ON CONFLICT (company_id, contact_type_key, purpose_key) DO UPDATE
              SET contact_value = EXCLUDED.contact_value, is_primary = TRUE,
-                 is_active = TRUE, updated_at = now()',
-            [$companyId, $typeKey, $purposeKey, $value]
+                 is_public = EXCLUDED.is_public, is_active = TRUE, updated_at = now()',
+            [$companyId, $typeKey, $purposeKey, $value, $typeKey === 'phone' && $purposeKey === 'main' ? 'true' : 'false']
         );
     }
     return $result !== false;
