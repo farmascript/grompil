@@ -758,6 +758,13 @@ function fn_companyThemeTemplatePath(array $company, string $template): string
     }
 
     $companyId = (int) ($company['id'] ?? 0);
+    $companySlug = (string) ($company['slug'] ?? '');
+    if (preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $companySlug) === 1) {
+        $slugTemplate = $base . '/companies/by-slug/' . $companySlug . '/' . $template;
+        if (is_file($slugTemplate)) {
+            return $slugTemplate;
+        }
+    }
     if ($companyId > 0) {
         $companyTemplate = $base . '/companies/' . $companyId . '/' . $template;
         if (is_file($companyTemplate)) {

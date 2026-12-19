@@ -505,7 +505,6 @@ $arrSubst = array (
   'company_store_logo' => 'Logobestand',
   'company_store_media_help' => 'Plaats de afbeeldingsbestanden in de mediamap van dit bedrijf en vul alleen de bestandsnaam in.',
   'company_store_theme' => 'Thema',
-  'company_theme_kern' => 'Kern',
   'company_street' => 'Straat en nummer',
   'close' => 'Sluiten',
   'contact_type_email' => 'E-mail',
