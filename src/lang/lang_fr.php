@@ -539,6 +539,7 @@ $arrSubst = array (
   'company_translation_add' => 'Choisir une clé existante',
   'company_translation_add_button' => 'Ajouter la traduction',
   'company_translation_local_text' => 'Traduction locale',
+  'company_translation_original' => 'Texte général',
   'company_translation_deleted' => 'Traduction personnalisée supprimée ; le texte général est réutilisé.',
   'company_translation_invalid' => 'Choisissez un mot-clé existant et saisissez le texte souhaité.',
   'company_translation_publish_failed' => 'Échec de l’enregistrement ou de la publication du fichier de langue.',

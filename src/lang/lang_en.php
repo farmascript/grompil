@@ -539,6 +539,7 @@ $arrSubst = array (
   'company_translation_add' => 'Choose an existing key',
   'company_translation_add_button' => 'Add translation',
   'company_translation_local_text' => 'Local translation',
+  'company_translation_original' => 'General text',
   'company_translation_deleted' => 'Custom translation removed; the general text is used again.',
   'company_translation_invalid' => 'Choose an existing keyword and enter the desired text.',
   'company_translation_publish_failed' => 'Saving failed or the language file could not be published.',

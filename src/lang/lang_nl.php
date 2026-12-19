@@ -539,6 +539,7 @@ $arrSubst = array (
   'company_translation_add' => 'Kies een bestaande sleutel',
   'company_translation_add_button' => 'Vertaling toevoegen',
   'company_translation_local_text' => 'Lokale vertaling',
+  'company_translation_original' => 'Algemene tekst',
   'company_translation_deleted' => 'Eigen vertaling verwijderd; de algemene tekst wordt weer gebruikt.',
   'company_translation_invalid' => 'Gebruik een bestaand keyword en vul de gewenste tekst in.',
   'company_translation_publish_failed' => 'Opslaan lukte niet of het taalbestand kon niet worden gepubliceerd.',

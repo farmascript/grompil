@@ -19,6 +19,8 @@
 
 ## 19 december 2026
 
+- De algemene tekst bij een gekozen vertaalkey heeft nu de vertaalde labeltekst **Algemene tekst** en wordt groter in een badge getoond. De ontbrekende labelvertalingen zijn toegevoegd in NL, FR, EN en DE. Versie `0.18.338`.
+
 - Het scherm **Bedrijfsspecifieke vertalingen** heeft nu drie kaarten: een bestaande sleutel kiezen met de algemene tekst, de lokale vertaling invoeren en de bestaande lokale sleutels bekijken met acties om te wijzigen of te verwijderen. De potloodactie vult de sleutel en lokale tekst terug in de invoerkaart. Versie `0.18.337`.
 
 - Het scherm **Bedrijfsspecifieke vertalingen** leest en beheert de overrides nu rechtstreeks in `src/lang/companies/<company_id>/lang_<taal>.php`. De company-overridebestanden zijn de bron voor deze schermen en runtime; het scherm gebruikt hiervoor geen `ft_substitutions`-rijen. Versie `0.18.336`.
