@@ -4,15 +4,21 @@
 set -euo pipefail
 
 printf '\nBasismenu\n\n'
-PS3='Kies 1, 2 of 3: '
+printf '1) Voorbeeld 1\n2) Voorbeeld 2\n3) Afsluiten\n\n'
 
-select keuze in 'Voorbeeld 1' 'Voorbeeld 2' 'Afsluiten'; do
-    case "$REPLY" in
+while true; do
+    printf 'Kies 1, 2 of 3: '
+    if ! IFS= read -r -s -n 1 keuze; then
+        printf '\n'
+        break
+    fi
+    printf '%s\n' "$keuze"
+    case "$keuze" in
         1)
-            printf '\nJe koos: %s\n\n' "$keuze"
+            printf '\nJe koos: Voorbeeld 1\n\n'
             ;;
         2)
-            printf '\nJe koos: %s\n\n' "$keuze"
+            printf '\nJe koos: Voorbeeld 2\n\n'
             ;;
         3)
             break
