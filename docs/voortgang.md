@@ -19,6 +19,8 @@
 
 ## 18 december 2026
 
+- De globale vertaling van `dispense_stock` is nu **Bestelrol** in het Nederlandse taalbestand en in de databaseschema-seed. Een idempotente migratie vult of corrigeert dezelfde vier globale vertaalrijen op bestaande databases. Na wijziging van `ft_substitutions` moeten de gepubliceerde PHP-taalbestanden opnieuw worden gegenereerd. Versie `0.18.335`.
+
 - De visuele pagina’s **Kern** van Helder Farma staan als sjabloonoverschrijvingen onder `tmpl/companies/4`, gekoppeld aan het vaste bedrijfs-ID in plaats van de wijzigbare slug. Bedrijfssjablonen worden voortaan uitsluitend op ID gevonden. De bestaande sobere `default`-templates zijn de systeemstandaard; nieuwe bedrijven starten met `default`. Versie `0.18.334`.
 
 - De pagina **Over ons** volgt nu de Kern-mockup met een kleurvlak en grote kop naast elkaar; voor Helder Farma staat **HELDERE ZORG** in het vlak, voor nieuwe bedrijven een vertaalde algemene zorgboodschap. Het scrolltempo van het digitale kruis is verhoogd van 22 naar 10 seconden per lus; bij voorkeur voor minder beweging is dat 15 seconden. Versie `0.18.332`.
