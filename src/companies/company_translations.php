@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Sun 2026-10-18 20:35:50
- * @date_mut: Sat 2026-11-28 15:32:43
+ * @date_mut: Sat 2026-12-19
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -32,6 +32,8 @@ if (!in_array($language, $languages, true)) {
 }
 $messageKey = '';
 $messageType = 'info';
+$companyId = (int) $company['id'];
+$overrides = fn_readCompanyLanguageOverrides($companyId, $language);
 $sourceTranslations = fn_translationSeed($language);
 $knownKeys = array_keys($sourceTranslations);
 sort($knownKeys, SORT_STRING);
@@ -58,19 +60,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             || trim((string) $value) === '') {
             $messageKey = 'company_translation_invalid';
         } else {
-            try {
-                $result = db_query_params(
-                    'company_translations.add',
-                    'INSERT INTO ft_substitutions (company_id, "key", "value", code)
-                     VALUES ($1, $2, $3, $4)
-                     ON CONFLICT (company_id, "key", code) DO UPDATE
-                     SET "value" = EXCLUDED."value", updated_at = now()',
-                    [(int) $company['id'], $key, (string) $value, $language]
-                );
-            } catch (GrompilDatabaseQueryException) {
-                $result = false;
-            }
-            $ok = (bool) $result && fn_exportCompanyLanguageFile((int) $company['id'], $language);
+            $overrides[$key] = (string) $value;
+            $ok = fn_publishCompanyLanguageOverrides($companyId, $language, $overrides);
             $messageKey = $ok ? 'company_translation_saved' : 'company_translation_publish_failed';
         }
     } elseif ($action === 'save') {
@@ -78,62 +69,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($deleteKey !== '' && !preg_match('/^[a-zA-Z0-9_.-]{1,120}$/', $deleteKey)) {
             $messageKey = 'company_translation_invalid';
         } elseif ($deleteKey !== '') {
-            try {
-                $result = db_query_params(
-                    'company_translations.delete',
-                    'DELETE FROM ft_substitutions WHERE company_id = $1 AND "key" = $2 AND code = $3',
-                    [(int) $company['id'], $deleteKey, $language]
-                );
-            } catch (GrompilDatabaseQueryException) {
-                $result = false;
+            if (!array_key_exists($deleteKey, $overrides)) {
+                $messageKey = 'company_translation_invalid';
+            } else {
+                unset($overrides[$deleteKey]);
+                $ok = fn_publishCompanyLanguageOverrides($companyId, $language, $overrides);
+                $messageKey = $ok ? 'company_translation_deleted' : 'company_translation_publish_failed';
             }
-            $ok = (bool) $result && fn_exportCompanyLanguageFile((int) $company['id'], $language);
-            $messageKey = $ok ? 'company_translation_deleted' : 'company_translation_publish_failed';
         } else {
-            try {
-                $transaction = (bool) db_query_params('company_translations.save.begin', 'BEGIN');
-            } catch (GrompilDatabaseQueryException) {
-                $transaction = false;
-            }
-            $ok = $transaction;
-            foreach ((array) ($_POST['translations'] ?? []) as $key => $value) {
+            $submittedTranslations = (array) ($_POST['translations'] ?? []);
+            $ok = true;
+            foreach ($submittedTranslations as $key => $value) {
                 $key = (string) $key;
-                if (!preg_match('/^[a-zA-Z0-9_.-]{1,120}$/', $key) || !is_scalar($value)) {
+                if (!array_key_exists($key, $overrides)
+                    || !preg_match('/^[a-zA-Z0-9_.-]{1,120}$/', $key)
+                    || !is_scalar($value)) {
                     $ok = false;
                     break;
                 }
-                try {
-                    $result = db_query_params(
-                        'company_translations.save_value',
-                        'UPDATE ft_substitutions SET "value" = $1, updated_at = now()
-                         WHERE company_id = $2 AND "key" = $3 AND code = $4',
-                        [(string) $value, (int) $company['id'], $key, $language]
-                    );
-                } catch (GrompilDatabaseQueryException) {
-                    $result = false;
-                }
-                if (!$result) {
-                    $ok = false;
-                    break;
-                }
+                $overrides[$key] = (string) $value;
             }
-            $committed = false;
             if ($ok) {
-                try {
-                    db_query_params('company_translations.save.commit', 'COMMIT');
-                    $committed = true;
-                } catch (GrompilDatabaseQueryException) {
-                    $ok = false;
-                }
-            }
-            if ($committed) {
-                $ok = fn_exportCompanyLanguageFile((int) $company['id'], $language);
-            } elseif ($transaction) {
-                try {
-                    db_query_params('company_translations.save.rollback', 'ROLLBACK');
-                } catch (GrompilDatabaseQueryException) {
-                    // The helper already logged the rollback failure.
-                }
+                $ok = fn_publishCompanyLanguageOverrides($companyId, $language, $overrides);
             }
             $messageKey = $ok ? 'company_translation_saved' : 'company_translation_publish_failed';
         }
@@ -145,21 +102,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-try {
-    $result = db_query_params(
-        'company_translations.list',
-        'SELECT "key", "value" FROM ft_substitutions
-         WHERE company_id = $1 AND code = $2 ORDER BY "key"',
-        [(int) $company['id'], $language]
-    );
-} catch (GrompilDatabaseQueryException) {
-    $result = false;
-}
 $rows = '';
-while ($result && $row = pg_fetch_assoc($result)) {
+ksort($overrides, SORT_STRING);
+foreach ($overrides as $key => $value) {
     $rows .= fn_templateRender('company_translations_row.html', [
-        'translation_key' => (string) $row['key'],
-        'translation_value' => (string) $row['value'],
+        'translation_key' => (string) $key,
+        'translation_value' => (string) $value,
     ]);
 }
 $languageSelect = '<select id="company-translations-language" name="language" class="form-select form-select-sm w-auto" aria-label="'

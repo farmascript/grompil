@@ -19,6 +19,8 @@
 
 ## 18 december 2026
 
+- Het scherm **Bedrijfsspecifieke vertalingen** leest en beheert de overrides nu rechtstreeks in `src/lang/companies/<company_id>/lang_<taal>.php`. De company-overridebestanden zijn de bron voor deze schermen en runtime; het scherm gebruikt hiervoor geen `ft_substitutions`-rijen. Versie `0.18.336`.
+
 - De globale vertaling van `dispense_stock` is nu **Bestelrol** in het Nederlandse taalbestand en in de databaseschema-seed. Een idempotente migratie vult of corrigeert dezelfde vier globale vertaalrijen op bestaande databases. Na wijziging van `ft_substitutions` moeten de gepubliceerde PHP-taalbestanden opnieuw worden gegenereerd. Versie `0.18.335`.
 
 - De visuele pagina’s **Kern** van Helder Farma staan als sjabloonoverschrijvingen onder `tmpl/companies/4`, gekoppeld aan het vaste bedrijfs-ID in plaats van de wijzigbare slug. Bedrijfssjablonen worden voortaan uitsluitend op ID gevonden. De bestaande sobere `default`-templates zijn de systeemstandaard; nieuwe bedrijven starten met `default`. Versie `0.18.334`.

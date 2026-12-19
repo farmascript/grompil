@@ -7,7 +7,7 @@ Deze handleiding beschrijft hoe vertaalteksten in Grompil worden toegevoegd, beh
 - `src/lang/lang_nl.php`, `lang_fr.php`, `lang_en.php` en `lang_de.php` bevatten de bronwaarden en de standaardvertalingen als PHP-array `$arrSubst`. De bestanden leggen ook vast welke vertaalkeys bestaan.
 - `ft_substitutions` is de databasebron voor algemeen vertaalbeheer. Algemene vertalingen hebben `company_id = 0`; iedere rij bevat een sleutel, taalcode en tekst.
 - `translations.php` is de beheerpagina voor algemene vertalingen. Je wijzigt teksten daar en publiceert ze als PHP-taalbestanden.
-- `src/lang/companies/<company_id>/lang_<taal>.php` bevat gepubliceerde company-specifieke overschrijvingen. Die worden beheerd via `company_translations.php`.
+- `src/lang/companies/<company_id>/lang_<taal>.php` bevat company-specifieke overschrijvingen en is voor die overschrijvingen de bron die tijdens runtime wordt geladen. Companybeheerders beheren dit bestand rechtstreeks via `company_translations.php`; company-specifieke overrides worden niet uit `ft_substitutions` gelezen.
 
 De PHP-taalbestanden zijn de runtimebestanden die de app inleest. In de standaardopstelling staan bron- en gepubliceerde bestanden allebei in `src/lang/`; in een installatie met `GROMPIL_LANGUAGE_DIR` staan de gepubliceerde bestanden apart. Voor algemeen beheer bewaart de database de vertalingen waarop de beheerpagina en export werken.
 
@@ -45,7 +45,7 @@ Voer bij de CLI-werkwijze eerst `php scripts/translations_1_import.php` uit om o
 
 ## Company-specifieke teksten
 
-Een company-override hoort alleen thuis in `company_translations.php` wanneer dat bedrijf bewust een afwijkende tekst nodig heeft. De key moet al als algemene key bestaan. De override wordt opgeslagen met het company-id en gepubliceerd naar de map voor dat bedrijf. Zonder override gebruikt de pagina de algemene vertaling.
+Een company-override hoort alleen thuis in `company_translations.php` wanneer dat bedrijf bewust een afwijkende tekst nodig heeft. De key moet al als algemene key bestaan. De override wordt rechtstreeks opgeslagen in het taalbestand van dat bedrijf. Zonder override gebruikt de pagina de algemene vertaling.
 
 ## Welke code gebruik je?
 

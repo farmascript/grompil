@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-10-14 21:01:27
- * @date_mut: Wed 2026-12-09
+ * @date_mut: Sat 2026-12-19
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -254,30 +254,42 @@ function fn_exportLanguageFile(string $language): bool
 }
 
 /**
- * Export translations for a company and language.
+ * Read the company-specific overrides that are active at runtime.
  *
  * @param int $companyId The company database ID.
  * @param string $language The language code.
+ * @return array
+ */
+function fn_readCompanyLanguageOverrides(int $companyId, string $language): array
+{
+    $target = fn_companyLanguageFilePath($companyId, $language);
+    if (!is_file($target)) {
+        return [];
+    }
+    $arrSubst = [];
+    require $target;
+    if (!is_array($arrSubst)) {
+        return [];
+    }
+    return array_filter(
+        $arrSubst,
+        static fn ($value, $key): bool => $key !== 'html_language'
+            && preg_match('/^[a-zA-Z0-9_.-]{1,120}$/', (string) $key) === 1
+            && is_scalar($value),
+        ARRAY_FILTER_USE_BOTH
+    );
+}
+
+/**
+ * Publish company-specific overrides to their runtime language file.
+ *
+ * @param int $companyId The company database ID.
+ * @param string $language The language code.
+ * @param array $translations The override values.
  * @return bool
  */
-function fn_exportCompanyLanguageFile(int $companyId, string $language): bool
+function fn_publishCompanyLanguageOverrides(int $companyId, string $language, array $translations): bool
 {
-    try {
-        $result = db_query_params(
-            'translations.export_company',
-            'SELECT "key", "value" FROM ft_substitutions WHERE company_id = $1 AND code = $2 ORDER BY "key"',
-            [$companyId, strtoupper($language)]
-        );
-    } catch (GrompilDatabaseQueryException) {
-        return false;
-    }
-    if (!$result) {
-        return false;
-    }
-    $translations = [];
-    while ($row = pg_fetch_assoc($result)) {
-        $translations[$row['key']] = $row['value'];
-    }
     $target = fn_companyLanguageFilePath($companyId, $language);
     $directory = dirname($target);
     if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
