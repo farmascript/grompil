@@ -17,9 +17,13 @@
 
 # Voortgang Grompil
 
-## 18 december 2026
+## 19 december 2026
+
+- Het scherm **Bedrijfsspecifieke vertalingen** heeft nu drie kaarten: een bestaande sleutel kiezen met de algemene tekst, de lokale vertaling invoeren en de bestaande lokale sleutels bekijken met acties om te wijzigen of te verwijderen. De potloodactie vult de sleutel en lokale tekst terug in de invoerkaart. Versie `0.18.337`.
 
 - Het scherm **Bedrijfsspecifieke vertalingen** leest en beheert de overrides nu rechtstreeks in `src/lang/companies/<company_id>/lang_<taal>.php`. De company-overridebestanden zijn de bron voor deze schermen en runtime; het scherm gebruikt hiervoor geen `ft_substitutions`-rijen. Versie `0.18.336`.
+
+## 18 december 2026
 
 - De globale vertaling van `dispense_stock` is nu **Bestelrol** in het Nederlandse taalbestand en in de databaseschema-seed. Een idempotente migratie vult of corrigeert dezelfde vier globale vertaalrijen op bestaande databases. Na wijziging van `ft_substitutions` moeten de gepubliceerde PHP-taalbestanden opnieuw worden gegenereerd. Versie `0.18.335`.
 

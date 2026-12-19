@@ -34,20 +34,25 @@ $messageKey = '';
 $messageType = 'info';
 $companyId = (int) $company['id'];
 $overrides = fn_readCompanyLanguageOverrides($companyId, $language);
+$selectedKey = trim((string) ($_POST['translation_key'] ?? ''));
+$selectedValue = (string) ($_POST['translation_value'] ?? '');
 $sourceTranslations = fn_translationSeed($language);
 $knownKeys = array_keys($sourceTranslations);
 sort($knownKeys, SORT_STRING);
 $keywordOptions = '';
 foreach ($knownKeys as $key) {
     if ($key !== 'html_language') {
+        $hasOverride = array_key_exists($key, $overrides);
         $keywordOptions .= '<option value="' . e((string) $key) . '" data-original="'
-            . e((string) ($sourceTranslations[$key] ?? '')) . '"></option>';
+            . e((string) ($sourceTranslations[$key] ?? '')) . '" data-has-override="'
+            . ($hasOverride ? '1' : '0') . '" data-local-value="'
+            . e($hasOverride ? (string) $overrides[$key] : '') . '"></option>';
     }
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
-    $action = (string) ($_POST['action'] ?? 'save');
+    $action = (string) ($_POST['action'] ?? '');
     $ok = false;
     if ($action === 'add') {
         $key = trim((string) ($_POST['translation_key'] ?? ''));
@@ -64,7 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $ok = fn_publishCompanyLanguageOverrides($companyId, $language, $overrides);
             $messageKey = $ok ? 'company_translation_saved' : 'company_translation_publish_failed';
         }
-    } elseif ($action === 'save') {
+    } elseif ($action === 'delete') {
         $deleteKey = trim((string) ($_POST['delete_key'] ?? ''));
         if ($deleteKey !== '' && !preg_match('/^[a-zA-Z0-9_.-]{1,120}$/', $deleteKey)) {
             $messageKey = 'company_translation_invalid';
@@ -76,23 +81,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $ok = fn_publishCompanyLanguageOverrides($companyId, $language, $overrides);
                 $messageKey = $ok ? 'company_translation_deleted' : 'company_translation_publish_failed';
             }
-        } else {
-            $submittedTranslations = (array) ($_POST['translations'] ?? []);
-            $ok = true;
-            foreach ($submittedTranslations as $key => $value) {
-                $key = (string) $key;
-                if (!array_key_exists($key, $overrides)
-                    || !preg_match('/^[a-zA-Z0-9_.-]{1,120}$/', $key)
-                    || !is_scalar($value)) {
-                    $ok = false;
-                    break;
-                }
-                $overrides[$key] = (string) $value;
-            }
-            if ($ok) {
-                $ok = fn_publishCompanyLanguageOverrides($companyId, $language, $overrides);
-            }
-            $messageKey = $ok ? 'company_translation_saved' : 'company_translation_publish_failed';
         }
     }
     if (in_array($messageKey, ['company_translation_invalid', 'company_translation_publish_failed'], true)) {
@@ -108,6 +96,10 @@ foreach ($overrides as $key => $value) {
     $rows .= fn_templateRender('company_translations_row.html', [
         'translation_key' => (string) $key,
         'translation_value' => (string) $value,
+        'edit' => fn_t('edit'),
+        'delete' => fn_t('delete'),
+        '_csrf_field_html' => csrf_field(),
+        'language' => $language,
     ]);
 }
 $languageSelect = '<select id="company-translations-language" name="language" class="form-select form-select-sm w-auto" aria-label="'
@@ -125,7 +117,12 @@ echo fn_templateRender('company_translations.html', [
     '_message_html' => $message,
     '_language_select_html' => $languageSelect,
     '_keyword_options_html' => $keywordOptions,
+    'company_translation_local_text' => fn_t('company_translation_local_text'),
+    'company_translation_add_button' => fn_t('company_translation_add_button'),
+    'company_translation_update_button' => fn_t('edit'),
     'original_content_label' => fn_t('company_translation_original'),
+    'translation_key' => $selectedKey,
+    'translation_value' => $selectedValue,
     '_override_rows_html' => $rows !== ''
         ? $rows
         : '<tr><td colspan="3" class="text-secondary">' . e(fn_t('company_translations_empty')) . '</td></tr>',

@@ -17,105 +17,105 @@
         @company_translation_add@
     </div>
     <div class="card-body">
-        <form method="post" action="company_translations.php?language=@language@" class="row g-3 align-items-end">
-            @_csrf_field_html@
-            <input id=field-865321 type="hidden" name="language" value="@language@">
-            <input id=field-724910 type="hidden" name="action" value="add">
-            <div class="col-md-4">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-6">
                 <label class="form-label" for="translation-key">
                     @translations_key_label@
                 </label>
-                <input class="form-control" id="translation-key" name="translation_key" list="translation-key-options" maxlength="120" pattern="[a-zA-Z0-9_.-]+" required>
+                <input class="form-control" id="translation-key" value="@translation_key@" list="translation-key-options" maxlength="120" autocomplete="off">
                 <datalist id="translation-key-options">@_keyword_options_html@</datalist>
             </div>
-            <div class="col-md-6">
-                <label class="form-label" for="translation-value">
-                    @translations_text_label@
-                </label>
-                <input class="form-control" id="translation-value" name="translation_value" required>
-                <div class="form-text mt-2" id="translation-original" aria-live="polite">
+            <div class="col-12 col-md-6">
+                <div class="form-text" id="translation-original" aria-live="polite">
                     <strong>@original_content_label@:</strong>
                     <span>—</span>
                 </div>
             </div>
-            <div class="col-md-2">
-                <button class="btn btn-primary w-100" type="submit">
+        </div>
+    </div>
+</div>
+<div class="card shadow-sm mb-4">
+    <div class="card-header">
+        @company_translation_local_text@
+    </div>
+    <div class="card-body">
+        <form method="post" action="company_translations.php?language=@language@" class="row g-3 align-items-end" id="company-translation-form">
+            @_csrf_field_html@
+            <input id=field-865321 type="hidden" name="language" value="@language@">
+            <input id=field-724910 type="hidden" name="action" value="add">
+            <input id="translation-key-value" type="hidden" name="translation_key" value="@translation_key@">
+            <div class="col-12">
+                <label class="form-label" for="translation-value">
+                    @company_translation_local_text@
+                </label>
+                <textarea class="form-control" id="translation-value" name="translation_value" rows="2" required>@translation_value@</textarea>
+            </div>
+            <div class="col-12 text-end">
+                <button class="btn btn-primary" id="translation-submit" type="submit" data-update-button-text="@company_translation_update_button@">
                     @company_translation_add_button@
                 </button>
             </div>
         </form>
     </div>
 </div>
-<form method="post" action="company_translations.php?language=@language@">
-    @_csrf_field_html@
-    <input id=field-531867 type="hidden" name="language" value="@language@">
-    <input id=field-574859 type="hidden" name="action" value="save">
-    <div class="card shadow-sm">
-        <div class="card-header">
-            @company_translations_overrides@ · @language@
-        </div>
-        <div class="table-responsive">
-            <table class="table table-striped align-middle mb-0">
-                <thead>
-                    <tr>
-                        <th scope="col">@translations_key_label@</th>
-                        <th scope="col">@translations_text_label@</th>
-                        <th scope="col" class="text-end">
-                            @delete@
-                        </th>
-                    </tr>
-                    <tr>
-                        <th>
-                            <input id=field-607731 type="search" class="form-control form-control-sm" data-translation-filter="key" aria-label="@translations_key_label@" placeholder="@translations_key_label@" autocomplete="off">
-                        </th>
-                        <th>
-                            <input id=field-779020 type="search" class="form-control form-control-sm" data-translation-filter="text" aria-label="@translations_text_label@" placeholder="@translations_text_label@" autocomplete="off">
-                        </th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @_override_rows_html@
-                </tbody>
-            </table>
-        </div>
-        <div class="card-footer text-end">
-            <button class="btn btn-primary" type="submit">
-                @translations_save_button@
-            </button>
-        </div>
+<div class="card shadow-sm">
+    <div class="card-header">
+        @company_translations_overrides@ · @language@
     </div>
-</form>
-<script>
-    (() => {
-        const filters = [...document.querySelectorAll('[data-translation-filter]')];
-        const rows = [...document.querySelectorAll('table tbody tr')];
-        const updateRows = () => {
-            const keyFilter = document.querySelector('[data-translation-filter="key"]')
-                .value.trim().toLocaleLowerCase();
-            const textFilter = document.querySelector('[data-translation-filter="text"]')
-                .value.trim().toLocaleLowerCase();
-            rows.forEach((row) => {
-                const key = row.cells[0].textContent.toLocaleLowerCase();
-                const input = row.cells[1]?.querySelector('textarea');
-                row.hidden = !input || !key.includes(keyFilter) || !input.value.toLocaleLowerCase().includes(textFilter);
-            });
-        };
-        filters.forEach((filter) => filter.addEventListener('input', updateRows));
-    })();
-</script>
+    <div class="table-responsive">
+        <table class="table table-striped align-middle mb-0">
+            <thead>
+                <tr>
+                    <th scope="col">@translations_key_label@</th>
+                    <th scope="col">@company_translation_local_text@</th>
+                    <th scope="col" class="text-end">@edit@ / @delete@</th>
+                </tr>
+            </thead>
+            <tbody>
+                @_override_rows_html@
+            </tbody>
+        </table>
+    </div>
+</div>
 <script>
     (() => {
         const keyInput = document.getElementById('translation-key');
         const originalText = document.querySelector('#translation-original span');
+        const hiddenKey = document.getElementById('translation-key-value');
+        const localValue = document.getElementById('translation-value');
+        const submitButton = document.getElementById('translation-submit');
         const options = [...document.querySelectorAll('#translation-key-options option')];
+        const addButtonText = submitButton.textContent.trim();
+        const updateButtonText = submitButton.dataset.updateButtonText;
         const updateOriginal = () => {
-            const option = options.find((item) => item.value === keyInput.value.trim());
+            const selectedKey = keyInput.value.trim();
+            const option = options.find((item) => item.value === selectedKey);
+            hiddenKey.value = option ? selectedKey : '';
             originalText.textContent = option?.dataset.original || '—';
+            if (option?.dataset.hasOverride === '1') {
+                localValue.value = option.dataset.localValue || '';
+                submitButton.textContent = updateButtonText;
+            } else {
+                localValue.value = '';
+                submitButton.textContent = addButtonText;
+            }
         };
         keyInput.addEventListener('input', updateOriginal);
         keyInput.addEventListener('change', updateOriginal);
+        document.querySelectorAll('[data-company-translation-edit]').forEach((button) => {
+            button.addEventListener('click', () => {
+                keyInput.value = button.dataset.key || '';
+                updateOriginal();
+                localValue.value = button.dataset.value || '';
+                submitButton.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                localValue.focus();
+            });
+        });
+        const submittedValue = localValue.value;
         updateOriginal();
+        if (submittedValue !== '') {
+            localValue.value = submittedValue;
+        }
     })();
 </script>
 
