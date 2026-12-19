@@ -1,30 +1,19 @@
-#!/usr/bin/env bash
+#!/bin/bash
 
-# Minimal menu using Bash builtins only.
-set -euo pipefail
+#
+# @file:          menu.sh
+# @author:        lm
+# @Last-modified: Sat 2026-12-19 21:41:13
+#
 
-printf '\nBasismenu\n\n'
-printf '1) Voorbeeld 1\n2) Voorbeeld 2\n3) Afsluiten\n\n'
+set -Eeuo pipefail
 
-while true; do
-    printf 'Kies 1, 2 of 3: '
-    if ! IFS= read -r -s -n 1 keuze; then
-        printf '\n'
-        break
-    fi
-    printf '%s\n' "$keuze"
-    case "$keuze" in
-        1)
-            printf '\nJe koos: Voorbeeld 1\n\n'
-            ;;
-        2)
-            printf '\nJe koos: Voorbeeld 2\n\n'
-            ;;
-        3)
-            break
-            ;;
-        *)
-            printf 'Ongeldige keuze. Kies 1, 2 of 3.\n'
-            ;;
-    esac
+source ./settings.sh
+
+for bestand in fn/fn_*; do
+    [[ -f "$bestand" ]] || continue
+    source "$bestand"
 done
+
+
+fn_menu_main

@@ -22,3 +22,5 @@ echo 'Connected successfully to MySQL!';
 } catch (PDOException $e) {
 echo 'Connection failed: ' . $e->getMessage();
 }
+
+
