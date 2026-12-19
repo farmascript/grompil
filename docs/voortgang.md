@@ -19,7 +19,7 @@
 
 ## 18 december 2026
 
-- De visuele pagina’s **Kern** zijn nu sjabloonoverschrijvingen voor uitsluitend de company-slug `helder`, onder `tmpl/companies/by-slug/helder`. De bestaande sobere `default`-templates zijn weer de systeemstandaard; nieuwe bedrijven starten met `default`. Een migratie zet eerdere experimentele Kern-selecties terug naar `default`. Versie `0.18.333`.
+- De visuele pagina’s **Kern** van Helder Farma staan als sjabloonoverschrijvingen onder `tmpl/companies/4`, gekoppeld aan het vaste bedrijfs-ID in plaats van de wijzigbare slug. Bedrijfssjablonen worden voortaan uitsluitend op ID gevonden. De bestaande sobere `default`-templates zijn de systeemstandaard; nieuwe bedrijven starten met `default`. Versie `0.18.334`.
 
 - De pagina **Over ons** volgt nu de Kern-mockup met een kleurvlak en grote kop naast elkaar; voor Helder Farma staat **HELDERE ZORG** in het vlak, voor nieuwe bedrijven een vertaalde algemene zorgboodschap. Het scrolltempo van het digitale kruis is verhoogd van 22 naar 10 seconden per lus; bij voorkeur voor minder beweging is dat 15 seconden. Versie `0.18.332`.
 
