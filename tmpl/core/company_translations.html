@@ -19,15 +19,17 @@
     <div class="card-body">
         <div class="row g-3 align-items-end">
             <div class="col-12 col-md-6">
-                <label class="form-label" for="translation-key">
-                    @translations_key_label@
-                </label>
-                <input class="form-control" id="translation-key" value="@translation_key@" list="translation-key-options" maxlength="120" autocomplete="off">
+                <div class="d-flex align-items-center gap-2">
+                    <label class="form-label mb-0 text-nowrap" for="translation-key">
+                        @translations_key_label@
+                    </label>
+                    <input class="form-control w-50" id="translation-key" value="@translation_key@" list="translation-key-options" maxlength="120" autocomplete="off">
+                </div>
                 <datalist id="translation-key-options">@_keyword_options_html@</datalist>
             </div>
             <div class="col-12 col-md-6">
-                <div id="translation-original" aria-live="polite">
-                    <div class="form-label fw-semibold mb-1">@original_content_label@</div>
+                <div class="d-flex align-items-center gap-2" id="translation-original" aria-live="polite">
+                    <div class="form-label fw-semibold mb-0 text-nowrap">@original_content_label@</div>
                     <span class="badge rounded-pill text-bg-light border text-dark fs-5 px-3 py-2" id="translation-original-value">—</span>
                 </div>
             </div>
@@ -39,18 +41,15 @@
         @company_translation_local_text@
     </div>
     <div class="card-body">
-        <form method="post" action="company_translations.php?language=@language@" class="row g-3 align-items-end" id="company-translation-form">
+        <form method="post" action="company_translations.php?language=@language@" class="row g-3 align-items-center" id="company-translation-form">
             @_csrf_field_html@
             <input id=field-865321 type="hidden" name="language" value="@language@">
             <input id=field-724910 type="hidden" name="action" value="add">
             <input id="translation-key-value" type="hidden" name="translation_key" value="@translation_key@">
-            <div class="col-12">
-                <label class="form-label" for="translation-value">
-                    @company_translation_local_text@
-                </label>
-                <textarea class="form-control" id="translation-value" name="translation_value" rows="2" required>@translation_value@</textarea>
+            <div class="col-12 col-md-6">
+                <textarea class="form-control" id="translation-value" name="translation_value" rows="2" aria-label="@company_translation_local_text@" required>@translation_value@</textarea>
             </div>
-            <div class="col-12 text-end">
+            <div class="col-12 col-md-auto">
                 <button class="btn btn-primary" id="translation-submit" type="submit" data-update-button-text="@company_translation_update_button@">
                     @company_translation_add_button@
                 </button>
