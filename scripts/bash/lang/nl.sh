@@ -2,7 +2,7 @@
 
 #
 # @file:          nl.sh
-# @Last-modified: Sun 2026-12-20 11:46:50
+# @Last-modified: Sun 2026-12-20 12:27:01
 #
 
 declare -A l=(
@@ -32,4 +32,7 @@ declare -A l=(
 
 	[showSettings]='Toon instellingen'
 	[showSettings_k]='i'
+
+	[logFileNotFound]='logbestand niet gevonden'
+	[logSizeUnit]='bytes'
 )

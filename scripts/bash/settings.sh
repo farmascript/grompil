@@ -3,18 +3,19 @@
 #
 # @file:          menu.sh
 # @author:        lm
-# @Last-modified: Sun 2026-12-20 11:35:51
+# @Last-modified: Sun 2026-12-20 12:18:10
 
 # define some directories
 
 	if [[ -n "${WSL_DISTRO_NAME:-}" || -n "${WSL_INTEROP:-}" ]]; then
-	    dir_base='/mnt/c/usr/Dropbox/php/grompil/scripts/bash'
+	    dir_base='/mnt/c/usr/Dropbox/php/grompil'
 	else
-	    dir_base="$HOME/grompil_test/scripts/bash"
+	    dir_base="$HOME/grompil_test"
 	fi
 	
-	dir_logs="$dir_base/logs"
-	dir_config="$dir_base/config"
+	dir_logs="$dir_base"
+	dir_config="$dir_base"
+	dir_bash="$dir_base/scripts/bash"
 
 # colors with Xterm number"
 	c_x_yellow=226
@@ -33,5 +34,5 @@
 
 
 # lang
-source "$dir_base/lang/nl.sh"
-source "$dir_base/fn/t.sh"
+source "$dir_bash/lang/nl.sh"
+source "$dir_bash/fn/t.sh"
