@@ -1,0 +1,38 @@
+#
+# @file:          fn_menu_log.sh
+# @author:        lm
+# @Last-modified: Sun 2026-12-20 11:44:17
+#
+
+fn_menu_log() {
+    local key choice
+    local -A text
+    for key in menuTitle log choose back_k back quit_k quit invalid_choice; do
+        text[$key]=$(t "$key") || exit "$?"	
+    done
+
+    while true; do
+        clear
+		printf '\n%s\n\n' "${text[menuTitle]}"
+        printf '%s\n\n' "${text[log]}"
+        printf '%s. %s\n' "${text[back_k]}" "${text[back]}"
+        printf '%s. %s\n' "${text[quit_k]}" "${text[quit]}"
+        printf '\n%s: ' "${text[choose]}"
+
+        fn_readChoice choice || return 0
+        [[ -n "$choice" ]] || continue	# if <CR> was entered, just re-display the menu
+
+        case "$choice" in
+            "${text[back_k]}")
+                return 0
+                ;;
+            "${text[quit_k]}")
+                exit 0
+                ;;
+            *)
+                printf '\n%s. %s %s of %s.\n' "${text[invalid_choice]}" "${text[choose]}" "${text[back_k]}" "${text[quit_k]}"
+                fn_hitAnyKey
+                ;;
+        esac
+    done
+}

@@ -1,28 +1,35 @@
-#!/usr/bin/env bash
+#!/usr/bin/env bash"
 
 #
 # @file:          nl.sh
-# @Last-modified: Sat 2026-12-19 22:15:11
+# @Last-modified: Sun 2026-12-20 11:46:50
 #
 
-# Dutch translation keys and values, loaded with source.
 declare -A l=(
-    ["menu_title v"]='gromPil software'
-	["choose v"]='Kies een optie'
+    [menuTitle]='gromPil software'
+    [menuTitle_c]=c_x_yellow
 
-    ["credits k"]='c'
-    ["credits v"]='credits'
+	[choose]='Kies een optie'
 
-    ["log k"]='l'
-    ["log v"]='logging functies'
+    [credits_k]='c'
+    [credits]='credits'
 
-    ["back k"]='t'
-    ["back v"]='terug'
+    [log_k]='l'
+    [log]='logging functies'
+
+    [back_k]='t'
+    [back]='terug'
+	[back_c]=c_x_green
 	
-    ["quit k"]='s'
-    ["quit v"]='stoppen'
+    [quit_k]='q'
+    [quit]='stoppen'
+	[quit_c]=c_x_green
 
-    ["invalid_choice v"]='Ongeldige keuze'
+    [invalid_choice]='Ongeldige keuze'
+	[invalid_choice_c]=c_x_red
 
-	["hit_any_key v"]='Druk op een toets om door te gaan...'
+	[hit_any_key]='Druk op een toets om door te gaan...'
+
+	[showSettings]='Toon instellingen'
+	[showSettings_k]='i'
 )

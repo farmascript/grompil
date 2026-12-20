@@ -3,34 +3,36 @@
 #
 # @file:          t.sh
 # @author:        lm
-# @Last-modified: Sat 2026-12-19 22:42:51
+# @Last-modified: Sun 2026-12-20 10:21:08
 #
 
 # Keep translations available when this file is loaded before the language file.
 
 declare -A l
 
-t() {
-
-    local key="${1-}" part="${2-v}" lookup
-
-    [[ -n "$key" && $# -le 2 ]] || return 2
-    [[ "$part" == k || "$part" == v ]] || return 2
-
-    if (( $# == 1 )) && [[ "$key" == *' k' || "$key" == *' v' ]]; then
-        lookup="$key"
-    else
-        lookup="$key $part"
-    fi
-    printf '%s' "${l[$lookup]-${l[$key]-$key}}"
-	
+_t_error() {
+	printf 't: %s\n' "$1" >&2
+	exit 2
 }
 
-# key='credits'
-# lookup='credits k'
-#
-# zoekt in deze volgorde:
-# 1. Bestaat l["credits k"]? Gebruik die waarde: c.
-# 2. Anders: bestaat l["credits"]? Gebruik die waarde.
-# 3. Anders: gebruik de tekst in $key: credits.
-# Het minteken - betekent hier “anders gebruik …”, geen aftrekking.
+t() {
+
+	local key="${1-}" color_key color_name color
+	[[ $# == 1 && -n "$key" ]] || _t_error 'Expected one non-empty translation key.'
+	[[ ${l[$key]+defined} ]] || _t_error "Undefined translation key '$key'."
+
+	if [[ "$key" == *_k ]]; then
+		[[ -n "${l[$key]}" ]] || _t_error "Empty keyboard key '$key'."
+		printf '%s' "${l[$key]}"
+	else
+		color_key="${key}_c"
+		color_name="${l[$color_key]-c_x_white}"
+		[[ "$color_name" =~ ^c_x_[a-zA-Z0-9_]+$ ]] || _t_error "Invalid color reference '$color_name' in '$color_key'."
+		[[ -v "$color_name" ]] || _t_error "Undefined settings color '$color_name'."
+		color="${!color_name}"
+		[[ "$color" =~ ^[0-9]{1,3}$ ]] && (( 10#$color <= 255 )) \
+			|| _t_error "Invalid xterm color '$color' in '$color_name'; expected 0-255."
+		[[ ${c_reset+defined} ]] || _t_error "Undefined settings variable 'c_reset'."
+		printf '\033[38;5;%sm%s%s' "$color" "${l[$key]}" "$c_reset"
+	fi
+}
