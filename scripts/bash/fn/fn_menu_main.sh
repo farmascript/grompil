@@ -3,47 +3,49 @@
 #
 # @file:          fn_menu_main.sh
 # @author:        lm
-# @Last-modified: Sun 2026-12-20 11:31:42
+# @Last-modified: Sun 2026-12-20 21:28:51
 #
 
 fn_menu_main() {
-    local key choice
-    local -A text
-    for key in menuTitle choose credits_k credits log_k log showSettings_k showSettings quit_k quit invalid_choice; do
-        text[$key]=$(t "$key") || exit "$?"
-    done
+    local choice
 
     while true; do
         clear
-        printf '\n%s\n\n' "${text[menuTitle]}"
-        printf '%s. %s\n' "${text[credits_k]}" "${text[credits]}"
-        printf '%s. %s\n' "${text[log_k]}" "${text[log]}"
-		printf '%s. %s\n' "${text[showSettings_k]}" "${text[showSettings]}"
-        printf '\n%s. %s\n' "${text[quit_k]}" "${text[quit]}"
-        printf '\n%s: ' "${text[choose]}"
+        printf '\n%s\n' "$(t menuTitle)"
+		printf '%s\n\n' "$(fn_menu_show "menu_start")"
+        printf '%s. %s\n' "$(t log_k)" "$(t log)"
+        printf '%s. %s\n' "$(t showSettings_k)" "$(t showSettings)"
+		printf '\n'
+		printf '%s. %s\n' "$(t langChoiceTxt_k)" "$(t langChoiceTxt)"
+        printf '%s. %s\n' "$(t credits_k)" "$(t credits)"
+        printf '%s. %s\n\n' "$(t quit_k)" "$(t quit)"
+        printf '%s: ' "$(t choose)"
 
         fn_readChoice choice || return 0
-        [[ -n "$choice" ]] || continue	# if <CR> was entered, just re-display the menu
+        [[ -n "$choice" ]] || continue
 
         case "$choice" in
-            "${text[credits_k]}")
+            "${l[credits_k]}")
                 printf '\n%s\n\n' "$(fn_credits)"
                 fn_hitAnyKey
                 ;;
-            "${text[log_k]}")
+            "${l[log_k]}")
                 fn_menu_log
                 ;;
-			"${text[showSettings_k]}")
+            "${l[showSettings_k]}")
                 fn_showSettings
                 ;;
-            "${text[quit_k]}")
+			"${l[langChoiceTxt_k]}")
+				fn_menuChooseLang
+				;;
+            "${l[quit_k]}")
                 exit 0
                 ;;
             '!')
                 bash -i || :
                 ;;
             *)
-                printf '\n%s. %s %s, %s of %s.\n' "${text[invalid_choice]}" "${text[choose]}" "${text[credits_k]}" "${text[log_k]}" "${text[quit_k]}"
+                printf '\n%s. %s %s, %s, %s of %s.\n' "$(t invalid_choice)" "$(t choose)" "${l[credits_k]}" "${l[log_k]}" "${l[showSettings_k]}" "${l[quit_k]}"
                 fn_hitAnyKey
                 ;;
         esac

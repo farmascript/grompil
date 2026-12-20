@@ -2,10 +2,10 @@
 
 #
 # @file:          nl.sh
-# @Last-modified: Sun 2026-12-20 12:27:01
+# @Last-modified: Sun 2026-12-20 21:44:25
 #
 
-declare -A l=(
+declare -gA l=(
     [menuTitle]='gromPil software'
     [menuTitle_c]=c_x_yellow
 
@@ -13,6 +13,7 @@ declare -A l=(
 
     [credits_k]='c'
     [credits]='credits'
+	[credits_c]=c_x_green
 
     [log_k]='l'
     [log]='logging functies'
@@ -25,14 +26,24 @@ declare -A l=(
     [quit]='stoppen'
 	[quit_c]=c_x_green
 
-    [invalid_choice]='Ongeldige keuze'
+    [invalid_choice]='ongeldige keuze'
 	[invalid_choice_c]=c_x_red
 
-	[hit_any_key]='Druk op een toets om door te gaan...'
+	[hit_any_key]='druk op een toets om door te gaan...'
 
-	[showSettings]='Toon instellingen'
+	[showSettings]='toon instellingen'
 	[showSettings_k]='i'
 
 	[logFileNotFound]='logbestand niet gevonden'
 	[logSizeUnit]='bytes'
+	[logShow]=' logbestand tonen'
+	[logEmpty]='logbestand leegmaken'
+
+	[menu_start]='Start'
+	[menu_log]='logging'
+	[menu_lang]='taalkeuze'
+	
+	[langChoiceTxt]='taalkeuzes'
+	[langChoiceTxt_k]='t'
+	[langChoiceTxt_c]=c_x_green
 )

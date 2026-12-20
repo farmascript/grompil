@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 
 #
-# @file:          t.sh
+# @file:          fn_t.sh
 # @author:        lm
-# @Last-modified: Sun 2026-12-20 10:21:08
+# @Last-modified: Sun 2026-12-20 19:46:40
 #
 
 # Keep translations available when this file is loaded before the language file.
@@ -12,9 +12,14 @@ declare -A l
 
 _t_error() {
 	printf 't: %s\n' "$1" >&2
+	local target_pid="${menu_pid:-$BASHPID}"
+	if [[ "$BASHPID" != "$target_pid" ]]; then
+		kill -s USR1 "$target_pid"
+	fi
 	exit 2
 }
 
+# function is named t, fn_t is too long
 t() {
 
 	local key="${1-}" color_key color_name color
