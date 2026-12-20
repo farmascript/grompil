@@ -1,7 +1,7 @@
 #
 # @file:          fn_menu_log.sh
 # @author:        lm
-# @Last-modified: Sun 2026-12-20 12:28:59
+# @Last-modified: Sun 2026-12-20 12:31:10
 #
 
 fn_menu_log() {
@@ -14,7 +14,7 @@ fn_menu_log() {
 
 	errorLogFile="$dir_logs/error_log"
 	if logGrootte=$(stat -c '%s' -- "$errorLogFile" 2>/dev/null); then
-            logOptie="$logGrootte ${text[logSizeUnit]}"
+            logOptie="$errorLogFile: $logGrootte ${text[logSizeUnit]}"
     else
             logOptie="${text[logFileNotFound]}: $errorLogFile"
     fi
