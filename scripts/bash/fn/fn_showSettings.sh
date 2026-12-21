@@ -1,9 +1,9 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 #
 # @file:          fn_showSettings.sh
 # @author:        lm
-# @Last-modified: Sun 2026-12-20 21:42:20
+# @Last-modified: Mon 2026-12-21 20:52:36
 #
 
 fn_showSettings() {

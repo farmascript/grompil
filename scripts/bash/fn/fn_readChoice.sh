@@ -3,7 +3,7 @@
 #
 # @file:          fn_readChoice.sh
 # @author:        lm
-# @Last-modified: Sun 2026-12-20 11:20:04
+# @Last-modified: Mon 2026-12-21 20:49:11
 #
 
 # Read one key directly into the caller's variable, without requiring Enter.

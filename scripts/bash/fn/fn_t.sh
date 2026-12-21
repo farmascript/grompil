@@ -3,7 +3,7 @@
 #
 # @file:          fn_t.sh
 # @author:        lm
-# @Last-modified: Sun 2026-12-20 19:46:40
+# @Last-modified: Sun 2026-12-20 22:13:43
 #
 
 # Keep translations available when this file is loaded before the language file.
@@ -23,6 +23,7 @@ _t_error() {
 t() {
 
 	local key="${1-}" color_key color_name color
+	
 	[[ $# == 1 && -n "$key" ]] || _t_error 'Expected one non-empty translation key.'
 	[[ ${l[$key]+defined} ]] || _t_error "Undefined translation key '$key'."
 

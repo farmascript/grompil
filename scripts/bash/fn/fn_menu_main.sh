@@ -1,9 +1,9 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 #
 # @file:          fn_menu_main.sh
 # @author:        lm
-# @Last-modified: Sun 2026-12-20 21:28:51
+# @Last-modified: Mon 2026-12-21 20:52:36
 #
 
 fn_menu_main() {
@@ -12,7 +12,11 @@ fn_menu_main() {
     while true; do
         clear
         printf '\n%s\n' "$(t menuTitle)"
-		printf '%s\n\n' "$(fn_menu_show "menu_start")"
+		printf '%s\n' "$(fn_menu_show "menu_start")"
+		printf '\n'
+		printf '%s %s\n' "$(t searchProducts_k)" "$(t searchProducts)"
+		printf '%s %s\n' "$(t searchChemicals_k)" "$(t searchChemicals)"
+		printf '\n'
         printf '%s. %s\n' "$(t log_k)" "$(t log)"
         printf '%s. %s\n' "$(t showSettings_k)" "$(t showSettings)"
 		printf '\n'
@@ -37,6 +41,12 @@ fn_menu_main() {
                 ;;
 			"${l[langChoiceTxt_k]}")
 				fn_menuChooseLang
+				;;
+			"${l[searchProducts_k]}")
+				fn_a_searchProducts
+				;;
+			"${l[searchChemicals_k]}")
+				fn_a_searchChemicals
 				;;
             "${l[quit_k]}")
                 exit 0

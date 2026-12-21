@@ -1,9 +1,9 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 #
 # @file:          fn_credits.sh
 # @author:        lm
-# @Last-modified: Sat 2026-12-19 21:13:49
+# @Last-modified: Mon 2026-12-21 20:52:36
 #
 
 function fn_credits() {

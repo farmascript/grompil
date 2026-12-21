@@ -3,7 +3,7 @@
 
 #
 # @file:          fr.sh
-# @Last-modified: Sun 2026-12-20 21:45:24
+# @Last-modified: Sun 2026-12-20 22:35:12
 #
 
 
@@ -13,7 +13,7 @@ declare -gA l=(
 
     [choose]='Choisissez une option'
 
-    [credits_k]='c'
+    [credits_k]='r'
     [credits]='crédits'
 	[credits_c]=c_x_green
 
@@ -48,5 +48,10 @@ declare -gA l=(
 	[langChoiceTxt]='choix de la langue'
 	[langChoiceTxt_k]='l'
 	[langChoiceTxt_c]=c_x_green
+
+	[searchProducts]='rechercher des produits'
+	[searchProducts_k]='p'
+	[searchChemicals]='rechercher des produits chimiques'
+	[searchChemicals_k]='c'
 
 )

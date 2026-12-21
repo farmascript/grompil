@@ -2,7 +2,7 @@
 
 #
 # @file:          nl.sh
-# @Last-modified: Sun 2026-12-20 21:44:25
+# @Last-modified: Sun 2026-12-20 22:34:59
 #
 
 declare -gA l=(
@@ -11,7 +11,7 @@ declare -gA l=(
 
 	[choose]='Kies een optie'
 
-    [credits_k]='c'
+    [credits_k]='r'
     [credits]='credits'
 	[credits_c]=c_x_green
 
@@ -46,4 +46,10 @@ declare -gA l=(
 	[langChoiceTxt]='taalkeuzes'
 	[langChoiceTxt_k]='t'
 	[langChoiceTxt_c]=c_x_green
+
+	[searchProducts]='zoek producten'
+	[searchProducts_k]='z'
+	[searchChemicals]='zoek chemicaliën'
+	[searchChemicals_k]='c'
+
 )
