@@ -31,6 +31,7 @@
 	c_x_red=196
 	c_x_blue=21
 	c_x_white=15
+	c_x_black=0
 
 # define color strings
 	# c_txt=226 # geel

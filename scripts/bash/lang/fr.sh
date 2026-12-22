@@ -3,7 +3,7 @@
 
 #
 # @file:          fr.sh
-# @Last-modified: Sun 2026-12-20 22:35:12
+# @Last-modified: Mon 2026-12-21 21:51:29
 #
 
 
@@ -54,4 +54,5 @@ declare -gA l=(
 	[searchChemicals]='rechercher des produits chimiques'
 	[searchChemicals_k]='c'
 
+	[missingStatus]='status manque'
 )

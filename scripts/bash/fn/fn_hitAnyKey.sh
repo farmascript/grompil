@@ -11,5 +11,7 @@ fn_hitAnyKey() {
 	fi
 	printf '%s' "$prompt"
 	read -r -s -n 1 key
-	printf '\n'
+	if [[ ${2-} != no_newline ]]; then
+		printf '\n'
+	fi
 }

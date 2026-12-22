@@ -1,0 +1,57 @@
+#!/usr/bin/env bash"
+
+#
+# @file:          en.sh
+# @Last-modified: Tue 2026-12-22 21:51:54
+#
+
+declare -gA l=(
+    [menuTitle]='gromPil software'
+    [menuTitle_c]=c_x_yellow
+
+	[choose]='Choose an option'
+
+    [credits_k]='c'
+    [credits]='credits'
+	[credits_c]=c_x_green
+
+    [log_k]='l'
+    [log]='logging functions'
+
+    [back_k]='b'
+    [back]='back'
+	[back_c]=c_x_green
+	
+    [quit_k]='q'
+    [quit]='quit'
+	[quit_c]=c_x_green
+
+	[invalid_choice]='Invalid choice'
+	[invalid_choice_c]=c_x_red
+
+	[hit_any_key]='Press any key to continue...'
+
+	[showSettings]='Show settings'
+	[showSettings_k]='s'
+
+	[logFileNotFound]='Log file not found'
+	[logSizeUnit]='bytes'
+	[logShow]=' show log file'
+	[logEmpty]='Clear log file'
+
+	[menu_start]='Start'
+	[menu_log]='Logging'
+	[menu_lang]='Language selection'
+	
+	[langChoiceTxt]='Change language'
+	[langChoiceTxt_k]='g'
+	[langChoiceTxt_c]=c_x_green
+
+	[searchProducts]='Search products'
+	[searchProducts_k]='p'
+	[searchChemicals]='Search chemicals'
+	[searchChemicals_k]='h'
+
+	[missingStatus]='Missing status'
+
+)

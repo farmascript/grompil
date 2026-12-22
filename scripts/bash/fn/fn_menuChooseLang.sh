@@ -2,7 +2,7 @@
 
 #
 # @file:          fn_menuChooseLang.sh
-# @Last-modified: Sun 2026-12-20 21:14:47
+# @Last-modified: Tue 2026-12-22 21:51:15
 #
 
 fn_menuChooseLang() {
@@ -14,6 +14,7 @@ fn_menuChooseLang() {
 		printf '%s\n\n' "$(fn_menu_show "menu_lang")"
 		printf '%s. %s\n' 'n' 'Nederlands'
 		printf '%s. %s\n' 'f' 'Français'
+		printf '%s. %s\n' 'e' 'English'
 		printf '\n'
 		printf '%s: ' "$(t choose)"
 
@@ -27,6 +28,10 @@ fn_menuChooseLang() {
 				;;
 			'f')
 				lang=fr
+				break
+				;;
+			'e')
+				lang=en
 				break
 				;;
 			*)

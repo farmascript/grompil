@@ -3,7 +3,7 @@
 #
 # @file:          menu.sh
 # @author:        lm
-# @Last-modifiedSun 2026-12-20 19:16:32
+# @Last-modifiedTue 2026-12-22 22:03:44
 #
 
 set -Eeuo pipefail
@@ -29,6 +29,7 @@ set -Eeuo pipefail
 	    source "$bestand"
 	done
 
+
 # get default language from settings
 	lang="${defaultLang:-nl}"
 
@@ -42,6 +43,15 @@ set -Eeuo pipefail
 
 # establish lang
 	# fn_menuChooseLang
+
+# test begin
+	# fn_showMessage "Bestand niet gevonden"
+	# fn_showMessage "Wijzigingen opgeslagen" succes '' c_x_black
+	# fn_showMessage "Geen openstaande bestellingen" info
+	# fn_showMessage "Eigen kleuren" info c_x_blue c_x_white
+	# fn_showMessage "missing" xxxx
+	# exit
+# test end
 
 # run main menu
 	fn_menu_main

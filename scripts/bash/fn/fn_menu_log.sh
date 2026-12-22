@@ -1,7 +1,7 @@
 #
 # @file:          fn_menu_log.sh
 # @author:        lm
-# @Last-modified: Sun 2026-12-20 21:21:46
+# @Last-modified: Tue 2026-12-22 07:58:53
 #
 
 fn_menu_log() {
@@ -20,9 +20,12 @@ fn_menu_log() {
 		printf '%s\n\n' "$(fn_menu_show "menu_log")"
 
         if [[ "$logFound" == true ]]; then
-            printf '%s: %s %s\n\n%s' "$errorLogFile" "$logGrootte" "$(t logSizeUnit)" "$(t log)"
+            printf -v message '%s: %s %s\n\n%s' "$errorLogFile" "$logGrootte" "$(t logSizeUnit)" "$(t log)"
+			fn_showMessage "$message"
         else
-            printf '%s: %s' "$(t logFileNotFound)" "$errorLogFile"
+            printf -v message '%s: %s' "$(t logFileNotFound)" "$errorLogFile"
+			fn_showMessage "$message"
+
         fi
         printf '\n\n%s. %s' "$(t back_k)" "$(t back)"
         printf '\n%s. %s\n\n' "$(t quit_k)" "$(t quit)"

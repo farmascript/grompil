@@ -2,7 +2,7 @@
 
 #
 # @file:          nl.sh
-# @Last-modified: Sun 2026-12-20 22:34:59
+# @Last-modified: Mon 2026-12-21 21:51:35
 #
 
 declare -gA l=(
@@ -51,5 +51,7 @@ declare -gA l=(
 	[searchProducts_k]='z'
 	[searchChemicals]='zoek chemicaliën'
 	[searchChemicals_k]='c'
+
+	[missingStatus]='status ontbreekt'
 
 )
