@@ -340,6 +340,7 @@
     const patientModalTransferInput = document.querySelector('#patientModal [data-transfer-party-id]');
     let partyLinkSourceId = 0;
     const publicPriceTotalTemplate = document.querySelector('[data-public-price-total-template]');
+    const publicPriceTotalCard = document.querySelector('[data-dispense-total-card]');
     const sessionReferenceLabel = document.querySelector('[data-session-reference]');
     const copySessionButton = document.querySelector('[data-copy-session]');
     const closeDispensingButton = document.querySelector('[data-close-dispensing]');
@@ -1782,6 +1783,7 @@
             actionsGroup.append(newPrescriptionButton);
         }
         const allProducts = Array.from(basket.values());
+        if (publicPriceTotalCard) publicPriceTotalCard.replaceChildren();
         if (allProducts.length > 0) {
             let totalCents = 0;
             let hasAllPrices = true;
@@ -1796,10 +1798,10 @@
                 totalCents += Math.round(numericPrice * 100) * quantity;
             }
             const priceTotal = document.createElement('span');
-            priceTotal.className = 'dispense-price-total';
+            priceTotal.className = 'dispense-price-total dispense-price-total--card';
             const amount = hasAllPrices ? formatPublicPrice((totalCents / 100).toFixed(2)) : '—';
             priceTotal.textContent = String(t.publicPriceTotal || 'Totaal PP: {amount}').replace('{amount}', amount);
-            actionsGroup.append(priceTotal);
+            publicPriceTotalCard?.append(priceTotal);
         }
         activePartyLabel.append(identityGroup, actionsGroup);
     }
