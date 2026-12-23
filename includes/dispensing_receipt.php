@@ -37,6 +37,7 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
     $margin = (float) ($layout['margin'] ?? 42);
     $lineHeight = (float) ($layout['line_height'] ?? 15);
     $maxChars = (int) ($layout['wrap_characters'] ?? 82);
+    $descriptionWrapCharacters = max(20, (int) ($layout['item_description_wrap_characters'] ?? 40));
     $text = [
         'receipt' => fn_tForLanguage('dispensing_receipt_pdf_title', $language),
         'prescription_number' => fn_tForLanguage('dispensing_receipt_prescription_number', $language),
@@ -66,6 +67,31 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
             }
             if ($line !== '') $items[] = [$line, $size, $bold];
         }
+    };
+    $wrapDescription = static function (string $value) use ($descriptionWrapCharacters): array {
+        $words = preg_split('/\s+/u', trim($value), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $lines = [];
+        $line = '';
+        foreach ($words as $word) {
+            while (mb_strlen($word, 'UTF-8') > $descriptionWrapCharacters) {
+                $part = mb_substr($word, 0, $descriptionWrapCharacters, 'UTF-8');
+                $word = mb_substr($word, $descriptionWrapCharacters, null, 'UTF-8');
+                if ($line !== '') {
+                    $lines[] = $line;
+                    $line = '';
+                }
+                $lines[] = $part;
+            }
+            $candidate = $line === '' ? $word : $line . ' ' . $word;
+            if ($line !== '' && mb_strlen($candidate, 'UTF-8') > $descriptionWrapCharacters) {
+                $lines[] = $line;
+                $line = $word;
+            } else {
+                $line = $candidate;
+            }
+        }
+        if ($line !== '') $lines[] = $line;
+        return $lines === [] ? [''] : $lines;
     };
     $add((string) ($receipt['company_name'] ?? ''), (int) ($layout['company_font_size'] ?? 17), true);
     foreach (['legal_name', 'address'] as $field) $add((string) ($receipt[$field] ?? ''), 9);
@@ -119,16 +145,24 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
             $productDescription = trim($productName . ' ' . $package);
             $publicPriceValue = trim((string) ($line['public_price'] ?? ''));
             $publicPrice = grompil_format_price($publicPriceValue);
-            $items[] = [
-                'segments' => [
-                    ['text' => (string) ($line['statusShortCode'] ?? ''), 'x' => $margin],
-                    ['text' => ' · ' . (string) ($line['cnk'] ?? ''), 'x' => $margin + 15],
-                    ['text' => ' · ' . $quantity, 'x' => $margin + 60],
-                    ['text' => $publicPrice, 'align' => 'right', 'right' => $margin + 123],
-                    ['text' => $productDescription, 'bold' => true, 'x' => $margin + 128],
-                ],
-                'size' => 8,
-            ];
+            $lineTotal = $publicPriceValue !== '' && is_numeric($publicPriceValue) && $quantity > 0
+                ? grompil_format_price((float) $publicPriceValue * $quantity)
+                : '—';
+            $descriptionLines = $wrapDescription($productDescription);
+            foreach ($descriptionLines as $descriptionIndex => $descriptionLine) {
+                $segments = [];
+                if ($descriptionIndex === 0) {
+                    $segments = [
+                        ['text' => (string) ($line['statusShortCode'] ?? ''), 'x' => $margin],
+                        ['text' => (string) ($line['cnk'] ?? ''), 'x' => $margin + 12],
+                        ['text' => (string) $quantity, 'x' => $margin + 48],
+                        ['text' => $publicPrice, 'align' => 'right', 'right' => $margin + 103],
+                        ['text' => $lineTotal, 'align' => 'right', 'right' => $margin + 145],
+                    ];
+                }
+                $segments[] = ['text' => $descriptionLine, 'bold' => true, 'x' => $margin + 155];
+                $items[] = ['segments' => $segments, 'size' => 8];
+            }
             }
         }
         $groupCount = array_sum(array_map(static fn(array $line): int => (int) ($line['quantity'] ?? 0), $group['lines'] ?? []));
@@ -146,7 +180,7 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
         $items[] = [
             'segments' => [
                 ['text' => str_replace('{count}', (string) $groupCount, $text['subtotal']), 'bold' => true, 'x' => $margin],
-                ['text' => $groupPrice, 'bold' => true, 'align' => 'right', 'right' => $margin + 123],
+                ['text' => $groupPrice, 'bold' => true, 'align' => 'right', 'right' => $margin + 145],
             ],
             'size' => 9,
         ];
