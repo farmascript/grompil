@@ -164,6 +164,54 @@ function grompil_customer_profile_save(int $companyId, string $customerCode, arr
 }
 
 /**
+ * Load current and historical tariff-relevant patient details for the dispensing modals.
+ *
+ * @param int $companyId Company identifier.
+ * @param string $customerCode Customer code.
+ * @return array{reimbursement_profiles: array<int, array<string, mixed>>, attestations: array<int, array<string, mixed>>}
+ */
+function grompil_customer_tariff_data_get(int $companyId, string $customerCode): array
+{
+    $languageColumn = match (strtoupper((string) ($_SESSION['language'] ?? 'NL'))) {
+        'FR' => 'label_fr', 'EN' => 'label_en', 'DE' => 'label_de', default => 'label_nl',
+    };
+    $data = ['reimbursement_profiles' => [], 'attestations' => []];
+    try {
+        $profiles = db_query_params(
+            'customer_tariff.reimbursement_profiles',
+            'SELECT profile.reimbursement_category_code, category.' . $languageColumn . ' AS reimbursement_category_label,
+                    profile.mutuality_code, profile.mutuality_category_code, profile.cg1_code, profile.cg2_code,
+                    profile.valid_from, profile.valid_until, profile.source_checked_at
+             FROM dt_customer_reimbursement_profiles profile
+             JOIN xt_apb_reimbursement_categories category
+               ON category.code = profile.reimbursement_category_code
+             WHERE profile.company_id = $1 AND profile.customer_code = $2
+             ORDER BY profile.valid_from DESC, profile.id DESC',
+            [$companyId, $customerCode]
+        );
+        while ($row = pg_fetch_assoc($profiles)) {
+            $data['reimbursement_profiles'][] = $row;
+        }
+        $attestations = db_query_params(
+            'customer_tariff.attestations',
+            'SELECT attestation_type_code, attestation_number, is_hospitalized,
+                    valid_from, valid_until, source_checked_at
+             FROM dt_customer_tariff_attestations
+             WHERE company_id = $1 AND customer_code = $2
+             ORDER BY valid_from DESC, id DESC',
+            [$companyId, $customerCode]
+        );
+        while ($row = pg_fetch_assoc($attestations)) {
+            $data['attestations'][] = $row;
+        }
+    } catch (Throwable $error) {
+        error_log('Customer tariff data load failed: ' . get_class($error));
+        throw new RuntimeException('customer_tariff_data_unavailable', 0, $error);
+    }
+    return $data;
+}
+
+/**
  * Serve the dispensing screen's JSON API for one customer's profile.
  *
  * @param int $companyId Company identifier.
@@ -199,6 +247,22 @@ function grompil_customer_profile_api(int $companyId, string $actorCode): never
     $customerCode = strtoupper(trim($customerCodeValue));
     if (preg_match('/^[A-Z0-9]{6}$/D', $customerCode) !== 1) {
         $respond(['error' => 'invalid_customer'], 400);
+    }
+    if ($method === 'GET' && ($_GET['tariff_data'] ?? '') === '1') {
+        try {
+            $customer = db_query_params(
+                'customer_tariff.customer_check',
+                'SELECT 1 FROM bt_customers WHERE company_id = $1 AND customer_code = $2',
+                [$companyId, $customerCode]
+            );
+            if (pg_num_rows($customer) !== 1) {
+                $respond(['error' => 'invalid_customer'], 404);
+            }
+            $respond(['tariff_data' => grompil_customer_tariff_data_get($companyId, $customerCode)]);
+        } catch (Throwable $error) {
+            error_log('Customer tariff data request failed: ' . get_class($error));
+            $respond(['error' => 'tariff_data_unavailable'], 503);
+        }
     }
     if ($method === 'POST' && ($payload['action'] ?? '') === 'kbo_lookup') {
         $vatNumber = is_string($payload['vat_number'] ?? null) ? trim($payload['vat_number']) : '';

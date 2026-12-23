@@ -19,6 +19,12 @@
 
 ## 23 december 2026
 
+- De modals voor mutualiteits-/terugbetalingsgegevens en attestgegevens tonen ook de registratiedatum van de laatste bronraadpleging. Versie `0.18.361`.
+
+- In het afleverscherm is de tekst voor een ontbrekend adres vervangen door een doorgestreept adresicoon. Er zijn twee patiëntknoppen toegevoegd voor de bestaande mutualiteits-/terugbetalingsgegevens en attestgegevens; de modals tonen de opgeslagen tijdsgebonden gegevens voor de actieve patiënt. De standaard- en wide-layout hebben beide de knoppen, detailregel en modals. Versie `0.18.360`.
+
+- Het patiëntprofielicoon heeft de hover-title nu ook expliciet in de wide-layout. De afspraak voor GUI-aanpassingen verduidelijkt dat alle actieve varianten en hun gerenderde componenten gecontroleerd moeten worden. Versie `0.18.359`.
+
 - Het patiëntprofielicoon op het afleverscherm heeft nu ook een hover-title, gelijk aan zijn toegankelijke label. Versie `0.18.358`.
 
 - De omschrijving op het kasticket is verder ingekort: maximaal 20 tekens per afdrukregel in plaats van 40. Langere productomschrijvingen lopen daardoor over extra regels in de omschrijvingskolom. Versie `0.18.357`.

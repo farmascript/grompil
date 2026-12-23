@@ -245,6 +245,81 @@
         profileKboResult.classList.remove('text-danger', 'text-success');
     });
     customerProfileTrigger?.addEventListener('click', openCustomerProfileModal);
+    const renderTariffDetails = (body, records) => {
+        body.replaceChildren();
+        if (!records.length) {
+            body.textContent = body.dataset.emptyLabel || '';
+            return;
+        }
+        const formatDate = (value) => {
+            if (!value) return '';
+            const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (!match) return String(value);
+            return `${match[3]}/${match[2]}/${match[1]}`;
+        };
+        const addField = (list, label, value) => {
+            if (value === null || value === undefined || String(value) === '') return;
+            const term = document.createElement('dt');
+            term.className = 'col-sm-5 text-secondary fw-normal';
+            term.textContent = label;
+            const detail = document.createElement('dd');
+            detail.className = 'col-sm-7 mb-2';
+            detail.textContent = String(value);
+            list.append(term, detail);
+        };
+        records.forEach((record, index) => {
+            if (index > 0) {
+                const divider = document.createElement('hr');
+                divider.className = 'my-3';
+                body.append(divider);
+            }
+            const list = document.createElement('dl');
+            list.className = 'row mb-0';
+            if (body.dataset.customerTariffBody === 'reimbursement') {
+                addField(list, body.dataset.labelCategory, record.reimbursement_category_code
+                    ? `${record.reimbursement_category_code}${record.reimbursement_category_label ? ` · ${record.reimbursement_category_label}` : ''}` : '');
+                addField(list, body.dataset.labelMutuality, record.mutuality_code);
+                addField(list, body.dataset.labelMutualityCategory, record.mutuality_category_code);
+                addField(list, body.dataset.labelCg1, record.cg1_code);
+                addField(list, body.dataset.labelCg2, record.cg2_code);
+            } else {
+                addField(list, body.dataset.labelType, record.attestation_type_code);
+                addField(list, body.dataset.labelNumber, record.attestation_number);
+                if (record.is_hospitalized === 't' || record.is_hospitalized === 'f') {
+                    addField(list, body.dataset.labelHospitalized,
+                        record.is_hospitalized === 't' ? body.dataset.labelYes : body.dataset.labelNo);
+                }
+            }
+            addField(list, body.dataset.labelValidFrom, formatDate(record.valid_from));
+            addField(list, body.dataset.labelValidUntil, formatDate(record.valid_until));
+            addField(list, body.dataset.labelSourceChecked, formatDate(record.source_checked_at));
+            body.append(list);
+        });
+    };
+    document.addEventListener('click', async (event) => {
+        const trigger = event.target.closest('[data-customer-tariff-trigger]');
+        if (!trigger) return;
+        const kind = trigger.dataset.customerTariffTrigger;
+        const modal = document.getElementById(kind === 'reimbursement' ? 'customerReimbursementModal' : 'customerAttestationsModal');
+        const body = modal?.querySelector('[data-customer-tariff-body]');
+        const customerCode = page.dataset.patientCode || '';
+        if (!modal || !body || !customerCode) return;
+        window.bootstrap?.Modal?.getOrCreateInstance(modal).show();
+        body.textContent = body.dataset.loadingLabel || '';
+        try {
+            const url = new URL(page.dataset.customerProfileEndpoint, window.location.href);
+            url.searchParams.set('customer_code', customerCode);
+            url.searchParams.set('tariff_data', '1');
+            const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' });
+            const result = await response.json();
+            if (!response.ok || !result.tariff_data) throw new Error('tariff_data_unavailable');
+            renderTariffDetails(body, kind === 'reimbursement'
+                ? (result.tariff_data.reimbursement_profiles || [])
+                : (result.tariff_data.attestations || []));
+        } catch {
+            body.textContent = body.dataset.errorLabel || '';
+        }
+    });
     customerProfileModal?.addEventListener('shown.bs.modal', async () => {
         customerProfileError.classList.add('d-none');
         profileCaregiverInput?.focus();
@@ -1874,8 +1949,29 @@
             patientDetails.replaceChildren();
             patientDetails.classList.toggle('d-none', party.type !== 'customer');
             if (party.type === 'customer') {
+                const addTariffTrigger = (kind, modalId) => {
+                    const button = document.createElement('button');
+                    button.className = 'btn btn-outline-secondary btn-sm customer-tariff-trigger';
+                    button.type = 'button';
+                    button.dataset.customerTariffTrigger = kind;
+                    button.title = document.getElementById(modalId)?.querySelector('.modal-title')?.textContent.trim() || '';
+                    button.setAttribute('aria-label', button.title);
+                    button.innerHTML = kind === 'reimbursement'
+                        ? '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2 14 3.5v4.1c0 3.4-2.2 5.8-6 7.2-3.8-1.4-6-3.8-6-7.2V3.5l6-2.3Zm0 1.3L3.2 4.3v3.3c0 2.6 1.6 4.5 4.8 5.8 3.2-1.3 4.8-3.2 4.8-5.8V4.3L8 2.5Zm-.7 2.2h1.4v2.6h2.1v1.3H8.7v2.2H7.3V8.6H5.2V7.3h2.1V4.7Z"/></svg>'
+                        : '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5A1.5 1.5 0 0 1 5.5 0h5A1.5 1.5 0 0 1 12 1.5V2h1.5A1.5 1.5 0 0 1 15 3.5v11a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 14.5v-11A1.5 1.5 0 0 1 2.5 2H4zM5 2h6v-.5a.5.5 0 0 0-.5-.5h-5a.5.5 0 0 0-.5.5zM2.5 3a.5.5 0 0 0-.5.5v11a.5.5 0 0 0 .5.5h11a.5.5 0 0 0 .5-.5v-11a.5.5 0 0 0-.5-.5H12v1H4V3z"/><path d="M4.5 6h7v1h-7zm0 2.5h7v1h-7zm0 2.5h4v1h-4z"/></svg>';
+                    patientDetails.append(button);
+                };
+                addTariffTrigger('reimbursement', 'customerReimbursementModal');
+                addTariffTrigger('attestations', 'customerAttestationsModal');
                 const address = document.createElement('span');
-                address.textContent = party.address || page.dataset.textPatientNoAddress || '';
+                if (party.address) {
+                    address.textContent = party.address;
+                } else {
+                    address.className = 'patient-no-address';
+                    address.title = page.dataset.textPatientNoAddress || '';
+                    address.setAttribute('aria-label', address.title);
+                    address.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.2 1 7h1.7v7h4v-4h2.6v4h4V7H15L8 1.2Zm0 1.6L12 6.1v6.2h-1.2v-4H5.2v4H4V6.1l4-3.3Z"/><path d="m2.5 2.5 11 11" fill="none" stroke="#dc3545" stroke-width="1.7" stroke-linecap="round"/></svg>';
+                }
                 patientDetails.append(address);
                 const mapUrl = party.latitude && party.longitude
                     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${party.latitude},${party.longitude}`)}`

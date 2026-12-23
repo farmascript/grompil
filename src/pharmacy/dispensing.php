@@ -960,6 +960,7 @@ $contactManagerModalHtml = '';
 $patientContactButtonHtml = '';
 $patientEditButtonHtml = '';
 $patientProfileButtonHtml = '';
+$patientTariffButtonsHtml = '';
 $patientProfileModalHtml = '';
 $caregiverManageUrl = grompil_can_access_module('mb_caregivers.php', $currentUser, $company)
     || ($company !== null && has_company_permission('pharmacy.dispense', $company, $currentUser))
@@ -1026,6 +1027,11 @@ if ($selectedPatient) {
             '_customer_profile_has_data_class' => $patientProfile['has_data'] ? 'text-primary' : 'text-secondary',
             '_customer_profile_has_data' => $patientProfile['has_data'] ? 'true' : 'false',
         ]);
+        $patientTariffButtonsHtml = fn_moduleTemplateRender('dispensing', 'dispensing_patient_tariff_buttons.html', [
+            'customer_code' => e((string) $selectedPatient['customer_code']),
+            'customer_tariff_reimbursement_title' => e(fn_t('customer_tariff_reimbursement_title')),
+            'customer_tariff_attestations_title' => e(fn_t('customer_tariff_attestations_title')),
+        ]);
         $patientProfileModalHtml = fn_moduleTemplateRender('dispensing', 'dispensing_customer_profile_modal.html', [
             'customer_profile_title' => e(fn_t('customer_profile_title')),
             'customer_profile_intro' => e(fn_t('customer_profile_intro')),
@@ -1062,8 +1068,12 @@ if ($selectedPatient) {
             . ((string) ($selectedPatient['box_number'] ?? '') !== '' ? ' bus ' . $selectedPatient['box_number'] : '')),
         trim((string) ($selectedPatient['postal_code'] ?? '') . ' ' . (string) ($selectedPatient['city'] ?? '')),
     ])));
+    $patientAddressHtml = $patientBarAddress !== ''
+        ? '<span>' . e($patientBarAddress) . '</span>'
+        : '<span class="patient-no-address" title="' . e($customerText('patient_no_address')) . '" aria-label="' . e($customerText('patient_no_address')) . '"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.2 1 7h1.7v7h4v-4h2.6v4h4V7H15L8 1.2Zm0 1.6L12 6.1v6.2h-1.2v-4H5.2v4H4V6.1l4-3.3Z"/><path d="m2.5 2.5 11 11" fill="none" stroke="#dc3545" stroke-width="1.7" stroke-linecap="round"/></svg></span>';
     $patientMetadata = fn_moduleTemplateRender('dispensing', 'dispensing_patient_detail.html', [
-        'patient_address' => $patientBarAddress !== '' ? $patientBarAddress : $customerText('patient_no_address'),
+        '_patient_address_html' => $patientAddressHtml,
+        '_patient_tariff_buttons_html' => $patientTariffButtonsHtml,
         '_patient_map_link_html' => grompil_google_maps_link(
             $selectedPatient['wgs84_latitude'] ?? null,
             $selectedPatient['wgs84_longitude'] ?? null,
@@ -1076,7 +1086,8 @@ if ($selectedPatient) {
 }
 if ($patientMetadata === '') {
     $patientMetadata = fn_moduleTemplateRender('dispensing', 'dispensing_patient_detail.html', [
-        'patient_address' => '',
+        '_patient_address_html' => '',
+        '_patient_tariff_buttons_html' => '',
         '_patient_map_link_html' => '',
         '_patient_contact_button_html' => '',
         '_patient_edit_button_html' => '',
@@ -1115,6 +1126,26 @@ if ($patientProfileModalHtml === '') {
         'vat_number_value' => '',
     ]);
 }
+$patientProfileModalHtml .= fn_moduleTemplateRender('dispensing', 'dispensing_customer_tariff_modals.html', [
+    'customer_tariff_reimbursement_title' => e(fn_t('customer_tariff_reimbursement_title')),
+    'customer_tariff_attestations_title' => e(fn_t('customer_tariff_attestations_title')),
+    'customer_tariff_loading' => e(fn_t('customer_tariff_loading')),
+    'customer_tariff_error' => e(fn_t('customer_tariff_error')),
+    'customer_tariff_empty' => e(fn_t('customer_tariff_empty')),
+    'customer_tariff_category' => e(fn_t('customer_tariff_category')),
+    'customer_tariff_mutuality' => e(fn_t('customer_tariff_mutuality')),
+    'customer_tariff_mutuality_category' => e(fn_t('customer_tariff_mutuality_category')),
+    'customer_tariff_cg1' => e(fn_t('customer_tariff_cg1')),
+    'customer_tariff_cg2' => e(fn_t('customer_tariff_cg2')),
+    'customer_tariff_attestation_type' => e(fn_t('customer_tariff_attestation_type')),
+    'customer_tariff_attestation_number' => e(fn_t('customer_tariff_attestation_number')),
+    'customer_tariff_hospitalized' => e(fn_t('customer_tariff_hospitalized')),
+    'customer_tariff_yes' => e(fn_t('customer_tariff_yes')),
+    'customer_tariff_no' => e(fn_t('customer_tariff_no')),
+    'customer_tariff_valid_from' => e(fn_t('customer_tariff_valid_from')),
+    'customer_tariff_valid_until' => e(fn_t('customer_tariff_valid_until')),
+    'customer_tariff_source_checked' => e(fn_t('customer_tariff_source_checked')),
+]);
 $auditLine = $selectedPatient
     ? str_replace(['{creator}', '{created}', '{updater}', '{updated}'], [
         (string) ($selectedPatient['created_by_name'] ?? ''), fn_formatDateDisplay((string) ($selectedPatient['created_at'] ?? '')),

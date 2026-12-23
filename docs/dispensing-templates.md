@@ -18,10 +18,15 @@ The display label comes from the entry's translation token in `dd_varia`.
 ## Keep GUI changes in sync
 
 For every GUI change to the dispensing workflow, inspect **every active template
-variant** and apply the change to each variant where it belongs. Do not assume a
-change to `standard/` is inherited by `wide/`: a variant's `dispensing.html` is
-a complete page template and may override the standard page. Reusable components
-inherit from `standard/` only when the variant does not provide its own copy.
+variant** and apply the change to each variant where it belongs. This includes
+`standard/` and `wide/`, and any variants added later. Check both the main page
+and any component rendered by the page. Do not assume a change to `standard/` is
+inherited by `wide/`: a variant's `dispensing.html` is a complete page template
+and may override the standard page. Reusable components inherit from `standard/`
+only when the variant does not provide its own copy. If a component is shared by
+fallback, verify that each active variant resolves to that component; if a
+variant has its own copy, update that copy too. Before finishing, compare the
+affected files across the active variants and record which variants were checked.
 
 The current variants are `standard` and `wide`; treat this as a changing list.
 When a new variant is added, include it in the same review for future GUI work.
