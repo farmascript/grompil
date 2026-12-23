@@ -27,6 +27,14 @@ BEGIN
     IF to_regclass('public.xt_sam_compounding_catalog') IS NOT NULL THEN
         EXECUTE 'GRANT SELECT, INSERT, DELETE ON public.xt_sam_compounding_catalog TO grompilc_app';
     END IF;
+    IF to_regclass('public.xt_apb_tar_gtin') IS NOT NULL THEN
+        EXECUTE 'GRANT SELECT ON public.xt_apb_tar_gtin TO grompilc_app';
+        EXECUTE 'REVOKE INSERT, UPDATE, DELETE ON public.xt_apb_tar_gtin FROM grompilc_app';
+    END IF;
+    IF to_regclass('public.xt_apb_tar_product') IS NOT NULL THEN
+        EXECUTE 'GRANT SELECT ON public.xt_apb_tar_product, public.xt_apb_tar_name, public.xt_apb_tar_price TO grompilc_app';
+        EXECUTE 'REVOKE INSERT, UPDATE, DELETE ON public.xt_apb_tar_product, public.xt_apb_tar_name, public.xt_apb_tar_price FROM grompilc_app';
+    END IF;
 END;
 $$;
 DO $$

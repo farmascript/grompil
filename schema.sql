@@ -2522,6 +2522,49 @@ CREATE POLICY dt_company_product_prices_update ON dt_company_product_prices
         )
     );
 
+CREATE TABLE IF NOT EXISTS public.xt_apb_tar_gtin (
+    gtin VARCHAR(14) PRIMARY KEY
+        CHECK (gtin ~ '^[0-9]{14}$'),
+    cnk VARCHAR(7) NOT NULL
+        CHECK (cnk ~ '^[0-9]{7}$'),
+    source_supplement_date DATE NOT NULL,
+    imported_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS xt_apb_tar_gtin_cnk_idx
+    ON public.xt_apb_tar_gtin (cnk);
+
+CREATE TABLE IF NOT EXISTS public.xt_apb_tar_product (
+    cnk VARCHAR(7) PRIMARY KEY CHECK (cnk ~ '^[0-9]{7}$'),
+    source_supplement_date DATE NOT NULL,
+    change_type CHAR(1) NOT NULL CHECK (change_type IN ('1', '2')),
+    source_record VARCHAR(180) NOT NULL CHECK (char_length(source_record) = 180),
+    imported_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS public.xt_apb_tar_name (
+    cnk VARCHAR(7) NOT NULL REFERENCES public.xt_apb_tar_product (cnk) ON DELETE CASCADE,
+    synonym_no SMALLINT NOT NULL CHECK (synonym_no BETWEEN 1 AND 9),
+    name_fr VARCHAR(50) NOT NULL,
+    name_nl VARCHAR(50) NOT NULL,
+    imported_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (cnk, synonym_no)
+);
+CREATE INDEX IF NOT EXISTS xt_apb_tar_name_nl_prefix_idx
+    ON public.xt_apb_tar_name (lower(name_nl) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS xt_apb_tar_name_fr_prefix_idx
+    ON public.xt_apb_tar_name (lower(name_fr) text_pattern_ops);
+CREATE TABLE IF NOT EXISTS public.xt_apb_tar_price (
+    cnk VARCHAR(7) NOT NULL REFERENCES public.xt_apb_tar_product (cnk) ON DELETE CASCADE,
+    price_effective_date DATE NOT NULL,
+    vat_percent NUMERIC(4, 2) NOT NULL,
+    public_price NUMERIC(9, 2) NOT NULL,
+    reimbursement_basis NUMERIC(9, 2) NOT NULL,
+    ex_factory_price NUMERIC(9, 2) NOT NULL,
+    risk_reimbursement_basis NUMERIC(9, 2) NOT NULL,
+    pharmacy_price NUMERIC(9, 2) NOT NULL,
+    imported_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (cnk, price_effective_date)
+);
+
 DO $$
 DECLARE app_role NAME;
 DECLARE catalog_table TEXT;
@@ -2530,7 +2573,14 @@ BEGIN
     FROM pg_roles
     WHERE rolname::text = current_database() || '_app'
        OR rolname IN ('grompil_app', 'grompil_test_app', 'grompilc_app', 'grompilc_test_app')
-    ORDER BY CASE WHEN rolname::text = current_database() || '_app' THEN 0 ELSE 1 END
+    ORDER BY CASE
+        WHEN current_database() = 'grompil_test' AND rolname = 'grompilc_test_app' THEN 0
+        WHEN current_database() = 'grompil' AND rolname = 'grompil_app' THEN 0
+        WHEN current_database() = 'grompilc' AND rolname = 'grompilc_app' THEN 0
+        WHEN rolname::text = current_user THEN 1
+        WHEN rolname::text = current_database() || '_app' THEN 2
+        ELSE 3
+    END
     LIMIT 1;
     IF app_role IS NOT NULL THEN
         EXECUTE format('GRANT SELECT, INSERT, UPDATE ON ct_company_products, dt_company_product_stock_settings, ct_company_wholesalers, ct_purchase_orders, dt_purchase_order_lines, dt_company_product_locations, dt_company_product_prices TO %I', app_role);
@@ -2538,7 +2588,7 @@ BEGIN
         EXECUTE format('GRANT SELECT, INSERT ON st_company_product_stock_movements TO %I', app_role);
         EXECUTE format('REVOKE UPDATE, DELETE ON st_company_product_stock_movements FROM %I', app_role);
         EXECUTE format('GRANT USAGE, SELECT ON SEQUENCE ct_company_products_id_seq, ct_company_wholesalers_id_seq, ct_purchase_orders_id_seq, dt_purchase_order_lines_id_seq, dt_company_product_locations_id_seq, st_company_product_stock_movements_id_seq, dt_company_product_prices_id_seq TO %I', app_role);
-        FOREACH catalog_table IN ARRAY ARRAY['xt_prod', 'xt_sam_public_products', 'xt_chem'] LOOP
+        FOREACH catalog_table IN ARRAY ARRAY['xt_prod', 'xt_sam_public_products', 'xt_chem', 'xt_apb_tar_gtin', 'xt_apb_tar_product', 'xt_apb_tar_name', 'xt_apb_tar_price'] LOOP
             IF to_regclass('public.' || catalog_table) IS NOT NULL THEN
                 EXECUTE format('GRANT SELECT ON TABLE public.%I TO %I', catalog_table, app_role);
             END IF;

@@ -17,6 +17,10 @@
 
 # Voortgang Grompil
 
+## 23 december 2026
+
+- Eerste APB-databasestap: `xt_apb_tar_gtin` legt de TAR19-koppeling vast met GTIN als unieke sleutel en een CNK-index. CNK en GTIN blijven tekst zodat voorloopnullen behouden blijven. De migratie is `migrations/20261223_162554_apb_tar_gtin.sql`; nieuwe databases krijgen dezelfde tabel via `schema.sql`. `scripts/make_apb_tar19_adminer_sql.py` controleert TAR19-records en maakt buiten Git één transactioneel SQL-bestand voor Adminer. Als de huidige gebruiker tafeleigenaar is, verleent het SQL-bestand tijdelijk INSERT en trekt dat weer in vóór commit. De applicatierol houdt daarna alleen leesrechten. Versie `0.18.350`.
+
 ## 19 december 2026
 
 - De sleutel- en lokale-vertalingsvelden op **Bedrijfsspecifieke vertalingen** zijn smaller gemaakt. De labels en inhoud staan naast elkaar; het dubbele label boven het veld voor de lokale vertaling is verwijderd. Versie `0.18.339`.
