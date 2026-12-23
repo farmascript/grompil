@@ -2191,7 +2191,7 @@
         if (!products.length) {
             const tr = document.createElement('tr');
             const td = document.createElement('td');
-            td.colSpan = 9;
+            td.colSpan = 10;
             td.className = 'empty-basket';
             td.textContent = t.empty;
             tr.append(td);
@@ -2219,7 +2219,7 @@
             const groupRow = document.createElement('tr');
             groupRow.className = `dispense-prescription-group${prescriptionGroupIndex % 2 === 1 ? ' dispense-prescription-group--alt' : ''}`;
             const groupCell = document.createElement('th');
-            groupCell.colSpan = 9;
+            groupCell.colSpan = 10;
             groupCell.scope = 'row';
             const groupContent = document.createElement('div');
             groupContent.className = 'dispense-prescription-group__content';
@@ -2321,6 +2321,15 @@
                 legalCodeCell.className = 'dispense-line-code-wett';
                 legalCodeCell.textContent = product.code_wett || '';
 
+                const totalPriceCell = document.createElement('td');
+                totalPriceCell.className = 'dispense-line-total-price text-end';
+                const unitPriceText = String(product.public_price ?? '').trim();
+                const unitPrice = unitPriceText === '' ? Number.NaN : Number(unitPriceText);
+                const lineQuantity = Number.parseInt(product.quantity, 10);
+                totalPriceCell.textContent = Number.isFinite(unitPrice) && Number.isInteger(lineQuantity) && lineQuantity > 0
+                    ? formatPublicPrice((Math.round(unitPrice * 100) * lineQuantity / 100).toFixed(2))
+                    : '—';
+
                 const stockCell = document.createElement('td');
                 stockCell.className = 'dispense-line-stock';
                 const stockText = formatCompanyStock(product);
@@ -2380,6 +2389,7 @@
 
                 const descriptionCell = document.createElement('td');
                 descriptionCell.className = 'dispense-product-description';
+                if (product.is_uh === true) descriptionCell.classList.add('dispense-product-description--uh');
                 const name = document.createElement('span');
                 name.className = 'dispense-product-description__name';
                 name.textContent = (language === 'fr' ? product.name_fr : product.name_nl)
@@ -2455,7 +2465,7 @@
                     }
                 });
                 removeCell.append(posology, edit, remove);
-                tr.append(statusCell, cnkCell, quantity, publicPriceCell, legalCodeCell, stockCell, locationCell, descriptionCell, removeCell);
+                tr.append(statusCell, cnkCell, quantity, publicPriceCell, legalCodeCell, totalPriceCell, stockCell, locationCell, descriptionCell, removeCell);
                 rows.append(tr);
             }
         }
@@ -3187,6 +3197,8 @@
             company_locations: String(product.company_locations ?? ''),
             public_price: String(product.public_price ?? ''),
             code_wett: String(product.code_wett ?? ''),
+            is_uh: [product.amp_status, product.ampp_status]
+                .some((productStatus) => String(productStatus || '').toUpperCase() === 'REVOKED'),
             quantity: lineQuantity,
             caregiver_code: caregiverByParty.get(String(activePartyId))?.caregiver_code || '',
             caregiver_name: caregiverByParty.get(String(activePartyId))?.name || '',
@@ -3211,6 +3223,7 @@
             });
             basket.delete(pendingId);
             const savedLineId = String(data.line.id);
+            data.line.is_uh = pendingLine.is_uh;
             const previousSavedLine = basket.get(savedLineId);
             if (previousSavedLine && Number(previousSavedLine.quantity) > Number(data.line.quantity)) {
                 data.line.quantity = previousSavedLine.quantity;
