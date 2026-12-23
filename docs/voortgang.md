@@ -19,6 +19,8 @@
 
 ## 23 december 2026
 
+- Het patiëntprofielicoon op het afleverscherm heeft nu ook een hover-title, gelijk aan zijn toegankelijke label. Versie `0.18.358`.
+
 - De omschrijving op het kasticket is verder ingekort: maximaal 20 tekens per afdrukregel in plaats van 40. Langere productomschrijvingen lopen daardoor over extra regels in de omschrijvingskolom. Versie `0.18.357`.
 
 - Minimale patientgebonden invoer voor tarifering voorbereid: `dt_customer_reimbursement_profiles` koppelt OXX/110/111 aan mutualiteitscode, Cat/CG1/CG2 en geldigheid; `dt_customer_tariff_attestations` is apart voor attesten zoals RVT. De bron-/raadpleegdatum wordt bewaard, het INSZ blijft in de bestaande versleutelde identifieropslag en de geboortedatum blijft op `bt_customers`. De referentiecode is `xt_apb_reimbursement_categories`; company-RLS voorkomt inzage tussen bedrijven. Nog geen invoerscherm of tariefberekening aangesloten. Migratie `migrations/20261223_182224_customer_tariff_data.sql`. Versie `0.18.356`.
