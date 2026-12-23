@@ -70,6 +70,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON st_password_reset_tokens, st_password_re
 GRANT SELECT, INSERT, UPDATE ON bt_customers, dt_customer_locations TO grompilc_app;
 GRANT SELECT, INSERT, UPDATE ON dt_dispensing_sessions TO grompilc_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON dt_company_customer_profiles TO grompilc_app;
+GRANT SELECT ON xt_apb_reimbursement_categories TO grompilc_app;
+GRANT SELECT, INSERT, UPDATE ON dt_customer_reimbursement_profiles, dt_customer_tariff_attestations TO grompilc_app;
+REVOKE DELETE ON dt_customer_reimbursement_profiles, dt_customer_tariff_attestations FROM grompilc_app;
+GRANT USAGE, SELECT ON SEQUENCE dt_customer_reimbursement_profiles_id_seq, dt_customer_tariff_attestations_id_seq TO grompilc_app;
 GRANT SELECT, INSERT ON dt_dispensing_parties TO grompilc_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON dt_dispensing_lines TO grompilc_app;
 GRANT SELECT, INSERT ON st_customer_audit_log TO grompilc_app;
