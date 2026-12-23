@@ -198,7 +198,7 @@ foreach ($sessionGroups as $sessionRows) {
         . '<span><span class="text-secondary">' . e(fn_t('dispensing_history_dispenser')) . ':</span> ' . e($firstRow['dispenser_acronym']) . '</span>'
         . ($prescriberName !== '' ? '<span><span class="text-secondary">' . e(fn_t('dispensing_prescriber_label')) . ':</span> ' . e($prescriberName) . '</span>' : '')
         . (!$showRecipientColumn ? '<span>patient: </span><strong>' . e($recipientNames[0]) . '</strong>' : '')
-        . '<button class="btn btn-outline-secondary btn-sm ms-auto" type="button" data-qz-print="dispensing_receipt" data-pdf-endpoint="' . e(fn_appBaseHref() . 'dispensing-history.php?receipt_pdf=' . (int) $firstRow['history_id']) . '" title="' . e(fn_t('qz_print_receipt_direct')) . '" aria-label="' . e(fn_t('qz_print_receipt_direct')) . '"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7V2h12v5h1a1 1 0 0 1 1 1v5h-3v2H3v-2H0V8a1 1 0 0 1 1-1zm1-4v4h10V3zm8 10v-3H5v3zM2 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2"/></svg></button>'
+        . '<button class="btn btn-outline-secondary btn-sm ms-auto" type="button" data-history-reprint data-pdf-endpoint="' . e(fn_appBaseHref() . 'dispensing-history.php?receipt_pdf=' . (int) $firstRow['history_id']) . '" title="' . e(fn_t('qz_print_receipt_direct')) . '" aria-label="' . e(fn_t('qz_print_receipt_direct')) . '"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7V2h12v5h1a1 1 0 0 1 1 1v5h-3v2H3v-2H0V8a1 1 0 0 1 1-1zm1-4v4h10V3zm8 10v-3H5v3zM2 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2"/></svg></button>'
         . '<a class="btn btn-outline-secondary btn-sm history-correct-trigger" href="dispense.php?history_id=' . rawurlencode((string) $firstRow['history_id']) . '" title="' . e(fn_t('dispensing_history_correct')) . '" aria-label="' . e(fn_t('dispensing_history_correct')) . '"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.854.146a.5.5 0 0 0-.707 0L10.5 1.793 14.207 5.5l1.647-1.646a.5.5 0 0 0 0-.708zM9.793 2.5 1 11.293V15h3.707L13.5 6.207z"/></svg></a>'
         . '</div><div class="table-responsive"><table class="table table-sm table-striped table-hover align-middle mb-0 dispensing-history-lines' . (!$showRecipientColumn ? ' dispensing-history-lines--single-recipient' : '') . '">'
         . '<colgroup>' . ($showRecipientColumn ? '<col>' : '') . '<col><col><col></colgroup>'
@@ -278,6 +278,10 @@ echo fn_templateRender('dispensing_history.html', [
     'dispensing_history_dispenser' => fn_t('dispensing_history_dispenser'),
     'dispensing_history_correct' => fn_t('dispensing_history_correct'),
     'dispensing_history_reprint' => fn_t('qz_print_receipt_direct'),
+    'dispensing_history_close' => fn_t('close'),
+    'dispense_receipt_title' => fn_t('dispense_receipt_title'),
+    'dispense_receipt_cancel' => fn_t('dispense_receipt_cancel'),
+    'qz_print_receipt_direct' => fn_t('qz_print_receipt_direct'),
     'dispensing_history_recipient' => fn_t('dispensing_history_recipient'),
     'dispensing_history_status' => fn_t('dispensing_history_status'),
     'dispensing_history_cnk' => fn_t('dispensing_history_cnk'),

@@ -9,6 +9,9 @@
     const groupsContainer = document.querySelector('[data-history-groups]');
     const count = document.querySelector('[data-history-count]');
     const pagination = document.querySelector('[data-history-pagination]');
+    const reprintModalElement = document.querySelector('[data-history-reprint-modal]');
+    const reprintFrame = reprintModalElement?.querySelector('[data-history-reprint-frame]');
+    const reprintButton = reprintModalElement?.querySelector('[data-history-reprint-confirm]');
     if (!form || !input || !groupsContainer || !count || !pagination) return;
 
     let timer = 0;
@@ -17,6 +20,38 @@
     const emptyMessage = groupsContainer.dataset.emptyMessage || '';
     const errorMessage = groupsContainer.dataset.errorMessage || '';
     const language = (form.dataset.language || 'nl').toLowerCase();
+    let reprintObjectUrl = '';
+
+    groupsContainer.addEventListener('click', async (event) => {
+        const trigger = event.target.closest('[data-history-reprint]');
+        if (!trigger || !reprintFrame || !reprintButton) return;
+        trigger.disabled = true;
+        try {
+            const response = await fetch(trigger.dataset.pdfEndpoint || '', {
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json' },
+                cache: 'no-store',
+            });
+            if (!response.ok) throw new Error(errorMessage);
+            const payload = await response.json();
+            const pdfBase64 = String(payload.pdf_base64 || '');
+            if (!pdfBase64) throw new Error(errorMessage);
+            const binary = atob(pdfBase64);
+            const bytes = new Uint8Array(binary.length);
+            for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+            const pdf = new Blob([bytes], { type: 'application/pdf' });
+            if (reprintObjectUrl) URL.revokeObjectURL(reprintObjectUrl);
+            reprintObjectUrl = URL.createObjectURL(pdf);
+            reprintFrame.src = reprintObjectUrl;
+            reprintButton.dataset.pdfBase64 = pdfBase64;
+            if (window.bootstrap?.Modal) window.bootstrap.Modal.getOrCreateInstance(reprintModalElement).show();
+            else window.open(reprintObjectUrl, '_blank', 'noopener');
+        } catch {
+            window.alert(errorMessage);
+        } finally {
+            trigger.disabled = false;
+        }
+    });
 
     function setCount(start, end, total) {
         count.textContent = (count.dataset.countTemplate || '')
@@ -113,7 +148,7 @@
             const reprint = document.createElement('button');
             reprint.className = 'btn btn-outline-secondary btn-sm';
             reprint.type = 'button';
-            reprint.dataset.qzPrint = 'dispensing_receipt';
+            reprint.dataset.historyReprint = '';
             reprint.dataset.pdfEndpoint = `dispensing-history.php?receipt_pdf=${encodeURIComponent(String(first.history_id || ''))}`;
             reprint.title = groupsContainer.dataset.reprintLabel || '';
             reprint.setAttribute('aria-label', reprint.title);

@@ -60,5 +60,12 @@
         </div>
     </section>
     @_history_qz_printing_html@
+    <div class="modal fade" tabindex="-1" aria-labelledby="history-reprint-title" aria-hidden="true" data-history-reprint-modal>
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+            <div class="modal-header"><h2 class="modal-title fs-5" id="history-reprint-title">@dispense_receipt_title@</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@dispensing_history_close@"></button></div>
+            <div class="modal-body p-0"><iframe class="dispensing-receipt-frame" title="@dispense_receipt_title@" data-history-reprint-frame></iframe></div>
+            <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">@dispense_receipt_cancel@</button><button class="btn btn-primary" type="button" data-qz-print="dispensing_receipt" data-history-reprint-confirm>@qz_print_receipt_direct@</button></div>
+        </div></div>
+    </div>
 </main>
 <script src="@history_script_url@" defer></script>
