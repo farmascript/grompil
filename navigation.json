@@ -1,7 +1,7 @@
 {
     "schemaVersion": 1,
     "application": "grompil",
-    "applicationVersion": "0.18.339",
+    "applicationVersion": "0.18.355",
     "defaultLanguage": "nl",
     "languages": [
         "nl",
@@ -931,6 +931,36 @@
                 }
             },
             "sequence_number": "18.1",
+            "action": "manage"
+        },
+        {
+            "id": 74271,
+            "module": "apb-products-test.php",
+            "group": "platform",
+            "public_visibility": false,
+            "i18n": {
+                "nl": {
+                    "title": "APB-producten testen",
+                    "description": "Controleer CNK-, GTIN-, naam- en tariefgegevens uit de APB-catalogus.",
+                    "keywords": []
+                },
+                "fr": {
+                    "title": "Tester les produits APB",
+                    "description": "Vérifier les données CNK, GTIN, nom et tarif du catalogue APB.",
+                    "keywords": []
+                },
+                "en": {
+                    "title": "Test APB products",
+                    "description": "Check CNK, GTIN, name and tariff data from the APB catalogue.",
+                    "keywords": []
+                },
+                "de": {
+                    "title": "APB-Produkte testen",
+                    "description": "CNK-, GTIN-, Namens- und Tarifdaten aus dem APB-Katalog prüfen.",
+                    "keywords": []
+                }
+            },
+            "sequence_number": "18.2",
             "action": "manage"
         },
         {

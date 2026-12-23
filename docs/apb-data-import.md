@@ -89,3 +89,13 @@ totalen. Als een deel faalt, begin die database opnieuw bij deel 01. De
 generator valideert recordlengtes, velden, dubbele sleutels en overeenkomende
 CNK-sets vóórdat SQL wordt geschreven. Verwerking van UPDATE-bestanden blijft
 een afzonderlijke latere stap.
+
+## APB-lookupproef
+
+De TAR-catalogus is lokaal en op de testdatabase geïmporteerd. De volgende
+integratiestap is een platform-beheerde, alleen-lezen proefpagina die exacte
+CNK- en GTIN-zoeking en naam-prefixzoeking vergelijkt met de APB-records. De
+prijsweergave gebruikt de meest recente prijsrij waarvan de ingangsdatum niet
+later is dan vandaag. De proefpagina is bedoeld om de gegevens te controleren
+voordat de aflevermodule op de APB-catalogus wordt aangesloten. Een ingevoerde
+13-cijferige EAN wordt als GTIN-14 met voorloopnul opgezocht.

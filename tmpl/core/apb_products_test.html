@@ -1,0 +1,17 @@
+<div class="mb-4">
+    <h1 class="h2">@apb_products_test_title@</h1>
+    <p class="text-secondary">@apb_products_test_intro@</p>
+</div>
+<section class="card shadow-sm mb-4">
+    <div class="card-body">
+        <form method="get" action="apb-products-test.php" class="row g-3 align-items-end">
+            <div class="col-md-9">
+                <label class="form-label" for="apb-products-query">@apb_products_test_query_label@</label>
+                <input class="form-control" id="apb-products-query" name="q" type="search" maxlength="200" value="@apb_products_test_query@" autocomplete="off">
+                <div class="form-text">@apb_products_test_help@</div>
+            </div>
+            <div class="col-md-3 d-grid"><button class="btn btn-primary" type="submit">@apb_products_test_search@</button></div>
+        </form>
+    </div>
+</section>
+@_apb_products_test_results@

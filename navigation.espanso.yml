@@ -113,6 +113,10 @@ matches:
     replace: "http://localhost:8181/grompil/sam-products-test.php"
     label: sam-products-test.php
 
+  - triggers: [":gp-apb-products-test", ":gpmod"]
+    replace: "http://localhost:8181/grompil/apb-products-test.php"
+    label: apb-products-test.php
+
   - triggers: [":gp-platform-dispensing-keys", ":gpmod"]
     replace: "http://localhost:8181/grompil/platform-dispensing-keys.php"
     label: platform-dispensing-keys.php

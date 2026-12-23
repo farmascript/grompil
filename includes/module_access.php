@@ -51,6 +51,11 @@ function grompil_module_access_rules(): array
             'level_range' => [1, 100],
             'platform_operator_only' => true,
         ],
+        'apb-products-test.php' => [
+            'permission' => 'companies.manage',
+            'level_range' => [1, 100],
+            'platform_operator_only' => true,
+        ],
         'compound-products-test.php' => [
             'permission' => 'companies.manage',
             'level_range' => [1, 100],
