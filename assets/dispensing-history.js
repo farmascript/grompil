@@ -105,12 +105,20 @@
                 header.append(recipient);
             }
             const correct = document.createElement('a');
-            correct.className = 'btn btn-outline-secondary btn-sm ms-auto history-correct-trigger';
+            correct.className = 'btn btn-outline-secondary btn-sm history-correct-trigger';
             correct.href = `dispense.php?history_id=${encodeURIComponent(String(first.history_id || ''))}`;
             correct.title = label('correct');
             correct.setAttribute('aria-label', correct.title);
             correct.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.854.146a.5.5 0 0 0-.707 0L10.5 1.793 14.207 5.5l1.647-1.646a.5.5 0 0 0 0-.708zM9.793 2.5 1 11.293V15h3.707L13.5 6.207z"/></svg>';
-            header.append(correct);
+            const reprint = document.createElement('button');
+            reprint.className = 'btn btn-outline-secondary btn-sm';
+            reprint.type = 'button';
+            reprint.dataset.qzPrint = 'dispensing_receipt';
+            reprint.dataset.pdfEndpoint = `dispensing-history.php?receipt_pdf=${encodeURIComponent(String(first.history_id || ''))}`;
+            reprint.title = groupsContainer.dataset.reprintLabel || '';
+            reprint.setAttribute('aria-label', reprint.title);
+            reprint.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7V2h12v5h1a1 1 0 0 1 1 1v5h-3v2H3v-2H0V8a1 1 0 0 1 1-1zm1-4v4h10V3zm8 10v-3H5v3zM2 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2"/></svg>';
+            header.append(reprint, correct);
             card.append(header);
 
             const responsive = document.createElement('div');

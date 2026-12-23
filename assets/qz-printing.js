@@ -132,11 +132,24 @@
     await qz.print(config, [{ type: 'pixel', format: 'pdf', flavor: 'base64', data: base64 }]);
   };
 
-  document.querySelectorAll('[data-qz-print]').forEach((button) => {
-    button.addEventListener('click', async () => {
+  document.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-qz-print]');
+    if (!button) return;
       button.disabled = true;
       try {
         const type = button.dataset.qzPrint;
+        let pdfBase64 = button.dataset.pdfBase64 || '';
+        if (button.dataset.pdfEndpoint) {
+          const response = await fetch(button.dataset.pdfEndpoint, {
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json' },
+            cache: 'no-store',
+          });
+          if (!response.ok) throw new Error(text.printerFailed);
+          const payload = await response.json();
+          pdfBase64 = String(payload.pdf_base64 || '');
+          if (!pdfBase64) throw new Error(text.printerFailed);
+        }
         if (type === 'analysis_label') {
           const width = Number(button.dataset.qzPageWidthMm);
           const height = Number(button.dataset.qzPageHeightMm);
@@ -148,9 +161,9 @@
             margins: Number(button.dataset.qzMarginsMm || 0),
             scaleContent: button.dataset.qzScaleContent === 'true',
           } : {};
-          await printPdf(type, button.dataset.pdfBase64 || '', text.printerAnalysis || 'Grompil analysis label', printOptions);
+          await printPdf(type, pdfBase64, text.printerAnalysis || 'Grompil analysis label', printOptions);
         }
-        else if (type === 'dispensing_receipt') await printPdf(type, button.dataset.pdfBase64 || '', text.printerReceipt || 'Grompil dispensing receipt');
+        else if (type === 'dispensing_receipt') await printPdf(type, pdfBase64, text.printerReceipt || 'Grompil dispensing receipt');
         else throw new Error(text.printerFailed);
         setStatus(text.printerSent);
       } catch (error) {
@@ -165,6 +178,5 @@
       } finally {
         button.disabled = false;
       }
-    });
   });
 })();

@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-11-20 11:24:48
- * @date_mut: Wed 2026-12-09
+ * @date_mut: Wed 2026-12-23 12:40:08
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -1582,6 +1582,16 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             );
             $receipt = grompil_dispensing_receipt_data($companyId, $sessionId, $walkinTitle, $actorCode);
             $receipt['prescription_number'] = $prescriptionNumber;
+            $receiptLanguage = strtoupper((string) ($_SESSION['language'] ?? 'NL'));
+            // Keep the exact document that was previewed/printed with the
+            // history record, so a later reprint never depends on live data.
+            $receipt['_language'] = $receiptLanguage;
+            $previewPdfBase64 = trim((string) ($payload['receipt_pdf_base64'] ?? ''));
+            $previewPdf = $previewPdfBase64 !== '' ? base64_decode($previewPdfBase64, true) : false;
+            if (!is_string($previewPdf) || strlen($previewPdf) > 10_000_000 || !str_starts_with($previewPdf, '%PDF-')) {
+                $previewPdfBase64 = base64_encode(grompil_dispensing_receipt_pdf($receipt, $receiptLanguage));
+            }
+            $receipt['_pdf_base64'] = $previewPdfBase64;
             $snapshotJson = json_encode($receipt, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
             $historyUpdated = false;
             if ($sourceHistoryId !== null) {

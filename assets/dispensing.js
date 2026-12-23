@@ -3349,7 +3349,9 @@
         if (!receiptConfirmButton) return;
         receiptConfirmButton.disabled = true;
         try {
-            await sessionRequest('complete');
+            await sessionRequest('complete', {
+                receipt_pdf_base64: receiptDirectPrintButton?.dataset.pdfBase64 || '',
+            });
             try {
                 sessionStorage.removeItem(sessionStorageKey);
                 sessionStorage.removeItem(`${sessionStorageKey}-party`);
