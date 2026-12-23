@@ -99,3 +99,20 @@ prijsweergave gebruikt de meest recente prijsrij waarvan de ingangsdatum niet
 later is dan vandaag. De proefpagina is bedoeld om de gegevens te controleren
 voordat de aflevermodule op de APB-catalogus wordt aangesloten. Een ingevoerde
 13-cijferige EAN wordt als GTIN-14 met voorloopnul opgezocht.
+
+De zoekproef is uitgevoerd en werkt. De volgende gegevensstap is daarom de
+aanvulling van de tariefcomponenten voordat deze in de aflevering worden
+gebruikt. Structurele controle van de beschikbare FULL-bestanden:
+
+| Bestand | Records | Lengte | Relevante inhoud |
+| --- | ---: | ---: | --- |
+| TAR23 | 86.870 | 90 bytes | CNK, geldigheidsinterval, groothandelsmarge, economische apothekersmarge en basishonorarium |
+| TAR30 | 51.070 | 62 bytes | CNK, verzekerings-/terugbetalingscategorie, voorwaarden en remgeld |
+| TAR31 | 5.003 | 35 bytes | CNK, geldigheidsdatum, RIZIV-cluster en indicator goedkoopste/substitutie |
+| TAR90 | 260 | 566 bytes | Honorarium-/forfait-CNK, geldigheidsdatum, omschrijving en tussenkomst |
+
+De recordlengtes zijn vast en binnen elk van deze bestanden is de gekozen
+CNK-/datum-/categoriecombinatie uniek. Eerst TAR23, TAR30 en TAR31 importeren
+en valideren; TAR90 apart meenemen waar honoraria of forfaits nodig zijn.
+Daarna kan de toepasselijke prijs- en terugbetalingsregel worden uitgewerkt.
+De bestaande aflevering blijft tot die validatie de huidige bron gebruiken.
