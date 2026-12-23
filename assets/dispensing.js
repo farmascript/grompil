@@ -245,18 +245,32 @@
         profileKboResult.classList.remove('text-danger', 'text-success');
     });
     customerProfileTrigger?.addEventListener('click', openCustomerProfileModal);
-    const renderTariffDetails = (body, records) => {
-        body.replaceChildren();
-        if (!records.length) {
-            body.textContent = body.dataset.emptyLabel || '';
-            return;
+    const tariffCache = new Map();
+    const loadCustomerTariffData = async (customerCode) => {
+        const url = new URL(page.dataset.customerProfileEndpoint, window.location.href);
+        url.searchParams.set('customer_code', customerCode);
+        url.searchParams.set('tariff_data', '1');
+        const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' });
+        const result = await response.json();
+        if (!response.ok || !result.tariff_data) throw new Error('tariff_data_unavailable');
+        tariffCache.set(customerCode, result.tariff_data);
+        return result.tariff_data;
+    };
+    const displayTariffDate = (value) => {
+        if (!value) return '';
+        const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+        return match ? `${match[3]}/${match[2]}/${match[1]}` : String(value);
+    };
+    const renderTariffDetails = (body, customerCode, records, categories = []) => {
+        body.querySelector('[data-customer-tariff-editor]')?.remove();
+        let listContainer = body.querySelector('[data-customer-tariff-list]');
+        if (!listContainer) {
+            listContainer = document.createElement('div');
+            listContainer.dataset.customerTariffList = '';
+            body.append(listContainer);
         }
-        const formatDate = (value) => {
-            if (!value) return '';
-            const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
-            if (!match) return String(value);
-            return `${match[3]}/${match[2]}/${match[1]}`;
-        };
+        listContainer.classList.remove('d-none');
+        listContainer.replaceChildren();
         const addField = (list, label, value) => {
             if (value === null || value === undefined || String(value) === '') return;
             const term = document.createElement('dt');
@@ -267,14 +281,25 @@
             detail.textContent = String(value);
             list.append(term, detail);
         };
-        records.forEach((record, index) => {
+        const activeRecords = records.filter((record) => record.is_active === true || record.is_active === 't');
+        const inactiveRecords = records.filter((record) => record.is_active !== true && record.is_active !== 't');
+        const visibleRecords = body.dataset.showOld === 'true' ? [...activeRecords, ...inactiveRecords] : activeRecords;
+        if (!visibleRecords.length) {
+            const empty = document.createElement('p');
+            empty.className = 'text-secondary mb-2';
+            empty.textContent = body.dataset.emptyLabel || '';
+            listContainer.append(empty);
+        }
+        visibleRecords.forEach((record, index) => {
+            const card = document.createElement('section');
+            card.className = `customer-tariff-record${record.is_active === true || record.is_active === 't' ? '' : ' customer-tariff-record--inactive'}`;
             if (index > 0) {
                 const divider = document.createElement('hr');
                 divider.className = 'my-3';
-                body.append(divider);
+                listContainer.append(divider);
             }
             const list = document.createElement('dl');
-            list.className = 'row mb-0';
+            list.className = 'row mb-2';
             if (body.dataset.customerTariffBody === 'reimbursement') {
                 addField(list, body.dataset.labelCategory, record.reimbursement_category_code
                     ? `${record.reimbursement_category_code}${record.reimbursement_category_label ? ` · ${record.reimbursement_category_label}` : ''}` : '');
@@ -285,39 +310,257 @@
             } else {
                 addField(list, body.dataset.labelType, record.attestation_type_code);
                 addField(list, body.dataset.labelNumber, record.attestation_number);
-                if (record.is_hospitalized === 't' || record.is_hospitalized === 'f') {
+                if (record.is_hospitalized === 't' || record.is_hospitalized === 'f' || typeof record.is_hospitalized === 'boolean') {
                     addField(list, body.dataset.labelHospitalized,
-                        record.is_hospitalized === 't' ? body.dataset.labelYes : body.dataset.labelNo);
+                        record.is_hospitalized === 't' || record.is_hospitalized === true ? body.dataset.labelYes : body.dataset.labelNo);
                 }
             }
-            addField(list, body.dataset.labelValidFrom, formatDate(record.valid_from));
-            addField(list, body.dataset.labelValidUntil, formatDate(record.valid_until));
-            addField(list, body.dataset.labelSourceChecked, formatDate(record.source_checked_at));
-            body.append(list);
+            addField(list, body.dataset.labelValidFrom, displayTariffDate(record.valid_from));
+            addField(list, body.dataset.labelValidUntil, displayTariffDate(record.valid_until));
+            addField(list, body.dataset.labelSourceChecked, displayTariffDate(record.source_checked_at));
+            card.append(list);
+            const actions = document.createElement('div');
+            actions.className = 'd-flex justify-content-end gap-2';
+            const makeAction = (action, label) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'btn btn-sm btn-outline-secondary';
+                button.dataset.customerTariffAction = action;
+                button.dataset.recordId = String(record.id);
+                button.textContent = label;
+                actions.append(button);
+            };
+            if (record.is_active === true || record.is_active === 't') {
+                makeAction('edit', body.dataset.labelEdit);
+                makeAction('deactivate', body.dataset.labelSetInactive);
+            } else {
+                makeAction('reactivate', body.dataset.labelReactivate);
+            }
+            card.append(actions);
+            listContainer.append(card);
         });
+        const historyButton = document.createElement('button');
+        historyButton.type = 'button';
+        historyButton.className = 'btn btn-link px-0 mt-2';
+        historyButton.dataset.customerTariffHistoryToggle = '';
+        historyButton.textContent = body.dataset.showOld === 'true'
+            ? body.dataset.labelHideOld : body.dataset.labelShowOld;
+        listContainer.append(historyButton);
+        body._tariffCategories = categories;
+        body._tariffCustomerCode = customerCode;
+        body._tariffRecords = records;
+        body._tariffListContainer = listContainer;
+    };
+    const openTariffEditor = (body, kind, record = {}) => {
+        body.querySelector('[data-customer-tariff-editor]')?.remove();
+        body.querySelector('[data-customer-tariff-list]')?.classList.add('d-none');
+        const form = document.createElement('form');
+        form.className = 'customer-tariff-editor';
+        form.dataset.customerTariffEditor = '';
+        const fields = kind === 'reimbursement'
+            ? [
+                { name: 'reimbursement_category_code', label: body.dataset.labelCategory, type: 'select', required: true },
+                { name: 'mutuality_code', label: body.dataset.labelMutuality, type: 'text', max: 40 },
+                { name: 'mutuality_category_code', label: body.dataset.labelMutualityCategory, type: 'text', max: 40 },
+                { name: 'cg1_code', label: body.dataset.labelCg1, type: 'text', max: 40 },
+                { name: 'cg2_code', label: body.dataset.labelCg2, type: 'text', max: 40 },
+            ]
+            : [
+                { name: 'attestation_type_code', label: body.dataset.labelType, type: 'text', max: 80, required: true },
+                { name: 'attestation_number', label: body.dataset.labelNumber, type: 'text', max: 120 },
+                { name: 'is_hospitalized', label: body.dataset.labelHospitalized, type: 'boolean' },
+            ];
+        fields.push(
+            { name: 'valid_from', label: body.dataset.labelValidFrom, type: 'date', required: true },
+            { name: 'valid_until', label: body.dataset.labelValidUntil, type: 'date' },
+            { name: 'source_checked_at', label: body.dataset.labelSourceChecked, type: 'datetime-local' },
+        );
+        if (record.id) {
+            const hidden = document.createElement('input');
+            hidden.type = 'hidden';
+            hidden.name = 'id';
+            hidden.value = String(record.id);
+            form.append(hidden);
+        }
+        fields.forEach((field) => {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'mb-3';
+            const label = document.createElement('label');
+            label.className = 'form-label';
+            label.textContent = field.label;
+            const input = field.type === 'select' || field.type === 'boolean'
+                ? document.createElement('select') : document.createElement('input');
+            input.className = field.type === 'select' || field.type === 'boolean' ? 'form-select' : 'form-control';
+            input.name = field.name;
+            input.required = field.required === true;
+            if (field.type === 'select') {
+                const placeholder = document.createElement('option');
+                placeholder.value = '';
+                placeholder.textContent = '—';
+                input.append(placeholder);
+                (body._tariffCategories || []).forEach((category) => {
+                    const option = document.createElement('option');
+                    option.value = category.code;
+                    option.textContent = `${category.code} · ${category.label}`;
+                    input.append(option);
+                });
+            } else if (field.type === 'boolean') {
+                [['', '—'], ['true', body.dataset.labelYes], ['false', body.dataset.labelNo]].forEach(([value, text]) => {
+                    const option = document.createElement('option');
+                    option.value = value;
+                    option.textContent = text;
+                    input.append(option);
+                });
+            } else {
+                input.type = field.type;
+                if (field.max) input.maxLength = field.max;
+            }
+            let value = record[field.name] ?? '';
+            if (!record.id && field.name === 'valid_from') {
+                const today = new Date();
+                value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+            }
+            if (field.name === 'is_hospitalized' && value === 't') value = 'true';
+            if (field.name === 'is_hospitalized' && value === 'f') value = 'false';
+            if (field.type === 'datetime-local' && value) value = String(value).replace(' ', 'T').slice(0, 16);
+            input.value = value;
+            label.htmlFor = `customer-tariff-${field.name}`;
+            input.id = `customer-tariff-${field.name}`;
+            wrapper.append(label, input);
+            form.append(wrapper);
+        });
+        const error = document.createElement('div');
+        error.className = 'alert alert-danger d-none';
+        error.setAttribute('role', 'alert');
+        error.dataset.customerTariffFormError = '';
+        form.append(error);
+        const footer = document.createElement('div');
+        footer.className = 'd-flex justify-content-end gap-2';
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'btn btn-outline-secondary';
+        cancel.textContent = body.dataset.labelCancel;
+        cancel.addEventListener('click', () => {
+            form.remove();
+            body.querySelector('[data-customer-tariff-list]')?.classList.remove('d-none');
+        });
+        const save = document.createElement('button');
+        save.type = 'submit';
+        save.className = 'btn btn-primary';
+        save.textContent = body.dataset.labelSave;
+        footer.append(cancel, save);
+        form.append(footer);
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            error.classList.add('d-none');
+            save.disabled = true;
+            const recordData = Object.fromEntries(new FormData(form).entries());
+            try {
+                const response = await fetch(page.dataset.customerProfileEndpoint, {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                    body: JSON.stringify({
+                        action: 'tariff_save', type: kind, customer_code: body._tariffCustomerCode,
+                        csrf_token: page.dataset.csrfToken, record: recordData,
+                    }),
+                });
+                const result = await response.json();
+                if (!response.ok || !result.tariff_data) throw new Error(result.error || 'tariff_data_unavailable');
+                tariffCache.set(body._tariffCustomerCode, result.tariff_data);
+                form.remove();
+                renderTariffDetails(body, body._tariffCustomerCode,
+                    kind === 'reimbursement' ? result.tariff_data.reimbursement_profiles : result.tariff_data.attestations,
+                    result.tariff_data.reimbursement_categories || []);
+            } catch {
+                error.textContent = body.dataset.errorLabel || '';
+                error.classList.remove('d-none');
+            } finally {
+                save.disabled = false;
+            }
+        });
+        body.append(form);
     };
     document.addEventListener('click', async (event) => {
         const trigger = event.target.closest('[data-customer-tariff-trigger]');
-        if (!trigger) return;
-        const kind = trigger.dataset.customerTariffTrigger;
-        const modal = document.getElementById(kind === 'reimbursement' ? 'customerReimbursementModal' : 'customerAttestationsModal');
-        const body = modal?.querySelector('[data-customer-tariff-body]');
-        const customerCode = page.dataset.patientCode || '';
-        if (!modal || !body || !customerCode) return;
-        window.bootstrap?.Modal?.getOrCreateInstance(modal).show();
-        body.textContent = body.dataset.loadingLabel || '';
+        if (trigger) {
+            const kind = trigger.dataset.customerTariffTrigger;
+            const modal = document.getElementById(kind === 'reimbursement' ? 'customerReimbursementModal' : 'customerAttestationsModal');
+            const body = modal?.querySelector('[data-customer-tariff-body]');
+            const customerCode = page.dataset.patientCode || '';
+            if (!modal || !body || !customerCode) return;
+            window.bootstrap?.Modal?.getOrCreateInstance(modal).show();
+            body.querySelector('[data-customer-tariff-list]').textContent = body.dataset.loadingLabel || '';
+            body.dataset.showOld = 'false';
+            try {
+                const data = await loadCustomerTariffData(customerCode);
+                renderTariffDetails(body, customerCode,
+                    kind === 'reimbursement' ? data.reimbursement_profiles : data.attestations,
+                    data.reimbursement_categories || []);
+            } catch {
+                body.querySelector('[data-customer-tariff-list]').textContent = body.dataset.errorLabel || '';
+            }
+            return;
+        }
+        const addButton = event.target.closest('[data-customer-tariff-add]');
+        if (addButton) {
+            const type = addButton.dataset.customerTariffAdd;
+            const modal = addButton.closest('.modal');
+            const body = modal?.querySelector('[data-customer-tariff-body]');
+            if (!body) return;
+            try {
+                const data = await loadCustomerTariffData(page.dataset.patientCode || '');
+                renderTariffDetails(body, page.dataset.patientCode || '',
+                    type === 'reimbursement' ? data.reimbursement_profiles : data.attestations, data.reimbursement_categories || []);
+                openTariffEditor(body, type);
+            } catch {
+                body.querySelector('[data-customer-tariff-list]').textContent = body.dataset.errorLabel || '';
+            }
+            return;
+        }
+        const historyToggle = event.target.closest('[data-customer-tariff-history-toggle]');
+        if (historyToggle) {
+            const body = historyToggle.closest('[data-customer-tariff-body]');
+            const data = tariffCache.get(body?._tariffCustomerCode || '');
+            if (!body || !data) return;
+            body.dataset.showOld = body.dataset.showOld === 'true' ? 'false' : 'true';
+            const records = body.dataset.customerTariffBody === 'reimbursement' ? data.reimbursement_profiles : data.attestations;
+            renderTariffDetails(body, body._tariffCustomerCode, records, data.reimbursement_categories || []);
+            return;
+        }
+        const actionButton = event.target.closest('[data-customer-tariff-action]');
+        if (!actionButton) return;
+        const body = actionButton.closest('[data-customer-tariff-body]');
+        const type = body?.dataset.customerTariffBody;
+        const data = tariffCache.get(body?._tariffCustomerCode || '');
+        if (!body || !data) return;
+        const records = type === 'reimbursement' ? data.reimbursement_profiles : data.attestations;
+        const record = records.find((item) => String(item.id) === actionButton.dataset.recordId);
+        if (!record) return;
+        if (actionButton.dataset.customerTariffAction === 'edit') {
+            openTariffEditor(body, type, record);
+            return;
+        }
+        const setActive = actionButton.dataset.customerTariffAction === 'reactivate';
         try {
-            const url = new URL(page.dataset.customerProfileEndpoint, window.location.href);
-            url.searchParams.set('customer_code', customerCode);
-            url.searchParams.set('tariff_data', '1');
-            const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' });
+            const response = await fetch(page.dataset.customerProfileEndpoint, {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({
+                    action: 'tariff_set_active', type, id: Number(record.id), is_active: setActive,
+                    customer_code: body._tariffCustomerCode, csrf_token: page.dataset.csrfToken,
+                }),
+            });
             const result = await response.json();
             if (!response.ok || !result.tariff_data) throw new Error('tariff_data_unavailable');
-            renderTariffDetails(body, kind === 'reimbursement'
-                ? (result.tariff_data.reimbursement_profiles || [])
-                : (result.tariff_data.attestations || []));
+            tariffCache.set(body._tariffCustomerCode, result.tariff_data);
+            renderTariffDetails(body, body._tariffCustomerCode,
+                type === 'reimbursement' ? result.tariff_data.reimbursement_profiles : result.tariff_data.attestations,
+                result.tariff_data.reimbursement_categories || []);
         } catch {
-            body.textContent = body.dataset.errorLabel || '';
+            const error = document.createElement('div');
+            error.className = 'small text-danger mt-2';
+            error.textContent = body.dataset.errorLabel || '';
+            body.append(error);
         }
     });
     customerProfileModal?.addEventListener('shown.bs.modal', async () => {
@@ -1967,7 +2210,7 @@
                 if (party.address) {
                     address.textContent = party.address;
                 } else {
-                    address.className = 'patient-no-address';
+                    address.className = 'patient-no-address-label';
                     address.title = page.dataset.textPatientNoAddress || '';
                     address.setAttribute('aria-label', address.title);
                     address.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.2 1 7h1.7v7h4v-4h2.6v4h4V7H15L8 1.2Zm0 1.6L12 6.1v6.2h-1.2v-4H5.2v4H4V6.1l4-3.3Z"/><path d="m2.5 2.5 11 11" fill="none" stroke="#dc3545" stroke-width="1.7" stroke-linecap="round"/></svg>';
@@ -2019,7 +2262,8 @@
                 profileTrigger.type = 'button';
                 profileTrigger.dataset.customerProfileTrigger = '';
                 profileTrigger.dataset.hasProfile = 'false';
-                profileTrigger.setAttribute('aria-label', customerProfileModal?.querySelector('.modal-title')?.textContent.trim() || '');
+                profileTrigger.title = customerProfileModal?.querySelector('.modal-title')?.textContent.trim() || '';
+                profileTrigger.setAttribute('aria-label', profileTrigger.title);
                 profileTrigger.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5A1.5 1.5 0 0 1 5.5 0h5A1.5 1.5 0 0 1 12 1.5V2h1.5A1.5 1.5 0 0 1 15 3.5v11a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 14.5v-11A1.5 1.5 0 0 1 2.5 2H4zM5 2h6v-.5a.5.5 0 0 0-.5-.5h-5a.5.5 0 0 0-.5.5zM2.5 3a.5.5 0 0 0-.5.5v11a.5.5 0 0 0 .5.5h11a.5.5 0 0 0 .5-.5v-11a.5.5 0 0 0-.5-.5H12v1H4V3z"/><path d="M5 6.5A1.5 1.5 0 1 1 8 6.5a1.5 1.5 0 0 1-3 0M4.5 10a2 2 0 0 1 4 0v.5h-4zM10 6h2v1h-2zm0 2h2v1h-2zm0 2h2v1h-2z"/></svg>';
                 profileTrigger.addEventListener('click', openCustomerProfileModal);
                 patientDetails.append(profileTrigger);

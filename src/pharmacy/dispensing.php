@@ -1070,7 +1070,7 @@ if ($selectedPatient) {
     ])));
     $patientAddressHtml = $patientBarAddress !== ''
         ? '<span>' . e($patientBarAddress) . '</span>'
-        : '<span class="patient-no-address" title="' . e($customerText('patient_no_address')) . '" aria-label="' . e($customerText('patient_no_address')) . '"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.2 1 7h1.7v7h4v-4h2.6v4h4V7H15L8 1.2Zm0 1.6L12 6.1v6.2h-1.2v-4H5.2v4H4V6.1l4-3.3Z"/><path d="m2.5 2.5 11 11" fill="none" stroke="#dc3545" stroke-width="1.7" stroke-linecap="round"/></svg></span>';
+        : '<span class="patient-no-address-label" title="' . e($customerText('patient_no_address')) . '" aria-label="' . e($customerText('patient_no_address')) . '"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.2 1 7h1.7v7h4v-4h2.6v4h4V7H15L8 1.2Zm0 1.6L12 6.1v6.2h-1.2v-4H5.2v4H4V6.1l4-3.3Z"/><path d="m2.5 2.5 11 11" fill="none" stroke="#dc3545" stroke-width="1.7" stroke-linecap="round"/></svg></span>';
     $patientMetadata = fn_moduleTemplateRender('dispensing', 'dispensing_patient_detail.html', [
         '_patient_address_html' => $patientAddressHtml,
         '_patient_tariff_buttons_html' => $patientTariffButtonsHtml,
@@ -1145,6 +1145,15 @@ $patientProfileModalHtml .= fn_moduleTemplateRender('dispensing', 'dispensing_cu
     'customer_tariff_valid_from' => e(fn_t('customer_tariff_valid_from')),
     'customer_tariff_valid_until' => e(fn_t('customer_tariff_valid_until')),
     'customer_tariff_source_checked' => e(fn_t('customer_tariff_source_checked')),
+    'customer_tariff_add' => e(fn_t('customer_tariff_add')),
+    'customer_tariff_edit' => e(fn_t('customer_tariff_edit')),
+    'customer_tariff_set_inactive' => e(fn_t('customer_tariff_set_inactive')),
+    'customer_tariff_reactivate' => e(fn_t('customer_tariff_reactivate')),
+    'customer_tariff_show_old' => e(fn_t('customer_tariff_show_old')),
+    'customer_tariff_hide_old' => e(fn_t('customer_tariff_hide_old')),
+    'customer_tariff_save' => e(fn_t('customer_tariff_save')),
+    'customer_tariff_cancel' => e(fn_t('customer_tariff_cancel')),
+    'customer_tariff_category_required' => e(fn_t('customer_tariff_category_required')),
 ]);
 $auditLine = $selectedPatient
     ? str_replace(['{creator}', '{created}', '{updater}', '{updated}'], [

@@ -41,7 +41,8 @@
 
 .dispensing-patient-metadata{display:flex;align-items:flex-end;gap:.35rem;font-size:.82rem;color:#647780;flex-wrap:wrap}.dispensing-patient-metadata .contact-manager-trigger{padding:.15rem .45rem}
 .dispensing-patient-metadata .fixed-caregiver-link{font:inherit;line-height:1.2;cursor:pointer;text-decoration:none}
-.dispensing-patient-metadata .patient-no-address{display:inline-flex;align-items:center;color:#76858d}.dispensing-patient-metadata .customer-tariff-trigger{margin-right:.1rem}
+.dispensing-patient-metadata .patient-no-address-label{display:inline-flex;align-items:center;justify-content:center;padding:.18rem .4rem;border:1px solid #ced8dd;border-radius:.375rem;color:#76858d;background:#fff}.dispensing-patient-metadata .customer-tariff-trigger{margin-right:.1rem}
+.customer-tariff-record--inactive{opacity:.68}.customer-tariff-record--inactive .btn{opacity:1}
 .customer-profile-trigger{display:inline-flex;align-items:center;justify-content:center;padding:.15rem .45rem}.customer-profile-trigger svg{flex:none}.customer-profile-fields{padding:1rem;background-color:#f1f5f3;border:1px solid #dce4e8;border-radius:.6rem}.customer-profile-fields .form-control{background-color:#fff}
 #contact-manager-modal .modal-body{background-color:#fff}
 #contact-manager-modal .contact-manager-row{background-color:#f1f5f3}

@@ -704,6 +704,7 @@ CREATE TABLE IF NOT EXISTS dt_customer_reimbursement_profiles (
     source_checked_at TIMESTAMPTZ,
     source_key VARCHAR(32) NOT NULL DEFAULT 'manual' CHECK (source_key ~ '^[a-z][a-z0-9_-]{0,31}$'),
     source_reference VARCHAR(120),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_by_user_code VARCHAR(6) NOT NULL REFERENCES bt_users (user_code) ON DELETE RESTRICT,
     updated_by_user_code VARCHAR(6) NOT NULL REFERENCES bt_users (user_code) ON DELETE RESTRICT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -712,7 +713,7 @@ CREATE TABLE IF NOT EXISTS dt_customer_reimbursement_profiles (
     CHECK (valid_until IS NULL OR valid_until >= valid_from)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS dt_customer_reimbursement_profiles_open_idx
-    ON dt_customer_reimbursement_profiles (company_id, customer_code) WHERE valid_until IS NULL;
+    ON dt_customer_reimbursement_profiles (company_id, customer_code) WHERE valid_until IS NULL AND is_active;
 CREATE INDEX IF NOT EXISTS dt_customer_reimbursement_profiles_effective_idx
     ON dt_customer_reimbursement_profiles (company_id, customer_code, valid_from DESC, valid_until);
 
@@ -728,6 +729,7 @@ CREATE TABLE IF NOT EXISTS dt_customer_tariff_attestations (
     source_checked_at TIMESTAMPTZ,
     source_key VARCHAR(32) NOT NULL DEFAULT 'manual' CHECK (source_key ~ '^[a-z][a-z0-9_-]{0,31}$'),
     source_reference VARCHAR(120),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_by_user_code VARCHAR(6) NOT NULL REFERENCES bt_users (user_code) ON DELETE RESTRICT,
     updated_by_user_code VARCHAR(6) NOT NULL REFERENCES bt_users (user_code) ON DELETE RESTRICT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -737,6 +739,10 @@ CREATE TABLE IF NOT EXISTS dt_customer_tariff_attestations (
 );
 CREATE INDEX IF NOT EXISTS dt_customer_tariff_attestations_effective_idx
     ON dt_customer_tariff_attestations (company_id, customer_code, attestation_type_code, valid_from DESC, valid_until);
+CREATE INDEX IF NOT EXISTS dt_customer_reimbursement_profiles_active_idx
+    ON dt_customer_reimbursement_profiles (company_id, customer_code, valid_from DESC) WHERE is_active;
+CREATE INDEX IF NOT EXISTS dt_customer_tariff_attestations_active_idx
+    ON dt_customer_tariff_attestations (company_id, customer_code, valid_from DESC) WHERE is_active;
 
 CREATE TABLE IF NOT EXISTS dt_dispensing_sessions (
     id UUID PRIMARY KEY,

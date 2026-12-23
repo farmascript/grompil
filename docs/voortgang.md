@@ -19,6 +19,10 @@
 
 ## 23 december 2026
 
+- De modals voor mutualiteits- en attestgegevens ondersteunen toevoegen en wijzigen. Verwijderen zet een rij op inactief; met **Oude gegevens tonen** verschijnen inactieve rijen weer en kunnen ze opnieuw geactiveerd worden. `schema.sql` en migratie `migrations/20261223_193725_customer_tariff_active_flag.sql` voegen de statusvelden toe. Versie `0.18.363`.
+
+- Het doorgestreepte adresicoon staat nu in een omlijnd label. De dynamische patiëntprofielknop behoudt zijn hover-title ook na wisselen van patiënt. Versie `0.18.362`.
+
 - De modals voor mutualiteits-/terugbetalingsgegevens en attestgegevens tonen ook de registratiedatum van de laatste bronraadpleging. Versie `0.18.361`.
 
 - In het afleverscherm is de tekst voor een ontbrekend adres vervangen door een doorgestreept adresicoon. Er zijn twee patiëntknoppen toegevoegd voor de bestaande mutualiteits-/terugbetalingsgegevens en attestgegevens; de modals tonen de opgeslagen tijdsgebonden gegevens voor de actieve patiënt. De standaard- en wide-layout hebben beide de knoppen, detailregel en modals. Versie `0.18.360`.

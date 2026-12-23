@@ -175,11 +175,20 @@ function grompil_customer_tariff_data_get(int $companyId, string $customerCode):
     $languageColumn = match (strtoupper((string) ($_SESSION['language'] ?? 'NL'))) {
         'FR' => 'label_fr', 'EN' => 'label_en', 'DE' => 'label_de', default => 'label_nl',
     };
-    $data = ['reimbursement_profiles' => [], 'attestations' => []];
+    $data = ['reimbursement_profiles' => [], 'attestations' => [], 'reimbursement_categories' => []];
     try {
+        $categories = db_query_params(
+            'customer_tariff.reimbursement_categories',
+            'SELECT code, ' . $languageColumn . ' AS label
+             FROM xt_apb_reimbursement_categories WHERE is_active ORDER BY sort_order, code',
+            []
+        );
+        while ($row = pg_fetch_assoc($categories)) {
+            $data['reimbursement_categories'][] = $row;
+        }
         $profiles = db_query_params(
             'customer_tariff.reimbursement_profiles',
-            'SELECT profile.reimbursement_category_code, category.' . $languageColumn . ' AS reimbursement_category_label,
+            'SELECT profile.id, profile.is_active, profile.reimbursement_category_code, category.' . $languageColumn . ' AS reimbursement_category_label,
                     profile.mutuality_code, profile.mutuality_category_code, profile.cg1_code, profile.cg2_code,
                     profile.valid_from, profile.valid_until, profile.source_checked_at
              FROM dt_customer_reimbursement_profiles profile
@@ -194,7 +203,7 @@ function grompil_customer_tariff_data_get(int $companyId, string $customerCode):
         }
         $attestations = db_query_params(
             'customer_tariff.attestations',
-            'SELECT attestation_type_code, attestation_number, is_hospitalized,
+            'SELECT id, is_active, attestation_type_code, attestation_number, is_hospitalized,
                     valid_from, valid_until, source_checked_at
              FROM dt_customer_tariff_attestations
              WHERE company_id = $1 AND customer_code = $2
@@ -209,6 +218,193 @@ function grompil_customer_tariff_data_get(int $companyId, string $customerCode):
         throw new RuntimeException('customer_tariff_data_unavailable', 0, $error);
     }
     return $data;
+}
+
+/**
+ * Save one reimbursement-profile or attestation row for a patient.
+ *
+ * @param int $companyId Company identifier.
+ * @param string $customerCode Customer code.
+ * @param string $type Tariff record type.
+ * @param array<string, mixed> $record Submitted values.
+ * @param string $actorCode Authenticated user code.
+ * @return void
+ */
+function grompil_customer_tariff_record_save(
+    int $companyId,
+    string $customerCode,
+    string $type,
+    array $record,
+    string $actorCode
+): void {
+    if (preg_match('/^[A-Z0-9]{6}$/D', $customerCode) !== 1) {
+        throw new InvalidArgumentException('invalid_customer');
+    }
+    $customer = db_query_params(
+        'customer_tariff.customer_check',
+        'SELECT 1 FROM bt_customers WHERE company_id = $1 AND customer_code = $2 AND is_active',
+        [$companyId, $customerCode]
+    );
+    if (pg_num_rows($customer) !== 1) {
+        throw new InvalidArgumentException('invalid_customer');
+    }
+    $idValue = $record['id'] ?? '';
+    if (!is_int($idValue) && !is_string($idValue)) {
+        throw new InvalidArgumentException('invalid_tariff_record');
+    }
+    $id = $idValue === '' ? null : filter_var($idValue, FILTER_VALIDATE_INT);
+    if ($idValue !== '' && ($id === false || $id < 1)) {
+        throw new InvalidArgumentException('invalid_tariff_record');
+    }
+    $parseDate = static function (mixed $value, bool $required): ?string {
+        if (!is_string($value)) {
+            throw new InvalidArgumentException('invalid_tariff_date');
+        }
+        $value = trim($value);
+        if ($value === '') {
+            if ($required) throw new InvalidArgumentException('invalid_tariff_date');
+            return null;
+        }
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+        if (!$date || $date->format('Y-m-d') !== $value) {
+            throw new InvalidArgumentException('invalid_tariff_date');
+        }
+        return $value;
+    };
+    $validFrom = $parseDate($record['valid_from'] ?? '', true);
+    $validUntil = $parseDate($record['valid_until'] ?? '', false);
+    if ($validUntil !== null && $validUntil < $validFrom) {
+        throw new InvalidArgumentException('invalid_tariff_date_range');
+    }
+    $sourceCheckedAtValue = $record['source_checked_at'] ?? '';
+    if (!is_string($sourceCheckedAtValue)) {
+        throw new InvalidArgumentException('invalid_tariff_date');
+    }
+    $sourceCheckedAt = trim($sourceCheckedAtValue);
+    if ($sourceCheckedAt !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/D', $sourceCheckedAt)) {
+        throw new InvalidArgumentException('invalid_tariff_date');
+    }
+
+    if ($type === 'reimbursement') {
+        $categoryCode = strtoupper(trim((string) ($record['reimbursement_category_code'] ?? '')));
+        $category = db_query_params(
+            'customer_tariff.category_check',
+            'SELECT 1 FROM xt_apb_reimbursement_categories WHERE code = $1 AND is_active',
+            [$categoryCode]
+        );
+        if (pg_num_rows($category) !== 1) {
+            throw new InvalidArgumentException('invalid_tariff_category');
+        }
+        $values = [];
+        foreach (['mutuality_code', 'mutuality_category_code', 'cg1_code', 'cg2_code'] as $field) {
+            $value = $record[$field] ?? '';
+            if (!is_string($value)) throw new InvalidArgumentException('invalid_tariff_record');
+            $value = trim($value);
+            $limit = $field === 'mutuality_code' ? 40 : 40;
+            if (mb_strlen($value) > $limit) throw new InvalidArgumentException('invalid_tariff_record');
+            $values[$field] = $value === '' ? null : ($field === 'mutuality_code' ? strtoupper($value) : $value);
+        }
+        if ($id === null) {
+            db_query_params(
+                'customer_tariff.reimbursement_insert',
+                'INSERT INTO dt_customer_reimbursement_profiles (
+                    company_id, customer_code, reimbursement_category_code, mutuality_code,
+                    mutuality_category_code, cg1_code, cg2_code, valid_from, valid_until,
+                    source_checked_at, source_key, created_by_user_code, updated_by_user_code
+                 ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NULLIF($10, \'\')::timestamptz, \'manual\',$11,$11)',
+                [$companyId, $customerCode, $categoryCode, $values['mutuality_code'],
+                    $values['mutuality_category_code'], $values['cg1_code'], $values['cg2_code'],
+                    $validFrom, $validUntil, $sourceCheckedAt, $actorCode]
+            );
+        } else {
+            db_query_params(
+                'customer_tariff.reimbursement_update',
+                'UPDATE dt_customer_reimbursement_profiles
+                 SET reimbursement_category_code=$1, mutuality_code=$2, mutuality_category_code=$3,
+                     cg1_code=$4, cg2_code=$5, valid_from=$6, valid_until=$7,
+                     source_checked_at=NULLIF($8, \'\')::timestamptz,
+                     updated_by_user_code=$9, updated_at=now()
+                 WHERE id=$10 AND company_id=$11 AND customer_code=$12',
+                [$categoryCode, $values['mutuality_code'], $values['mutuality_category_code'],
+                    $values['cg1_code'], $values['cg2_code'], $validFrom, $validUntil,
+                    $sourceCheckedAt, $actorCode, $id, $companyId, $customerCode]
+            );
+        }
+        return;
+    }
+
+    if ($type !== 'attestations') {
+        throw new InvalidArgumentException('invalid_tariff_type');
+    }
+    $attestationType = $record['attestation_type_code'] ?? '';
+    $attestationNumber = $record['attestation_number'] ?? '';
+    $hospitalizedValue = $record['is_hospitalized'] ?? '';
+    if (!is_string($attestationType) || !is_string($attestationNumber) || !is_string($hospitalizedValue)) {
+        throw new InvalidArgumentException('invalid_tariff_record');
+    }
+    $attestationType = trim($attestationType);
+    $attestationNumber = trim($attestationNumber);
+    if ($attestationType === '' || mb_strlen($attestationType) > 80 || mb_strlen($attestationNumber) > 120
+        || !in_array($hospitalizedValue, ['', 'true', 'false'], true)) {
+        throw new InvalidArgumentException('invalid_tariff_record');
+    }
+    $hospitalized = $hospitalizedValue === '' ? null : $hospitalizedValue;
+    if ($id === null) {
+        db_query_params(
+            'customer_tariff.attestation_insert',
+            'INSERT INTO dt_customer_tariff_attestations (
+                company_id, customer_code, attestation_type_code, attestation_number,
+                is_hospitalized, valid_from, valid_until, source_checked_at,
+                source_key, created_by_user_code, updated_by_user_code
+             ) VALUES ($1,$2,$3,$4,$5::boolean,$6,$7,NULLIF($8, \'\')::timestamptz, \'manual\',$9,$9)',
+            [$companyId, $customerCode, $attestationType, $attestationNumber === '' ? null : $attestationNumber,
+                $hospitalized, $validFrom, $validUntil, $sourceCheckedAt, $actorCode]
+        );
+    } else {
+        db_query_params(
+            'customer_tariff.attestation_update',
+            'UPDATE dt_customer_tariff_attestations
+             SET attestation_type_code=$1, attestation_number=$2, is_hospitalized=$3::boolean,
+                 valid_from=$4, valid_until=$5, source_checked_at=NULLIF($6, \'\')::timestamptz,
+                 updated_by_user_code=$7, updated_at=now()
+             WHERE id=$8 AND company_id=$9 AND customer_code=$10',
+            [$attestationType, $attestationNumber === '' ? null : $attestationNumber, $hospitalized,
+                $validFrom, $validUntil, $sourceCheckedAt, $actorCode, $id, $companyId, $customerCode]
+        );
+    }
+}
+
+/**
+ * Set the active state of one stored tariff record without deleting its history.
+ *
+ * @param int $companyId Company identifier.
+ * @param string $customerCode Customer code.
+ * @param string $type Tariff record type.
+ * @param int $id Record identifier.
+ * @param bool $isActive New state.
+ * @param string $actorCode Authenticated user code.
+ * @return void
+ */
+function grompil_customer_tariff_record_set_active(
+    int $companyId,
+    string $customerCode,
+    string $type,
+    int $id,
+    bool $isActive,
+    string $actorCode
+): void {
+    $table = match ($type) {
+        'reimbursement' => 'dt_customer_reimbursement_profiles',
+        'attestations' => 'dt_customer_tariff_attestations',
+        default => throw new InvalidArgumentException('invalid_tariff_type'),
+    };
+    db_query_params(
+        'customer_tariff.set_active',
+        'UPDATE ' . $table . '
+         SET is_active=$1, updated_by_user_code=$2, updated_at=now()
+         WHERE company_id=$3 AND customer_code=$4 AND id=$5',
+        [$isActive ? 'true' : 'false', $actorCode, $companyId, $customerCode, $id]
+    );
 }
 
 /**
@@ -289,6 +485,24 @@ function grompil_customer_profile_api(int $companyId, string $actorCode): never
         }
     }
     try {
+        if ($method === 'POST' && ($payload['action'] ?? '') === 'tariff_save') {
+            $type = is_string($payload['type'] ?? null) ? $payload['type'] : '';
+            $record = is_array($payload['record'] ?? null) ? $payload['record'] : [];
+            grompil_customer_tariff_record_save($companyId, $customerCode, $type, $record, $actorCode);
+            $respond(['tariff_data' => grompil_customer_tariff_data_get($companyId, $customerCode)]);
+        }
+        if ($method === 'POST' && ($payload['action'] ?? '') === 'tariff_set_active') {
+            $type = is_string($payload['type'] ?? null) ? $payload['type'] : '';
+            $idValue = $payload['id'] ?? null;
+            $activeValue = $payload['is_active'] ?? null;
+            if ((!is_int($idValue) && !(is_string($idValue) && ctype_digit($idValue))) || !is_bool($activeValue)) {
+                $respond(['error' => 'invalid_tariff_record'], 422);
+            }
+            grompil_customer_tariff_record_set_active(
+                $companyId, $customerCode, $type, (int) $idValue, $activeValue, $actorCode
+            );
+            $respond(['tariff_data' => grompil_customer_tariff_data_get($companyId, $customerCode)]);
+        }
         if ($method === 'POST') {
             grompil_customer_profile_save($companyId, $customerCode, $payload, $actorCode);
         }
