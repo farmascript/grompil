@@ -3,7 +3,7 @@
 #
 # @file:          fn_menu_main.sh
 # @author:        lm
-# @Last-modified: Mon 2026-12-21 20:52:36
+# @Last-modified: Wed 2026-12-23 12:35:12
 #
 
 fn_menu_main() {
@@ -55,8 +55,9 @@ fn_menu_main() {
                 bash -i || :
                 ;;
             *)
-                printf '\n%s. %s %s, %s, %s of %s.\n' "$(t invalid_choice)" "$(t choose)" "${l[credits_k]}" "${l[log_k]}" "${l[showSettings_k]}" "${l[quit_k]}"
-                fn_hitAnyKey
+                printf -v message '\n%s: %s. %s %s, %s, %s of %s.\n' "$choice" "$(t invalid_choice)" "$(t choose)" "${l[credits_k]}" "${l[log_k]}" "${l[showSettings_k]}" "${l[quit_k]}"
+				fn_showMessage "$message" err '' c_x_black
+                # fn_hitAnyKey
                 ;;
         esac
     done

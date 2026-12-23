@@ -3432,7 +3432,13 @@
             title.className = 'product-suggestion-title';
             const productName = (language === 'fr' ? product.prescription_name_fr : product.prescription_name_nl)
                 || product.prescription_name_nl || product.prescription_name_fr || product.official_name || '';
-            title.textContent = `${product.cnk} — ${productName}`;
+            const cnk = document.createElement('span');
+            cnk.className = 'product-suggestion-cnk';
+            cnk.textContent = product.cnk;
+            const isRevoked = [product.amp_status, product.ampp_status]
+                .some((status) => String(status || '').toUpperCase() === 'REVOKED');
+            if (withdrawnToggle?.checked && isRevoked) cnk.classList.add('text-danger');
+            title.append(cnk, document.createTextNode(' — '), document.createTextNode(productName));
             title.title = title.textContent;
             const price = document.createElement('span');
             price.className = 'product-suggestion-price price-amount';

@@ -3,7 +3,7 @@
 #
 # @file:          fn_t.sh
 # @author:        lm
-# @Last-modified: Sun 2026-12-20 22:13:43
+# @Last-modified: Wed 2026-12-23 12:33:28
 #
 
 # Keep translations available when this file is loaded before the language file.
@@ -22,13 +22,29 @@ _t_error() {
 # function is named t, fn_t is too long
 t() {
 
-	local key="${1-}" color_key color_name color
-	
-	[[ $# == 1 && -n "$key" ]] || _t_error 'Expected one non-empty translation key.'
+	local key='' color_key color_name color no_color=false
+	case $# in
+		1) key=$1 ;;
+		2)
+			if [[ $1 == -nocol ]]; then
+				key=$2
+				no_color=true
+			elif [[ $2 == -nocol ]]; then
+				key=$1
+				no_color=true
+			else
+				_t_error 'Expected a translation key and optional -nocol.'
+			fi
+			;;
+		*) _t_error 'Expected a translation key and optional -nocol.' ;;
+	esac
+	[[ -n "$key" ]] || _t_error 'Expected one non-empty translation key.'
 	[[ ${l[$key]+defined} ]] || _t_error "Undefined translation key '$key'."
 
 	if [[ "$key" == *_k ]]; then
 		[[ -n "${l[$key]}" ]] || _t_error "Empty keyboard key '$key'."
+		printf '%s' "${l[$key]}"
+	elif [[ "$no_color" == true ]]; then
 		printf '%s' "${l[$key]}"
 	else
 		color_key="${key}_c"

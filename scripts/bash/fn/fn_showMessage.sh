@@ -2,8 +2,29 @@
 
 #
 # @file:          fn_showMessage.sh
-# @Last-modified: Mon 2026-12-21 22:08:41
+# @Last-modified: Wed 2026-12-23 11:43:25
 #
+
+fn_magweg() {
+    local message='' status=err colorBckgrnd='' colorTxt='' arg
+
+    for arg in "$@"; do
+        case "$arg" in
+            msg=*)		message=${arg#msg=} ;;
+            stat=*)		status=${arg#stat=} ;;
+            colBack=*)	colorBckgrnd=${arg#colBack=} ;;
+            colTxt=*)	colorTxt=${arg#colTxt=} ;;
+
+            *)  printf 'Onbekend argument: %s\n' "$arg" >&2
+                return 2
+                ;;
+        esac
+    done
+
+    # Hier volgen de bestaande controles en weergavelogica.
+}
+
+
 
 fn_showMessage() {
 	if (( $# < 1 || $# > 4 )); then
@@ -46,7 +67,7 @@ fn_showMessage() {
 	message=${message//[[:cntrl:]]/ }
 	message=${message:0:message_width}
 	printf '\e[%d;1H%s' "$prompt_row" "$clear_line"
-	printf '\e[%d;1H%s%s%s %s %s\r\n' \
+	printf '\e[%d;1H%s%s%s %s %s\r\n ' \
 		"$message_row" \
 		"$clear_line" \
 		"$text_color" \
