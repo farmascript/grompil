@@ -28,6 +28,10 @@ mutualiteitscategorie of tariefattesten.
   worden vastgelegd; CNK's die dezelfde klassecode hebben gebruiken zo hetzelfde
   patiëntattest. Bewaar de klassecode als tekst zodat voorloopnullen behouden
   blijven.
+- `xt_apb_tar23_rule`, `xt_apb_tar30_rule` en `xt_apb_tar31_rule` bewaren de
+  APB-tarief- en terugbetalingsregels met hun volledige bronrecords en
+  gevalideerde CNK-/datumvelden. Ze zijn referentiedata en de applicatierol kan
+  ze alleen lezen.
 
 De ruwe eID- of MCN/XML-respons en een tweede kopie van het INSZ worden niet in
 deze tabellen bewaard. `source_reference` is uitsluitend voor een niet-

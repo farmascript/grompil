@@ -144,3 +144,33 @@ De overige tariferingregels uit TAR23, TAR30 en TAR31 blijven afzonderlijke
 import- en validatiestappen; TAR90 nemen we apart mee waar honoraria of forfaits
 nodig zijn.
 De bestaande aflevering blijft tot die validatie de huidige bron gebruiken.
+
+## TAR23-, TAR30- en TAR31-import
+
+De FULL-snapshot bevat 86.870 TAR23-, 51.070 TAR30- en 5.003 TAR31-records.
+De import bewaart de volledige vaste-lengterecords, naast de gevalideerde
+CNK- en datumvelden. TAR30 bewaart ook het APB-wijzigingstype. De bronrecords
+blijven behouden zodat de financiële en terugbetalingsvelden later exact volgens
+de APB-zonedefinities kunnen worden ontsloten.
+
+Voer `migrations/20261223_202524_apb_tar_reimbursement_rules.sql` uit nadat
+`xt_apb_tar_product` bestaat en vóór de import, eerst lokaal en daarna op test.
+Maak het private importbestand en splits het voor Adminer:
+
+```powershell
+python scripts/make_apb_tar_rules_adminer_sql.py `
+  "C:\usr\Dropbox\apb_files\TAR\FULL\TARcpl" `
+  "C:\Users\Lieven\Documents\Codex\apb_work\TAR-rules-owner.sql.gz"
+python scripts/split_apb_tar_rules_adminer_sql.py `
+  "C:\Users\Lieven\Documents\Codex\apb_work\TAR-rules-owner.sql.gz" `
+  "C:\Users\Lieven\Documents\Codex\apb_work\TAR-rules-owner-parts" `
+  --max-uncompressed-mb 12
+```
+
+De importgenerator valideert recordlengtes, recordtypes, datums, CNK's tegen
+TAR10, dubbele bronrecords en de verwachte recordaantallen. Importeer de
+`TAR-rules-import-owner-part-*.sql.gz`-bestanden in numerieke volgorde als
+eigenaar van de drie nieuwe tabellen. Deel 01 leegt de drie TAR-regeltabellen;
+deel 02 controleert de exacte aantallen. Bij een fout start je die database
+opnieuw bij deel 01. De aflevermodule gebruikt deze regels nog niet voor de
+tarificatie; dit is de gevalideerde database-importstap.

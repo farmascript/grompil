@@ -2679,6 +2679,42 @@ CREATE TABLE IF NOT EXISTS public.xt_apb_tar_attestation_class (
 CREATE INDEX IF NOT EXISTS xt_apb_tar_attestation_class_lookup_idx
     ON public.xt_apb_tar_attestation_class
         (attestation_class_code, cnk, source_supplement_date DESC);
+CREATE TABLE IF NOT EXISTS public.xt_apb_tar23_rule (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    cnk VARCHAR(7) NOT NULL REFERENCES public.xt_apb_tar_product (cnk) ON DELETE CASCADE,
+    source_supplement_date DATE NOT NULL,
+    valid_from DATE,
+    valid_until DATE,
+    source_record CHAR(90) NOT NULL UNIQUE,
+    imported_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (valid_until IS NULL OR valid_from IS NULL OR valid_until >= valid_from)
+);
+CREATE INDEX IF NOT EXISTS xt_apb_tar23_rule_effective_idx
+    ON public.xt_apb_tar23_rule (cnk, valid_from DESC, valid_until);
+
+CREATE TABLE IF NOT EXISTS public.xt_apb_tar30_rule (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    cnk VARCHAR(7) NOT NULL REFERENCES public.xt_apb_tar_product (cnk) ON DELETE CASCADE,
+    source_supplement_date DATE NOT NULL,
+    change_type CHAR(1) NOT NULL CHECK (change_type IN ('1', '2')),
+    effective_date DATE,
+    source_record CHAR(62) NOT NULL UNIQUE,
+    imported_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS xt_apb_tar30_rule_effective_idx
+    ON public.xt_apb_tar30_rule (cnk, effective_date DESC);
+
+CREATE TABLE IF NOT EXISTS public.xt_apb_tar31_rule (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    cnk VARCHAR(7) NOT NULL REFERENCES public.xt_apb_tar_product (cnk) ON DELETE CASCADE,
+    source_supplement_date DATE NOT NULL,
+    effective_date DATE,
+    source_record CHAR(35) NOT NULL UNIQUE,
+    imported_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS xt_apb_tar31_rule_effective_idx
+    ON public.xt_apb_tar31_rule (cnk, effective_date DESC);
+
 CREATE TABLE IF NOT EXISTS public.xt_apb_tar_name (
     cnk VARCHAR(7) NOT NULL REFERENCES public.xt_apb_tar_product (cnk) ON DELETE CASCADE,
     synonym_no SMALLINT NOT NULL CHECK (synonym_no BETWEEN 1 AND 9),
@@ -2727,7 +2763,7 @@ BEGIN
         EXECUTE format('GRANT SELECT, INSERT ON st_company_product_stock_movements TO %I', app_role);
         EXECUTE format('REVOKE UPDATE, DELETE ON st_company_product_stock_movements FROM %I', app_role);
         EXECUTE format('GRANT USAGE, SELECT ON SEQUENCE ct_company_products_id_seq, ct_company_wholesalers_id_seq, ct_purchase_orders_id_seq, dt_purchase_order_lines_id_seq, dt_company_product_locations_id_seq, st_company_product_stock_movements_id_seq, dt_company_product_prices_id_seq TO %I', app_role);
-        FOREACH catalog_table IN ARRAY ARRAY['xt_prod', 'xt_sam_public_products', 'xt_chem', 'xt_apb_tar_gtin', 'xt_apb_tar_product', 'xt_apb_tar_attestation_class', 'xt_apb_tar_name', 'xt_apb_tar_price'] LOOP
+        FOREACH catalog_table IN ARRAY ARRAY['xt_prod', 'xt_sam_public_products', 'xt_chem', 'xt_apb_tar_gtin', 'xt_apb_tar_product', 'xt_apb_tar_attestation_class', 'xt_apb_tar23_rule', 'xt_apb_tar30_rule', 'xt_apb_tar31_rule', 'xt_apb_tar_name', 'xt_apb_tar_price'] LOOP
             IF to_regclass('public.' || catalog_table) IS NOT NULL THEN
                 EXECUTE format('GRANT SELECT ON TABLE public.%I TO %I', catalog_table, app_role);
             END IF;
