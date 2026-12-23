@@ -19,6 +19,8 @@
 
 ## 23 december 2026
 
+- De omschrijving op het kasticket is verder ingekort: maximaal 20 tekens per afdrukregel in plaats van 40. Langere productomschrijvingen lopen daardoor over extra regels in de omschrijvingskolom. Versie `0.18.357`.
+
 - Minimale patientgebonden invoer voor tarifering voorbereid: `dt_customer_reimbursement_profiles` koppelt OXX/110/111 aan mutualiteitscode, Cat/CG1/CG2 en geldigheid; `dt_customer_tariff_attestations` is apart voor attesten zoals RVT. De bron-/raadpleegdatum wordt bewaard, het INSZ blijft in de bestaande versleutelde identifieropslag en de geboortedatum blijft op `bt_customers`. De referentiecode is `xt_apb_reimbursement_categories`; company-RLS voorkomt inzage tussen bedrijven. Nog geen invoerscherm of tariefberekening aangesloten. Migratie `migrations/20261223_182224_customer_tariff_data.sql`. Versie `0.18.356`.
 
 - Eerste APB-databasestap: `xt_apb_tar_gtin` legt de TAR19-koppeling vast met GTIN als unieke sleutel en een CNK-index. CNK en GTIN blijven tekst zodat voorloopnullen behouden blijven. De migratie is `migrations/20261223_162554_apb_tar_gtin.sql`; nieuwe databases krijgen dezelfde tabel via `schema.sql`. `scripts/make_apb_tar19_adminer_sql.py` controleert TAR19-records en maakt buiten Git één transactioneel SQL-bestand voor Adminer. Als de huidige gebruiker tafeleigenaar is, verleent het SQL-bestand tijdelijk INSERT en trekt dat weer in vóór commit. De applicatierol houdt daarna alleen leesrechten. Versie `0.18.350`.
