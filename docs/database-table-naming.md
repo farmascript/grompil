@@ -71,6 +71,7 @@ The prefix and level answer different questions. For example, `ct_company_users`
 | `pharmacies` | `xt_pharmacies` | 0 |
 | APB TAR19 CNK-to-GTIN relation | `xt_apb_tar_gtin` | 0 |
 | APB TAR10 product source and TAR15 names / TAR21 prices | `xt_apb_tar_product`, `xt_apb_tar_name`, `xt_apb_tar_price` | 0 |
+| APB TAR66 CNK-to-attestation-class relations | `xt_apb_tar_attestation_class` | 0 |
 | shared CNK product master | `xt_prod` | 0 |
 | sparse company-to-product association | `ct_company_products` | 1 |
 | company product locations, stock settings and prices | `dt_company_product_*` | 1 |

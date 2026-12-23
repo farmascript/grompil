@@ -23,6 +23,11 @@ mutualiteitscategorie of tariefattesten.
   gebruiken.
 - `dt_customer_tariff_attestations` bewaart afzonderlijke attesten met type,
   attest-/RIZIV-nummer, hospitalisatiestatus, bron en geldigheidsdatums.
+- `xt_apb_tar_attestation_class` koppelt APB-CNK's aan één of meer
+  driecijferige TAR66-attestklassen. Een patiëntattest kan op dezelfde klasse
+  worden vastgelegd; CNK's die dezelfde klassecode hebben gebruiken zo hetzelfde
+  patiëntattest. Bewaar de klassecode als tekst zodat voorloopnullen behouden
+  blijven.
 
 De ruwe eID- of MCN/XML-respons en een tweede kopie van het INSZ worden niet in
 deze tabellen bewaard. `source_reference` is uitsluitend voor een niet-
@@ -40,5 +45,6 @@ gegevensinname.
 
 De initiële databasewijziging staat in
 `migrations/20261223_182224_customer_tariff_data.sql`. Die maakt de tabellen,
-company-RLS en minimale referentiewaarden aan. Een invoerscherm en koppeling
-met de afleverberekening volgen als volgende ontwikkelstappen.
+company-RLS en minimale referentiewaarden aan. TAR66 krijgt een afzonderlijke
+APB-import; automatische controle van klassecodes bij tarificatie volgt wanneer
+de tariefberekening wordt aangesloten.

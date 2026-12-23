@@ -145,12 +145,12 @@ def write_sql(output: TextIO, products, names, prices, rows_per_insert: int) -> 
         "current_user); END $$;\n"
     )
     output.write(
-        "LOCK TABLE public.xt_apb_tar_product, public.xt_apb_tar_name, "
-        "public.xt_apb_tar_price IN ACCESS EXCLUSIVE MODE;\n"
+        "LOCK TABLE public.xt_apb_tar_attestation_class, public.xt_apb_tar_product, "
+        "public.xt_apb_tar_name, public.xt_apb_tar_price IN ACCESS EXCLUSIVE MODE;\n"
     )
     output.write(
-        "TRUNCATE TABLE public.xt_apb_tar_name, public.xt_apb_tar_price, "
-        "public.xt_apb_tar_product;\n\n"
+        "TRUNCATE TABLE public.xt_apb_tar_attestation_class, public.xt_apb_tar_name, "
+        "public.xt_apb_tar_price, public.xt_apb_tar_product;\n\n"
     )
     emit_inserts(
         output,

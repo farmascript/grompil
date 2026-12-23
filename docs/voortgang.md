@@ -19,6 +19,9 @@
 
 ## 23 december 2026
 
+- APB TAR66 is toegevoegd als afzonderlijke read-only referentietabel met CNK-, supplementdatum- en attestklassekoppelingen. Meerdere klassecodes per CNK worden ondersteund; bijvoorbeeld Eliquis CNK `2843167` en rivaroxaban CNK `4791448` delen code `045`. De private Adminer-importgenerator bewaart de driecijferige code en valideert alle CNK's tegen TAR10. Voer migratie `migrations/20261223_201146_apb_tar66_attestation_class.sql` uit en genereer/importeer daarna het TAR66-bestand lokaal en op test. Softwareversie verhoogd naar `0.18.364`.
+- De TAR-catalogusgenerator leegt bij een volledige herimport nu eerst de afhankelijke TAR66-tabel in dezelfde `TRUNCATE`-opdracht; importeer TAR66 na zo'n catalogusherimport opnieuw. De mislukte truncate op test is transactioneel teruggedraaid. Geen migratie nodig; softwareversie verhoogd naar `0.18.365`.
+
 - De modals voor mutualiteits- en attestgegevens ondersteunen toevoegen en wijzigen. Verwijderen zet een rij op inactief; met **Oude gegevens tonen** verschijnen inactieve rijen weer en kunnen ze opnieuw geactiveerd worden. `schema.sql` en migratie `migrations/20261223_193725_customer_tariff_active_flag.sql` voegen de statusvelden toe. Versie `0.18.363`.
 
 - Het doorgestreepte adresicoon staat nu in een omlijnd label. De dynamische patiëntprofielknop behoudt zijn hover-title ook na wisselen van patiënt. Versie `0.18.362`.

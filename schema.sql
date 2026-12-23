@@ -2667,6 +2667,18 @@ CREATE TABLE IF NOT EXISTS public.xt_apb_tar_product (
     source_record VARCHAR(180) NOT NULL CHECK (char_length(source_record) = 180),
     imported_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS public.xt_apb_tar_attestation_class (
+    cnk VARCHAR(7) NOT NULL
+        REFERENCES public.xt_apb_tar_product (cnk) ON DELETE CASCADE,
+    source_supplement_date DATE NOT NULL,
+    attestation_class_code VARCHAR(3) NOT NULL
+        CHECK (attestation_class_code ~ '^[0-9]{3}$'),
+    imported_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (cnk, source_supplement_date, attestation_class_code)
+);
+CREATE INDEX IF NOT EXISTS xt_apb_tar_attestation_class_lookup_idx
+    ON public.xt_apb_tar_attestation_class
+        (attestation_class_code, cnk, source_supplement_date DESC);
 CREATE TABLE IF NOT EXISTS public.xt_apb_tar_name (
     cnk VARCHAR(7) NOT NULL REFERENCES public.xt_apb_tar_product (cnk) ON DELETE CASCADE,
     synonym_no SMALLINT NOT NULL CHECK (synonym_no BETWEEN 1 AND 9),
@@ -2715,7 +2727,7 @@ BEGIN
         EXECUTE format('GRANT SELECT, INSERT ON st_company_product_stock_movements TO %I', app_role);
         EXECUTE format('REVOKE UPDATE, DELETE ON st_company_product_stock_movements FROM %I', app_role);
         EXECUTE format('GRANT USAGE, SELECT ON SEQUENCE ct_company_products_id_seq, ct_company_wholesalers_id_seq, ct_purchase_orders_id_seq, dt_purchase_order_lines_id_seq, dt_company_product_locations_id_seq, st_company_product_stock_movements_id_seq, dt_company_product_prices_id_seq TO %I', app_role);
-        FOREACH catalog_table IN ARRAY ARRAY['xt_prod', 'xt_sam_public_products', 'xt_chem', 'xt_apb_tar_gtin', 'xt_apb_tar_product', 'xt_apb_tar_name', 'xt_apb_tar_price'] LOOP
+        FOREACH catalog_table IN ARRAY ARRAY['xt_prod', 'xt_sam_public_products', 'xt_chem', 'xt_apb_tar_gtin', 'xt_apb_tar_product', 'xt_apb_tar_attestation_class', 'xt_apb_tar_name', 'xt_apb_tar_price'] LOOP
             IF to_regclass('public.' || catalog_table) IS NOT NULL THEN
                 EXECUTE format('GRANT SELECT ON TABLE public.%I TO %I', catalog_table, app_role);
             END IF;
