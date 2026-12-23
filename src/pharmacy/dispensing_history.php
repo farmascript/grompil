@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Sat 2026-11-21 14:45:25
- * @date_mut: Wed 2026-12-23 12:40:08
+ * @date_mut: Wed 2026-12-23 12:44:00
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -310,5 +310,6 @@ echo fn_templateRender('dispensing_history.html', [
     'history_count_label' => e($countLabel),
     'history_count_template' => e(fn_t('dispensing_history_count')),
     'history_script_url' => e(fn_appBaseHref() . 'assets/dispensing-history.js?v=' . (string) @filemtime(GROMPIL_ROOT . '/assets/dispensing-history.js')),
+    'history_style_url' => e(fn_appBaseHref() . 'assets/dispensing-history.css?v=' . (string) @filemtime(GROMPIL_ROOT . '/assets/dispensing-history.css')),
 ]);
 page_end();
