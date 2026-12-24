@@ -8,8 +8,10 @@
 # define system location
 	if [[ -n "${WSL_DISTRO_NAME:-}" || -n "${WSL_INTEROP:-}" ]]; then
 	    dir_base='/mnt/c/usr/Dropbox/php/grompil'
+	    dir_dropbox='/mnt/c/usr/Dropbox/'
 	else
 	    dir_base="$HOME/grompil_test"
+	    dir_dropbox=''
 	fi
 
 # define some directories
@@ -23,6 +25,8 @@
 	f_cnk_omschr=$dir_farmaFiles/uitvoer.txt
 	f_cnk_chemic=$dir_farmaFiles/uitvoer_chem.txt
 	f_langChoice=$dir_config/langChoice.txt
+
+	f-apb_tar_names=$dir_dropbox/apb_files/tar/full/tarcpl/TAR15a02.txt
 
 # colors with Xterm number"
 	c_x_yellow=226

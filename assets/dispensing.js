@@ -3548,8 +3548,10 @@
             company_locations: String(product.company_locations ?? ''),
             public_price: String(product.public_price ?? ''),
             code_wett: String(product.code_wett ?? ''),
-            is_uh: [product.amp_status, product.ampp_status]
-                .some((productStatus) => String(productStatus || '').toUpperCase() === 'REVOKED'),
+            is_uh: product.apb_status
+                ? ['S', 'I', 'O'].includes(String(product.apb_status).toUpperCase())
+                : [product.amp_status, product.ampp_status]
+                    .some((productStatus) => String(productStatus || '').toUpperCase() === 'REVOKED'),
             quantity: lineQuantity,
             caregiver_code: caregiverByParty.get(String(activePartyId))?.caregiver_code || '',
             caregiver_name: caregiverByParty.get(String(activePartyId))?.name || '',
@@ -3803,9 +3805,11 @@
             const cnk = document.createElement('span');
             cnk.className = 'product-suggestion-cnk';
             cnk.textContent = product.cnk;
-            const isRevoked = [product.amp_status, product.ampp_status]
-                .some((status) => String(status || '').toUpperCase() === 'REVOKED');
-            if (withdrawnToggle?.checked && isRevoked) cnk.classList.add('text-danger');
+            const isWithdrawn = product.apb_status
+                ? ['S', 'I', 'O'].includes(String(product.apb_status).toUpperCase())
+                : [product.amp_status, product.ampp_status]
+                    .some((status) => String(status || '').toUpperCase() === 'REVOKED');
+            if (withdrawnToggle?.checked && isWithdrawn) title.classList.add('text-danger');
             title.append(cnk, document.createTextNode(' — '), document.createTextNode(productName));
             title.title = title.textContent;
             const price = document.createElement('span');

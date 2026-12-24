@@ -238,7 +238,14 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
         $hasXtProd = in_array('xt_prod', grompil_company_product_catalog_sources(), true);
         $totalCount = 0;
         if ($hasXtProd) {
-            $matches = grompil_xt_prod_dispensing_search($productQuery, $limit, $chemOnly, $companyId, $nonZeroStockOnly);
+            $matches = grompil_xt_prod_dispensing_search(
+                $productQuery,
+                $limit,
+                $chemOnly,
+                $companyId,
+                $nonZeroStockOnly,
+                $includeRevoked
+            );
             $totalCount = (int) ($matches[0]['total_count'] ?? 0);
             try {
                 $samDetails = grompil_sam_product_details_by_cnks(
@@ -288,6 +295,7 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
                 'ampp_code' => (string) ($sam['ampp_code'] ?? ''),
                 'amp_status' => $sam['amp_status'] ?? null,
                 'ampp_status' => $sam['ampp_status'] ?? null,
+                'apb_status' => $row['apb_status'] ?? null,
                 'official_name' => $nameNl !== '' ? $nameNl : $nameFr,
                 'name_nl' => $nameNl, 'name_fr' => $nameFr,
                 'prescription_name_nl' => $nameNl, 'prescription_name_fr' => $nameFr,

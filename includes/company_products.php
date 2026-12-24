@@ -35,13 +35,14 @@ function grompil_company_product_catalog_sources(): array
         "SELECT
             to_regclass('public.xt_prod') IS NOT NULL AS xt_prod,
             to_regclass('public.xt_sam_public_products') IS NOT NULL AS sam_products,
-            to_regclass('public.xt_chem') IS NOT NULL AS xt_chem"
+            to_regclass('public.xt_chem') IS NOT NULL AS xt_chem,
+            to_regclass('public.xt_apb_tar_product') IS NOT NULL AS apb_tar_products"
     );
     $row = pg_fetch_assoc($result);
     if (!$row) {
         return $sources;
     }
-    foreach (['xt_prod', 'sam_products', 'xt_chem'] as $source) {
+    foreach (['xt_prod', 'sam_products', 'xt_chem', 'apb_tar_products'] as $source) {
         if (($row[$source] ?? 'f') === 't') {
             $sources[] = $source;
         }
@@ -70,6 +71,9 @@ function grompil_company_product_catalog_union_sql(bool $companyScoped = false):
         ? "COALESCE(NULLIF(description_fr, ''), NULLIF(description_nl, ''), '')"
         : "COALESCE(NULLIF(description_nl, ''), NULLIF(description_fr, ''), '')";
     foreach (grompil_company_product_catalog_sources() as $source) {
+        if ($source === 'apb_tar_products') {
+            continue;
+        }
         $parts[] = match ($source) {
             'xt_prod' => "SELECT cnk,
                 COALESCE(
@@ -147,14 +151,16 @@ function grompil_company_product_catalog_search(string $query, int $limit = 25):
  * @param bool $chemOnly Whether only CNKs beginning with 05 should be returned.
  * @param ?int $companyId Company to use for the stock filter.
  * @param bool $nonZeroStockOnly Whether only CNKs with a non-zero company stock should be returned.
- * @return list<array{cnk:string,description_nl:string,description_fr:string,total_count:int}>
+ * @param bool $includeApbWithdrawn Whether APB statuses S, I and O are included alongside M and U.
+ * @return list<array{cnk:string,description_nl:string,description_fr:string,apb_status:?string,total_count:int}>
  */
 function grompil_xt_prod_dispensing_search(
     string $query,
     int $limit = 20,
     bool $chemOnly = false,
     ?int $companyId = null,
-    bool $nonZeroStockOnly = false
+    bool $nonZeroStockOnly = false,
+    bool $includeApbWithdrawn = false
 ): array
 {
     $query = trim($query);
@@ -210,6 +216,19 @@ function grompil_xt_prod_dispensing_search(
     $params[] = max(1, min($limit, 100));
     $limitPlaceholder = '$' . count($params);
     $cnkFilter = $chemOnly ? "product.cnk LIKE '05%'" : "product.cnk NOT LIKE '05%'";
+    $hasApbCatalog = in_array('apb_tar_products', grompil_company_product_catalog_sources(), true);
+    $apbJoinSql = $hasApbCatalog
+        ? 'LEFT JOIN public.xt_apb_tar_product apb_product ON apb_product.cnk = matched.cnk'
+        : '';
+    $apbStatusSelectSql = $hasApbCatalog
+        ? "substring(apb_product.source_record FROM 46 FOR 1) AS apb_status"
+        : 'NULL::TEXT AS apb_status';
+    $apbStatusFilterSql = '';
+    if ($hasApbCatalog) {
+        $allowedApbStatuses = $includeApbWithdrawn ? "'M', 'U', 'S', 'I', 'O'" : "'M', 'U'";
+        $apbStatusFilterSql = "WHERE apb_product.cnk IS NULL
+             OR substring(apb_product.source_record FROM 46 FOR 1) IN ({$allowedApbStatuses})";
+    }
 
     $result = db_query_params(
         'dispensing.xt_prod_search',
@@ -220,8 +239,10 @@ function grompil_xt_prod_dispensing_search(
             WHERE {$cnkFilter}
               AND {$catalogPredicate}
          ), products AS (
-            SELECT matched.cnk, details.description_nl, details.description_fr
+            SELECT matched.cnk, details.description_nl, details.description_fr,
+                   {$apbStatusSelectSql}
             FROM matched_cnks matched
+            {$apbJoinSql}
             CROSS JOIN LATERAL (
                 SELECT
                     COALESCE(MAX(NULLIF(product.description_nl, '')) FILTER (WHERE product.volgcode = 0), MIN(NULLIF(product.description_nl, '')), '') AS description_nl,
@@ -229,8 +250,9 @@ function grompil_xt_prod_dispensing_search(
                 FROM public.xt_prod product
                 WHERE product.cnk = matched.cnk
             ) details
+            {$apbStatusFilterSql}
          )
-         SELECT cnk, description_nl, description_fr, count(*) OVER() AS total_count
+         SELECT cnk, description_nl, description_fr, apb_status, count(*) OVER() AS total_count
          FROM products
          ORDER BY lower(COALESCE(NULLIF(description_nl, ''), description_fr, '')), cnk
          LIMIT {$limitPlaceholder}",
@@ -243,6 +265,7 @@ function grompil_xt_prod_dispensing_search(
             'cnk' => (string) $row['cnk'],
             'description_nl' => (string) $row['description_nl'],
             'description_fr' => (string) $row['description_fr'],
+            'apb_status' => isset($row['apb_status']) ? (string) $row['apb_status'] : null,
             'total_count' => (int) $row['total_count'],
         ];
     }
