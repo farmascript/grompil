@@ -62,6 +62,25 @@ move focus to its first useful input; expose the expanded/collapsed state with
 `aria-expanded`. Use this pattern consistently for additional records instead
 of adding another permanently empty card.
 
+## Herbruikbare modalen en acties vanuit context
+
+Wanneer dezelfde actie op verschillende schermen nodig is, bied ze waar
+praktisch rechtstreeks vanuit de huidige werkcontext aan met dezelfde
+herbruikbare modaal en gedeelde afhandelroutine. Zo hoeft de gebruiker voor
+een korte taak niet telkens eerst naar een aparte keuzepagina te navigeren.
+
+Een gedeelde modaal hoort dezelfde validatie, rechtencontrole, opslaglogica,
+foutmeldingen en succesfeedback te gebruiken, ongeacht waar ze geopend wordt.
+Geef de modaal de relevante context mee, zoals het geselecteerde product of de
+actieve company, en controleer die context ook server-side. Sluiten of
+annuleren mag geen wijzigingen bewaren die nog niet bevestigd zijn.
+
+Gebruik een modaal voor een afgebakende taak die in de huidige workflow past.
+Een uitgebreide workflow met veel stappen, eigen navigatie of een groot
+overzicht mag een volwaardig scherm behouden. Dat scherm en de modaal kunnen
+wel dezelfde gedeelde componenten en bedrijfslogica gebruiken. Vermijd aparte
+kopieën van dezelfde modalemarkup of dezelfde actie-algoritmes per scherm.
+
 ## Keyboard order in forms
 
 Keep the browser's natural Tab order aligned with the form's visual and data-entry
