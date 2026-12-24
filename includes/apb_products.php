@@ -93,3 +93,79 @@ function grompil_apb_product_search(string $query, int $limit = 50): array
     }
     return $rows;
 }
+
+/**
+ * Return the imported, structured APB data for one CNK.
+ *
+ * @return ?array{product: array<string, mixed>, names: list<array<string, mixed>>, prices: list<array<string, mixed>>, gtins: list<string>, tariffs: array{tar23: list<array<string, mixed>>, tar30: list<array<string, mixed>>, tar31: list<array<string, mixed>>, attestations: list<array<string, mixed>>}}
+ */
+function grompil_apb_product_info_by_cnk(string $cnk): ?array
+{
+    $cnk = trim($cnk);
+    if (preg_match('/^[0-9]{7}$/D', $cnk) !== 1) {
+        return null;
+    }
+
+    $productResult = db_query_params(
+        'apb_products.info_product',
+        "SELECT cnk, source_supplement_date, change_type,
+                substring(source_record FROM 46 FOR 1) AS apb_status,
+                imported_at
+         FROM public.xt_apb_tar_product WHERE cnk=$1",
+        [$cnk]
+    );
+    $product = $productResult ? pg_fetch_assoc($productResult) : false;
+    if (!$product) {
+        return null;
+    }
+
+    $fetchRows = static function (string $queryName, string $sql) use ($cnk): array {
+        $result = db_query_params($queryName, $sql, [$cnk]);
+        $rows = [];
+        while ($result && $row = pg_fetch_assoc($result)) {
+            $rows[] = $row;
+        }
+        return $rows;
+    };
+
+    $names = $fetchRows(
+        'apb_products.info_names',
+        'SELECT synonym_no, name_nl, name_fr FROM public.xt_apb_tar_name WHERE cnk=$1 ORDER BY synonym_no'
+    );
+    $prices = $fetchRows(
+        'apb_products.info_prices',
+        'SELECT price_effective_date, vat_percent, public_price, reimbursement_basis, ex_factory_price,
+                risk_reimbursement_basis, pharmacy_price
+         FROM public.xt_apb_tar_price WHERE cnk=$1 ORDER BY price_effective_date DESC'
+    );
+    $gtinRows = $fetchRows(
+        'apb_products.info_gtins',
+        'SELECT gtin FROM public.xt_apb_tar_gtin WHERE cnk=$1 ORDER BY gtin'
+    );
+    $tariffs = [
+        'tar23' => $fetchRows(
+            'apb_products.info_tar23',
+            'SELECT source_supplement_date, valid_from, valid_until FROM public.xt_apb_tar23_rule WHERE cnk=$1 ORDER BY valid_from DESC NULLS LAST, source_supplement_date DESC'
+        ),
+        'tar30' => $fetchRows(
+            'apb_products.info_tar30',
+            'SELECT source_supplement_date, change_type, effective_date FROM public.xt_apb_tar30_rule WHERE cnk=$1 ORDER BY effective_date DESC NULLS LAST, source_supplement_date DESC'
+        ),
+        'tar31' => $fetchRows(
+            'apb_products.info_tar31',
+            'SELECT source_supplement_date, effective_date FROM public.xt_apb_tar31_rule WHERE cnk=$1 ORDER BY effective_date DESC NULLS LAST, source_supplement_date DESC'
+        ),
+        'attestations' => $fetchRows(
+            'apb_products.info_attestations',
+            'SELECT source_supplement_date, attestation_class_code FROM public.xt_apb_tar_attestation_class WHERE cnk=$1 ORDER BY source_supplement_date DESC, attestation_class_code'
+        ),
+    ];
+
+    return [
+        'product' => $product,
+        'names' => $names,
+        'prices' => $prices,
+        'gtins' => array_values(array_map(static fn (array $row): string => (string) $row['gtin'], $gtinRows)),
+        'tariffs' => $tariffs,
+    ];
+}

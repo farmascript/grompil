@@ -638,6 +638,9 @@
     const productStockMovements = productStockModal?.querySelector('[data-stock-sheet-movements]');
     const productStockError = productStockModal?.querySelector('[data-stock-sheet-error]');
     const productStockFeedback = productStockModal?.querySelector('[data-stock-sheet-feedback]');
+    const apbProductInfoModal = document.querySelector('[data-apb-product-info-modal]');
+    const apbProductInfoBody = apbProductInfoModal?.querySelector('[data-apb-info-body]');
+    const apbProductInfoTitle = apbProductInfoModal?.querySelector('[data-apb-info-title]');
     let productStockSheetData = null;
     const productLocationRows = productLocationModal?.querySelector('[data-company-product-location-rows]');
     const productLocationAddForm = productLocationModal?.querySelector('[data-company-product-location-add-form]');
@@ -2783,6 +2786,13 @@
                     orderIndicator.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 16 16" aria-hidden="true"><path d="m8 1.5 6 3.1v6.8l-6 3.1-6-3.1V4.6L8 1.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M2.2 4.7 8 7.8l5.8-3.1M8 7.8v6.3M5.2 3l5.9 3.1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
                     removeCell.append(orderIndicator);
                 }
+                const info = document.createElement('button');
+                info.type = 'button';
+                info.className = 'basket-remove dispense-product-info-trigger';
+                info.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M.5 8a7.5 7.5 0 1 1 15 0 7.5 7.5 0 0 1-15 0"/><path d="M7.25 7h1.5v4.5h-1.5zm0-2h1.5v1.5h-1.5z"/></svg>';
+                info.title = apbProductInfoModal?.dataset.titleLabel || '';
+                info.setAttribute('aria-label', info.title);
+                info.addEventListener('click', () => openApbProductInfo(product));
                 const posology = document.createElement('button');
                 posology.type = 'button';
                 posology.className = `basket-remove${product.posology_text ? ' basket-remove--posology-filled' : ''}`;
@@ -2815,7 +2825,7 @@
                         showSessionError();
                     }
                 });
-                removeCell.append(posology, edit, remove);
+                removeCell.append(info, posology, edit, remove);
                 tr.append(statusCell, cnkCell, quantity, publicPriceCell, legalCodeCell, totalPriceCell, stockCell, locationCell, descriptionCell, removeCell);
                 rows.append(tr);
             }
@@ -3066,6 +3076,128 @@
             line.company_locations = (data.locations || []).map((location) => String(location.location_code || '')).filter(Boolean).join(', ');
         }
         renderBasket();
+    }
+
+    function openApbProductInfo(product) {
+        if (!apbProductInfoModal || !apbProductInfoBody || !window.bootstrap) return;
+        const cnk = String(product.cnk || '').trim();
+        const label = apbProductInfoModal.dataset.titleLabel || '';
+        apbProductInfoTitle.textContent = `${label} · ${cnk}`;
+        apbProductInfoBody.replaceChildren();
+        const loading = document.createElement('p');
+        loading.className = 'text-secondary mb-0';
+        loading.textContent = apbProductInfoModal.dataset.loadingLabel || '';
+        apbProductInfoBody.append(loading);
+        bootstrap.Modal.getOrCreateInstance(apbProductInfoModal).show();
+
+        const endpoint = new URL(apbProductInfoModal.dataset.endpoint || '', window.location.href);
+        endpoint.searchParams.set('cnk', cnk);
+        fetch(endpoint, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+            .then(async (response) => {
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'lookup_failed');
+                return data;
+            })
+            .then((data) => renderApbProductInfo(data, product))
+            .catch(() => {
+                const error = document.createElement('div');
+                error.className = 'alert alert-danger mb-0';
+                error.textContent = apbProductInfoModal.dataset.errorLabel || '';
+                apbProductInfoBody.replaceChildren(error);
+            });
+    }
+
+    function renderApbProductInfo(data, lineProduct) {
+        if (!apbProductInfoBody || !apbProductInfoModal) return;
+        const labels = apbProductInfoModal.dataset;
+        const product = data.product || {};
+        const section = (title) => {
+            const wrapper = document.createElement('section');
+            wrapper.className = 'mb-4';
+            const heading = document.createElement('h3');
+            heading.className = 'fs-6 border-bottom pb-2';
+            heading.textContent = title;
+            wrapper.append(heading);
+            return wrapper;
+        };
+        const appendFact = (parent, label, value) => {
+            if (value === null || value === undefined || String(value).trim() === '') return;
+            const row = document.createElement('div');
+            row.className = 'd-flex flex-wrap gap-2 mb-1';
+            const key = document.createElement('strong');
+            key.textContent = `${label}:`;
+            const text = document.createElement('span');
+            text.textContent = String(value).trim();
+            row.append(key, text);
+            parent.append(row);
+        };
+        const appendTable = (parent, headers, rows) => {
+            if (!rows.length) {
+                const empty = document.createElement('p');
+                empty.className = 'text-secondary mb-0';
+                empty.textContent = '—';
+                parent.append(empty);
+                return;
+            }
+            const wrapper = document.createElement('div');
+            wrapper.className = 'table-responsive';
+            const table = document.createElement('table');
+            table.className = 'table table-sm table-striped align-middle mb-0';
+            const thead = document.createElement('thead');
+            const headRow = document.createElement('tr');
+            headers.forEach((header) => {
+                const th = document.createElement('th');
+                th.textContent = header;
+                headRow.append(th);
+            });
+            thead.append(headRow);
+            const tbody = document.createElement('tbody');
+            rows.forEach((values) => {
+                const row = document.createElement('tr');
+                values.forEach((value) => {
+                    const td = document.createElement('td');
+                    td.textContent = value === null || value === undefined || value === '' ? '—' : String(value);
+                    row.append(td);
+                });
+                tbody.append(row);
+            });
+            table.append(thead, tbody);
+            wrapper.append(table);
+            parent.append(wrapper);
+        };
+
+        apbProductInfoBody.replaceChildren();
+        const overview = section(labels.apbProductLabel || '');
+        appendFact(overview, 'CNK', product.cnk);
+        appendFact(overview, labels.statusLabel || '', product.apb_status);
+        appendFact(overview, labels.sourceDateLabel || '', product.source_supplement_date);
+        apbProductInfoBody.append(overview);
+
+        const companyData = section(labels.companyDataLabel || '');
+        appendFact(companyData, page.dataset.textProductStock || '', lineProduct.company_stock);
+        appendFact(companyData, page.dataset.textProductLocations || '', lineProduct.company_locations);
+        apbProductInfoBody.append(companyData);
+
+        const namesSection = section(labels.namesLabel || '');
+        appendTable(namesSection, [labels.synonymLabel || '', labels.nlLabel || '', labels.frLabel || ''], (data.names || []).map((row) => [row.synonym_no, row.name_nl, row.name_fr]));
+        apbProductInfoBody.append(namesSection);
+
+        const gtinSection = section(labels.gtinsLabel || '');
+        appendFact(gtinSection, 'GTIN', (data.gtins || []).join(' · ') || '—');
+        apbProductInfoBody.append(gtinSection);
+
+        const pricesSection = section(labels.pricesLabel || '');
+        appendTable(pricesSection, [labels.effectiveDateLabel, labels.publicPriceLabel, labels.reimbursementBasisLabel, labels.pharmacyPriceLabel, labels.vatLabel, labels.exFactoryPriceLabel, labels.riskBasisLabel], (data.prices || []).map((row) => [row.price_effective_date, row.public_price, row.reimbursement_basis, row.pharmacy_price, row.vat_percent, row.ex_factory_price, row.risk_reimbursement_basis]));
+        apbProductInfoBody.append(pricesSection);
+
+        const tariffSection = section(labels.tariffsLabel || '');
+        const tariffRows = [];
+        for (const row of data.tariffs?.tar23 || []) tariffRows.push([labels.tar23Label, row.valid_from || '—', row.valid_until || '—', row.source_supplement_date]);
+        for (const row of data.tariffs?.tar30 || []) tariffRows.push([labels.tar30Label, row.effective_date || '—', row.change_type || '—', row.source_supplement_date]);
+        for (const row of data.tariffs?.tar31 || []) tariffRows.push([labels.tar31Label, row.effective_date || '—', '—', row.source_supplement_date]);
+        for (const row of data.tariffs?.attestations || []) tariffRows.push([labels.attestationLabel, row.attestation_class_code, '—', row.source_supplement_date]);
+        appendTable(tariffSection, [labels.tariffsLabel, labels.effectiveDateLabel, labels.untilLabel, labels.sourceDateLabel], tariffRows);
+        apbProductInfoBody.append(tariffSection);
     }
 
     async function openProductStockSheet(product) {

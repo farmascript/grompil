@@ -25,6 +25,7 @@ require_once GROMPIL_ROOT . '/includes/dispensing_sessions.php';
 require_once GROMPIL_ROOT . '/includes/dispensing_receipt.php';
 require_once GROMPIL_ROOT . '/includes/dispensing_history.php';
 require_once GROMPIL_ROOT . '/includes/qz_printing.php';
+require_once GROMPIL_ROOT . '/includes/apb_products.php';
 $currentUser = require_login();
 $company = require_company_context($currentUser);
 if ($company === null || !grompil_can_access_module('dispense.php', $currentUser, $company)) {
@@ -146,6 +147,31 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
 }
 if ((string) ($_GET['customer_profile_api'] ?? '') === '1') {
     grompil_customer_profile_api($companyId, $actorCode);
+}
+if ((string) ($_GET['apb_product_info_api'] ?? '') === '1') {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store, private');
+    $cnk = trim((string) ($_GET['cnk'] ?? ''));
+    if (preg_match('/^[0-9]{7}$/D', $cnk) !== 1) {
+        http_response_code(400);
+        echo json_encode(['error' => 'invalid_cnk']);
+        exit;
+    }
+    try {
+        $productInfo = grompil_apb_product_info_by_cnk($cnk);
+    } catch (Throwable $error) {
+        error_log('APB product info lookup failed: ' . $error->getMessage());
+        http_response_code(503);
+        echo json_encode(['error' => 'product_info_unavailable']);
+        exit;
+    }
+    if ($productInfo === null) {
+        http_response_code(404);
+        echo json_encode(['error' => 'product_not_found']);
+        exit;
+    }
+    echo json_encode($productInfo, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
 }
 $messageKey = '';
 $editingPatientCode = '';
@@ -1368,6 +1394,34 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     'dispense_select_patient' => $dispenseCustomerText('dispense_select_patient'),
     'dispense_edit_patient' => $customerText('patient_edit'),
     'dispense_product_search' => fn_t('dispense_product_search'),
+    'dispense_product_info_endpoint' => fn_appBaseHref() . 'dispense.php?apb_product_info_api=1',
+    'dispense_product_info_title' => fn_t('dispense_product_info_title'),
+    'dispense_product_info_loading' => fn_t('dispense_product_info_loading'),
+    'dispense_product_info_error' => fn_t('dispense_product_info_error'),
+    'dispense_product_info_names' => fn_t('dispense_product_info_names'),
+    'dispense_product_info_prices' => fn_t('dispense_product_info_prices'),
+    'dispense_product_info_gtins' => fn_t('dispense_product_info_gtins'),
+    'dispense_product_info_tariffs' => fn_t('dispense_product_info_tariffs'),
+    'dispense_product_info_status' => fn_t('dispense_product_info_status'),
+    'dispense_product_info_source_date' => fn_t('dispense_product_info_source_date'),
+    'dispense_product_info_synonym' => fn_t('dispense_product_info_synonym'),
+    'dispense_product_info_nl' => fn_t('dispense_product_info_nl'),
+    'dispense_product_info_fr' => fn_t('dispense_product_info_fr'),
+    'dispense_product_info_effective_date' => fn_t('dispense_product_info_effective_date'),
+    'dispense_product_info_public_price' => fn_t('dispense_product_info_public_price'),
+    'dispense_product_info_reimbursement_basis' => fn_t('dispense_product_info_reimbursement_basis'),
+    'dispense_product_info_pharmacy_price' => fn_t('dispense_product_info_pharmacy_price'),
+    'dispense_product_info_vat' => fn_t('dispense_product_info_vat'),
+    'dispense_product_info_ex_factory_price' => fn_t('dispense_product_info_ex_factory_price'),
+    'dispense_product_info_risk_basis' => fn_t('dispense_product_info_risk_basis'),
+    'dispense_product_info_attestation' => fn_t('dispense_product_info_attestation'),
+    'dispense_product_info_tar23' => fn_t('dispense_product_info_tar23'),
+    'dispense_product_info_tar30' => fn_t('dispense_product_info_tar30'),
+    'dispense_product_info_tar31' => fn_t('dispense_product_info_tar31'),
+    'dispense_product_info_until' => fn_t('dispense_product_info_until'),
+    'dispense_product_info_close' => fn_t('close'),
+    'dispense_product_info_company_data' => fn_t('dispense_product_info_company_data'),
+    'dispense_product_info_apb_product' => fn_t('dispense_product_info_apb_product'),
     'dispense_withdrawn_filter' => fn_t('dispense_withdrawn_filter'),
     'dispense_chem_filter' => fn_t('dispense_chem_filter'),
     'dispense_product_help' => fn_t('dispense_product_help'),
