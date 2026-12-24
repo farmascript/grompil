@@ -2472,7 +2472,10 @@
     }
 
     const sessionReady = initializeDispensingSession().catch((error) => {
-        showSessionError();
+        const reason = String(error?.data?.error || '').trim();
+        const status = Number(error?.status);
+        const diagnostic = reason || (Number.isInteger(status) && status > 0 ? `HTTP ${status}` : 'Network error');
+        showSessionError(`${page.dataset.textSessionError || ''} (${diagnostic})`);
         if (input) input.disabled = true;
     });
     const requestedHistoryId = new URLSearchParams(window.location.search).get('history_id') || '';
