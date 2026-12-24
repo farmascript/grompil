@@ -302,17 +302,15 @@ if ($locationOverviewRequested && $_SERVER['REQUEST_METHOD'] === 'GET') {
         exit;
     }
     try {
-        $catalogSql = grompil_company_product_catalog_union_sql(true);
         $overviewResult = db_query_params(
             'company_products.location_overview',
             "SELECT cp.cnk,
-                    COALESCE(NULLIF(catalog.description, ''), NULLIF(cp.description, ''), '') AS description,
+                    COALESCE(NULLIF(cp.description, ''), cp.cnk) AS description,
                     location.location_code, COALESCE(location.description, '') AS location_description,
                     COALESCE(SUM(movement.quantity_delta), 0)::TEXT AS current_stock
              FROM dt_company_product_locations location
              JOIN ct_company_products cp ON cp.company_id=location.company_id
                AND cp.id=location.company_product_id AND cp.is_active
-             LEFT JOIN ({$catalogSql}) catalog ON catalog.cnk=cp.cnk
              LEFT JOIN st_company_product_stock_movements movement
                ON movement.company_id=location.company_id
               AND movement.company_product_id=location.company_product_id
@@ -320,8 +318,8 @@ if ($locationOverviewRequested && $_SERVER['REQUEST_METHOD'] === 'GET') {
              WHERE location.company_id=$1 AND location.is_active
                AND lower(location.location_code)=lower($2)
                AND (NOT $3::BOOLEAN OR cp.cnk LIKE '09%')
-             GROUP BY cp.id, cp.cnk, catalog.description, location.id
-             ORDER BY lower(COALESCE(NULLIF(catalog.description, ''), NULLIF(cp.description, ''), cp.cnk)), cp.cnk",
+             GROUP BY cp.id, cp.cnk, location.id
+             ORDER BY lower(COALESCE(NULLIF(cp.description, ''), cp.cnk)), cp.cnk",
             [$companyId, $locationCode, $isHouseSpecialtiesPage ? 'true' : 'false']
         );
         $rows = [];
@@ -1365,8 +1363,9 @@ if ($selectedProduct && !$orderRoll) {
     $locationsHtml = '<section class="card shadow-sm mb-4"><div class="card-header fw-semibold">' . e(fn_t('company_products_locations')) . '</div><div class="card-body bg-body-tertiary"><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>' . e(fn_t('company_products_location_code')) . '</th><th>' . e(fn_t('company_products_location_description')) . '</th><th class="text-end">' . e(fn_t('company_products_location_stock')) . '</th><th></th></tr></thead><tbody>' . $locationRows . '</tbody></table></div>'
         . '<form method="post" action="' . e($productActionUrl) . '" class="row g-2 align-items-end">' . $csrf . '<input id=field-428274 type="hidden" name="action" value="add_location"><input id=field-348442 type="hidden" name="product_id" value="' . $productId . '">'
         . '<div class="col-md-3"><label class="form-label" for="product-location-code">' . e(fn_t('company_products_location_code')) . '</label><input class="form-control" id="product-location-code" name="location_code" list="company-location-code-options" maxlength="80" required><datalist id="company-location-code-options">' . $locationCodeOptions . '</datalist></div>'
-        . '<div class="col-md-5"><label class="form-label" for="product-location-description">' . e(fn_t('company_products_location_description')) . '</label><input class="form-control" id="product-location-description" name="location_description" maxlength="160"></div><div class="col-auto"><button class="btn btn-outline-primary" type="submit">' . e(fn_t('company_products_location_add')) . '</button></div>'
-        . '<div class="col-auto"><button class="btn btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#productLocationAddModal" title="' . e(fn_t('company_products_location_add')) . '" aria-label="' . e(fn_t('company_products_location_add')) . '">+</button></div></form></div></section>';
+        . '<div class="col-md-5"><label class="form-label" for="product-location-description">' . e(fn_t('company_products_location_description')) . '</label><input class="form-control" id="product-location-description" name="location_description" maxlength="160"></div>'
+        . '<div class="col-auto"><button class="btn btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#productLocationAddModal" title="' . e(fn_t('company_products_location_add')) . '" aria-label="' . e(fn_t('company_products_location_add')) . '">+</button></div>'
+        . '<div class="col-auto"><button class="btn btn-primary" type="submit">' . e(fn_t('save')) . '</button></div></form></div></section>';
     $detailsHtml .= '<div class="modal fade" id="productLocationAddModal" tabindex="-1" aria-labelledby="productLocationAddTitle" aria-hidden="true"><div class="modal-dialog"><div class="modal-content"><form method="post" action="' . e($productActionUrl) . '">' . $csrf . '<input id=field-723104 type="hidden" name="action" value="add_location"><input id=field-723105 type="hidden" name="product_id" value="' . $productId . '"><div class="modal-header"><h2 class="modal-title fs-5" id="productLocationAddTitle">' . e(fn_t('company_products_location_add')) . '</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="' . e(fn_t('close')) . '"></button></div><div class="modal-body"><label class="form-label" for="new-location-code">' . e(fn_t('company_products_location_code')) . '</label><input class="form-control mb-3" id="new-location-code" name="location_code" maxlength="80" required><label class="form-label" for="new-location-description">' . e(fn_t('company_products_location_description')) . '</label><input class="form-control" id="new-location-description" name="location_description" maxlength="160"></div><div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">' . e(fn_t('cancel')) . '</button><button class="btn btn-primary" type="submit">' . e(fn_t('company_products_location_add')) . '</button></div></form></div></div></div>'
         . '<div class="modal fade" id="companyLocationOverviewModal" tabindex="-1" aria-labelledby="companyLocationOverviewTitle" aria-hidden="true" data-company-location-overview data-endpoint="' . e(fn_appBaseHref() . $productPageUrl) . '" data-loading="' . e(fn_t('company_purchase_orders_loading')) . '" data-empty="' . e(fn_t('company_products_location_overview_empty')) . '" data-error="' . e(fn_t('company_products_location_overview_error')) . '"><div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="companyLocationOverviewTitle" data-location-overview-title data-label="' . e(fn_t('company_products_location_overview')) . '">' . e(fn_t('company_products_location_overview')) . '</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="' . e(fn_t('close')) . '"></button></div><div class="modal-body"><div class="table-responsive"><table class="table table-sm table-striped align-middle mb-0"><thead><tr><th>CNK</th><th>' . e(fn_t('company_products_description')) . '</th><th class="text-end">' . e(fn_t('company_products_current_stock')) . '</th></tr></thead><tbody data-location-overview-rows></tbody></table></div><div class="small text-secondary mt-2" data-location-overview-feedback></div></div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">' . e(fn_t('close')) . '</button></div></div></div></div>';
 

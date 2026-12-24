@@ -2515,6 +2515,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS dt_company_product_locations_active_code_uidx
     WHERE is_active;
 CREATE INDEX IF NOT EXISTS dt_company_product_locations_product_idx
     ON dt_company_product_locations (company_id, company_product_id, sort_order, id);
+CREATE INDEX IF NOT EXISTS dt_company_product_locations_active_code_idx
+    ON dt_company_product_locations (company_id, lower(location_code), company_product_id, id)
+    WHERE is_active;
 
 CREATE TABLE IF NOT EXISTS st_company_product_stock_movements (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -2548,6 +2551,9 @@ CREATE TABLE IF NOT EXISTS st_company_product_stock_movements (
 );
 CREATE INDEX IF NOT EXISTS st_company_product_stock_movements_balance_idx
     ON st_company_product_stock_movements (company_id, company_product_id, created_at, id);
+CREATE INDEX IF NOT EXISTS st_company_product_stock_movements_location_balance_idx
+    ON st_company_product_stock_movements (company_id, company_product_id, location_id)
+    WHERE location_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS dt_company_product_prices (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
