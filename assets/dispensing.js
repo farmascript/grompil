@@ -3797,6 +3797,10 @@
                 data.line.quantity = previousSavedLine.quantity;
             }
             basket.set(savedLineId, data.line);
+            if (scanData && input.value.trim() === scanData.gtin) {
+                input.value = '';
+                hideSuggestions();
+            }
             renderBasket();
         } catch {
             basket.delete(pendingId);
@@ -4060,6 +4064,7 @@
     let gs1ScanTimer = null;
     let activeGs1Scan = null;
     let lastGs1ScanHandledAt = 0;
+    let numericIdentifierTerminatedQuery = '';
 
     function parseGs1DataMatrix(rawValue) {
         let value = String(rawValue || '').trim().replace(/\r|\n/g, '');
@@ -4131,10 +4136,17 @@
         return { gtin, lot_number: lot, expiry_date: expiryDate, serial_number: serial, raw_scan: String(rawValue || '').trim().slice(0, 250) };
     }
 
-    input.addEventListener('input', () => {
+    input.addEventListener('input', (event) => {
         invalidateProductSearchRequest();
         const typedQuery = input.value.trim();
         const scanCandidate = typedQuery.replace(/\r|\n/g, '').replace(/^\]d2/, '');
+        const numericBarcode = /^\d{6,14}$/.test(scanCandidate);
+        const numericBarcodeTerminated = numericIdentifierTerminatedQuery === scanCandidate;
+        if (numericBarcode && !numericBarcodeTerminated && event.inputType !== 'insertFromPaste') {
+            hideSuggestions();
+            return;
+        }
+        if (numericBarcodeTerminated) numericIdentifierTerminatedQuery = '';
         if ((/^01/.test(scanCandidate) && scanCandidate.length >= 16) || /^\(01\)/.test(scanCandidate)) {
             if (gs1ScanTimer) window.clearTimeout(gs1ScanTimer);
             hideSuggestions();
@@ -4233,6 +4245,12 @@
         }
         if (event.key === 'Enter' && Date.now() - lastGs1ScanHandledAt < 1200) {
             event.preventDefault();
+            return;
+        }
+        if (event.key === 'Enter' && /^\d{6,14}$/.test(scanCandidate)) {
+            event.preventDefault();
+            numericIdentifierTerminatedQuery = scanCandidate;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
             return;
         }
         if (event.key === 'Escape') {
