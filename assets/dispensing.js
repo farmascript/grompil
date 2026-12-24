@@ -4216,13 +4216,16 @@
                     rest = serialField.slice(separatorIndex + 1);
                     continue;
                 }
-                const expiryAfterSerial = /17(\d{6})$/.exec(serialField);
+                const expiryAfterSerial = /17(\d{6})(?=10|$)/.exec(serialField);
                 if (expiryAfterSerial) {
                     const candidateExpiry = parseExpiryDate(expiryAfterSerial[1]);
                     const candidateSerial = serialField.slice(0, expiryAfterSerial.index);
                     if (candidateExpiry && candidateSerial !== '') {
                         serial = candidateSerial;
                         expiryDate = candidateExpiry;
+                        const afterExpiry = serialField.slice(expiryAfterSerial.index + 8);
+                        if (afterExpiry.startsWith('10')) lot = afterExpiry.slice(2);
+                        if (lot.length > 20) return null;
                         rest = '';
                         continue;
                     }
