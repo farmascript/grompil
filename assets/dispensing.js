@@ -3728,7 +3728,47 @@
         await addProduct(product, quantity, scanData);
     }
 
-    async function addProduct(product, quantity = 1, scanData = null) {
+    async function confirmDuplicateProduct(data, hardBlock = false) {
+        const duplicateModal = document.querySelector('[data-duplicate-scan-modal]');
+        if (!duplicateModal || !window.bootstrap?.Modal) return false;
+        const message = duplicateModal.querySelector('[data-duplicate-scan-message]');
+        const continueButton = duplicateModal.querySelector('[data-duplicate-scan-continue]');
+        const productName = String(data.product_name || '');
+        const messages = [];
+        if (data.duplicate_in_session) {
+            messages.push((duplicateModal.dataset.sessionTemplate || '').replace('{product}', productName));
+        }
+        if (data.duplicate_in_history) {
+            messages.push((duplicateModal.dataset.historyTemplate || '').replace('{product}', productName));
+        }
+        if (hardBlock) messages.push(duplicateModal.dataset.scanTemplate || '');
+        if (message) message.textContent = messages.filter(Boolean).join('\n');
+        if (continueButton) {
+            continueButton.classList.toggle('d-none', hardBlock);
+            continueButton.disabled = hardBlock;
+        }
+        const modalInstance = bootstrap.Modal.getOrCreateInstance(duplicateModal);
+        return new Promise((resolve) => {
+            let settled = false;
+            const finish = (value) => {
+                if (settled) return;
+                settled = true;
+                duplicateModal.removeEventListener('hidden.bs.modal', onHidden);
+                continueButton?.removeEventListener('click', onContinue);
+                resolve(value);
+            };
+            const onHidden = () => finish(false);
+            const onContinue = () => {
+                finish(true);
+                modalInstance.hide();
+            };
+            duplicateModal.addEventListener('hidden.bs.modal', onHidden, { once: true });
+            if (!hardBlock) continueButton?.addEventListener('click', onContinue, { once: true });
+            modalInstance.show();
+        });
+    }
+
+    async function addProduct(product, quantity = 1, scanData = null, allowDuplicateProduct = false) {
         await sessionReady;
         if (!activePartyId) {
             showSessionError();
@@ -3780,6 +3820,7 @@
                 amp_code: product.amp_code,
                 ampp_code: product.ampp_code,
                 quantity: lineQuantity,
+                allow_duplicate_product: allowDuplicateProduct,
                 gs1_scan: scanData ? {
                     gtin: scanData.gtin,
                     lot_number: scanData.lot_number,
@@ -3802,9 +3843,18 @@
                 hideSuggestions();
             }
             renderBasket();
-        } catch {
+        } catch (error) {
             basket.delete(pendingId);
             renderBasket();
+            if (error?.data?.error === 'duplicate_scan') {
+                await confirmDuplicateProduct(error.data, true);
+                return;
+            }
+            if (error?.data?.error === 'duplicate_product') {
+                const proceed = await confirmDuplicateProduct(error.data);
+                if (proceed) void addProduct(product, quantity, scanData, true);
+                return;
+            }
             showSessionError();
         }
     }

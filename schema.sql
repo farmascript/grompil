@@ -852,6 +852,8 @@ CREATE INDEX IF NOT EXISTS dt_dispensing_line_scans_line_idx
     ON dt_dispensing_line_scans (company_id, dispensing_session_id, dispensing_line_id, scanned_at, id);
 CREATE INDEX IF NOT EXISTS dt_dispensing_line_scans_serial_idx
     ON dt_dispensing_line_scans (company_id, gtin, serial_number) WHERE serial_number <> '';
+CREATE INDEX IF NOT EXISTS dt_dispensing_line_scans_raw_idx
+    ON dt_dispensing_line_scans (company_id, gtin, raw_scan) WHERE serial_number = '';
 
 CREATE TABLE IF NOT EXISTS st_dispensing_history (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -967,6 +969,8 @@ CREATE INDEX IF NOT EXISTS st_dispensing_history_scans_line_idx
     ON st_dispensing_history_scans (company_id, history_id, dispensing_line_id);
 CREATE INDEX IF NOT EXISTS st_dispensing_history_scans_serial_idx
     ON st_dispensing_history_scans (company_id, gtin, serial_number) WHERE serial_number <> '';
+CREATE INDEX IF NOT EXISTS st_dispensing_history_scans_raw_idx
+    ON st_dispensing_history_scans (company_id, gtin, raw_scan) WHERE serial_number = '';
 
 CREATE TABLE IF NOT EXISTS dt_posology_templates (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -2083,6 +2087,7 @@ CREATE POLICY dt_dispensing_lines_owner_scope ON dt_dispensing_lines FOR ALL
         )
     );
 DROP POLICY IF EXISTS dt_dispensing_line_scans_owner_scope ON dt_dispensing_line_scans;
+DROP POLICY IF EXISTS dt_dispensing_line_scans_company_duplicate_read ON dt_dispensing_line_scans;
 CREATE POLICY dt_dispensing_line_scans_owner_scope ON dt_dispensing_line_scans FOR ALL
     USING (
         company_id = NULLIF(current_setting('grompil.company_id', true), '')::BIGINT
@@ -2104,6 +2109,8 @@ CREATE POLICY dt_dispensing_line_scans_owner_scope ON dt_dispensing_line_scans F
               AND session.state = 'open'
         )
     );
+CREATE POLICY dt_dispensing_line_scans_company_duplicate_read ON dt_dispensing_line_scans FOR SELECT
+    USING (company_id = NULLIF(current_setting('grompil.company_id', true), '')::BIGINT);
 DROP POLICY IF EXISTS st_dispensing_history_company_scope ON st_dispensing_history;
 DROP POLICY IF EXISTS st_dispensing_history_company_read ON st_dispensing_history;
 DROP POLICY IF EXISTS st_dispensing_history_actor_insert ON st_dispensing_history;

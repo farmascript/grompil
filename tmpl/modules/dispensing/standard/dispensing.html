@@ -192,6 +192,16 @@
     </div></div>
 </div>
 
+<div class="modal fade" tabindex="-1" aria-labelledby="dispensingDuplicateScanModalLabel" aria-hidden="true"
+     data-duplicate-scan-modal data-session-template="@dispense_duplicate_session@"
+     data-history-template="@dispense_duplicate_history@" data-scan-template="@dispense_duplicate_scan@">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <div class="modal-header"><h2 class="modal-title fs-5" id="dispensingDuplicateScanModalLabel">@dispense_duplicate_product_title@</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@close@"></button></div>
+        <div class="modal-body"><div class="alert alert-warning mb-0 text-break" style="white-space: pre-line" role="alert" data-duplicate-scan-message></div></div>
+        <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">@dispense_duplicate_cancel@</button><button class="btn btn-primary" type="button" data-duplicate-scan-continue>@dispense_duplicate_continue@</button></div>
+    </div></div>
+</div>
+
 <div class="modal fade" id="dispensingPosologyModal" tabindex="-1" aria-labelledby="dispensingPosologyModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
         <div class="modal-header"><h2 class="modal-title fs-5" id="dispensingPosologyModalLabel" data-posology-title>@dispense_posology@</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@close@"></button></div>

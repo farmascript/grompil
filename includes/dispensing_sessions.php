@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-11-20 11:24:48
- * @date_mut: Wed 2026-12-23 12:40:08
+ * @date_mut: Thu 2026-12-24 16:41:05
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -20,6 +20,16 @@ require_once __DIR__ . '/company_products.php';
 /** Archive GS1 package identifiers alongside the completed dispensing record. */
 function grompil_dispensing_archive_scan_records(int $companyId, int $historyId, string $sessionId): void
 {
+    $scanLocks = db_query_params(
+        'dispensing.history_scans_archive_serial_locks',
+        'SELECT pg_advisory_xact_lock(hashtextextended(scan.company_id::TEXT || \':\' || scan.gtin || \':\'
+                    || COALESCE(NULLIF(scan.serial_number, \'\'), scan.raw_scan), 0))
+         FROM dt_dispensing_line_scans scan
+         WHERE scan.company_id = $1 AND scan.dispensing_session_id = $2::UUID
+         ORDER BY scan.gtin, scan.serial_number, scan.id',
+        [$companyId, $sessionId]
+    );
+    if (!$scanLocks) throw new RuntimeException('Could not lock GS1 identifiers before archiving.');
     $result = db_query_params(
         'dispensing.history_scans_archive',
         'INSERT INTO st_dispensing_history_scans (
@@ -940,8 +950,11 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             }
             $partyCheck = db_query_params(
                 'dispensing.session_line_party_check',
-                'SELECT party.party_type, party.caregiver_code AS party_caregiver_code, customer.date_of_death
+                'SELECT party.party_type, party.customer_code, party.caregiver_code AS party_caregiver_code,
+                        customer.date_of_death, session.source_history_id
                  FROM dt_dispensing_parties party
+                 JOIN dt_dispensing_sessions session
+                   ON session.company_id = party.company_id AND session.id = party.dispensing_session_id
                  LEFT JOIN bt_customers customer
                    ON customer.company_id = party.company_id AND customer.customer_code = party.customer_code
                  WHERE party.id = $1 AND party.company_id = $2 AND party.dispensing_session_id = $3::UUID',
@@ -1021,6 +1034,76 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             $begin = db_query_params('dispensing.session_line_add_begin', 'BEGIN');
             if (!$begin) throw new RuntimeException('Could not start product add transaction.');
             $transactionStarted = true;
+            if (is_array($gs1Scan)) {
+                $scanLockValue = $companyId . ':' . $gs1Scan['gtin'] . ':'
+                    . ($gs1Scan['serial_number'] !== '' ? $gs1Scan['serial_number'] : $gs1Scan['raw_scan']);
+                $scanLock = db_query_params(
+                    'dispensing.session_line_scan_serial_lock',
+                    'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+                    [$scanLockValue]
+                );
+                if (!$scanLock) throw new RuntimeException('Could not lock the GS1 identifier.');
+                $duplicateScanResult = db_query_params(
+                    'dispensing.session_line_scan_duplicate_check',
+                    'SELECT EXISTS (
+                        SELECT 1 FROM dt_dispensing_line_scans
+                        WHERE company_id = $1 AND gtin = $2
+                          AND (($3 <> \'\' AND serial_number = $3)
+                            OR ($3 = \'\' AND serial_number = \'\' AND raw_scan = $4))
+                    ) OR EXISTS (
+                        SELECT 1 FROM st_dispensing_history_scans
+                        WHERE company_id = $1 AND gtin = $2
+                          AND (($3 <> \'\' AND serial_number = $3)
+                            OR ($3 = \'\' AND serial_number = \'\' AND raw_scan = $4))
+                    ) AS already_processed',
+                    [$companyId, $gs1Scan['gtin'], $gs1Scan['serial_number'], $gs1Scan['raw_scan']]
+                );
+                if (pg_fetch_result($duplicateScanResult, 0, 'already_processed') === 't') {
+                    db_query_params('dispensing.session_line_scan_duplicate_rollback', 'ROLLBACK');
+                    $transactionStarted = false;
+                    $respond(['error' => 'duplicate_scan', 'product_name' => (string) $product['product_name_nl']], 409);
+                }
+            }
+            $productLock = db_query_params(
+                'dispensing.session_line_duplicate_product_lock',
+                'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+                [$companyId . ':' . $sessionId . ':' . $cnk]
+            );
+            if (!$productLock) throw new RuntimeException('Could not lock the dispensing product.');
+            $sessionDuplicateResult = db_query_params(
+                'dispensing.session_line_duplicate_in_session',
+                'SELECT EXISTS (
+                    SELECT 1 FROM dt_dispensing_lines
+                    WHERE company_id = $1 AND dispensing_session_id = $2::UUID AND cnk = $3
+                ) AS already_added',
+                [$companyId, $sessionId, $cnk]
+            );
+            $duplicateInSession = pg_fetch_result($sessionDuplicateResult, 0, 'already_added') === 't';
+            $duplicateInHistory = false;
+            if (($partyRow['party_type'] ?? '') === 'customer' && trim((string) ($partyRow['customer_code'] ?? '')) !== '') {
+                $historyDuplicateResult = db_query_params(
+                    'dispensing.session_line_duplicate_for_customer',
+                    'SELECT EXISTS (
+                        SELECT 1 FROM st_dispensing_history_lines line
+                        JOIN st_dispensing_history history ON history.id = line.history_id
+                        WHERE history.company_id = $1 AND line.customer_code = $2 AND line.cnk = $3
+                          AND ($4::BIGINT IS NULL OR history.id <> $4::BIGINT)
+                    ) AS already_dispensed',
+                    [$companyId, (string) $partyRow['customer_code'], $cnk, $partyRow['source_history_id']]
+                );
+                $duplicateInHistory = pg_fetch_result($historyDuplicateResult, 0, 'already_dispensed') === 't';
+            }
+            $allowDuplicateProduct = ($payload['allow_duplicate_product'] ?? false) === true;
+            if (($duplicateInSession || $duplicateInHistory) && !$allowDuplicateProduct) {
+                db_query_params('dispensing.session_line_duplicate_product_rollback', 'ROLLBACK');
+                $transactionStarted = false;
+                $respond([
+                    'error' => 'duplicate_product',
+                    'duplicate_in_session' => $duplicateInSession,
+                    'duplicate_in_history' => $duplicateInHistory,
+                    'product_name' => (string) $product['product_name_nl'],
+                ], 409);
+            }
             $lineResult = db_query_params(
                 'dispensing.session_line_add',
                 'INSERT INTO dt_dispensing_lines (
