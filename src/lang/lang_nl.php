@@ -1218,6 +1218,7 @@ $arrSubst = array (
   'dispense_product_info_risk_basis' => 'Risicoterugbetalingsbasis',
   'dispense_product_info_attestation' => 'Attestklasse',
   'dispense_product_info_close' => 'Sluiten',
+  'dispense_product_info_phil' => 'Productinformatie openen op PHIL',
   'dispense_posology_saved_and_recent' => 'Favorieten en recent gebruikt',
   'dispense_posology_language' => 'Taal van de posologie',
   'dispense_posology_favorites' => 'Favorieten',

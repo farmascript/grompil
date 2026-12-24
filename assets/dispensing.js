@@ -2793,6 +2793,14 @@
                 info.title = apbProductInfoModal?.dataset.titleLabel || '';
                 info.setAttribute('aria-label', info.title);
                 info.addEventListener('click', () => openApbProductInfo(product));
+                const philLink = document.createElement('a');
+                philLink.className = 'basket-remove dispense-phil-link';
+                philLink.href = `https://phil.apb.be/nl-BE/product/${encodeURIComponent(String(product.cnk || '').trim())}`;
+                philLink.target = '_blank';
+                philLink.rel = 'noopener noreferrer';
+                philLink.title = apbProductInfoModal?.dataset.philLabel || '';
+                philLink.setAttribute('aria-label', philLink.title);
+                philLink.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 32 32" aria-hidden="true"><path d="M14 2h4v12h12v4H18v12h-4V18H2v-4h12z" stroke="currentColor" stroke-width="1.25"/></svg>';
                 const posology = document.createElement('button');
                 posology.type = 'button';
                 posology.className = `basket-remove${product.posology_text ? ' basket-remove--posology-filled' : ''}`;
@@ -2825,7 +2833,7 @@
                         showSessionError();
                     }
                 });
-                removeCell.append(info, posology, edit, remove);
+                removeCell.append(info, philLink, posology, edit, remove);
                 tr.append(statusCell, cnkCell, quantity, publicPriceCell, legalCodeCell, totalPriceCell, stockCell, locationCell, descriptionCell, removeCell);
                 rows.append(tr);
             }

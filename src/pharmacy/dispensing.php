@@ -1415,6 +1415,7 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     'dispense_product_info_risk_basis' => fn_t('dispense_product_info_risk_basis'),
     'dispense_product_info_attestation' => fn_t('dispense_product_info_attestation'),
     'dispense_product_info_close' => fn_t('close'),
+    'dispense_product_info_phil' => fn_t('dispense_product_info_phil'),
     'dispense_product_info_apb_product' => fn_t('dispense_product_info_apb_product'),
     'dispense_product_info_current_pp' => fn_t('dispense_product_info_current_pp'),
     'dispense_withdrawn_filter' => fn_t('dispense_withdrawn_filter'),

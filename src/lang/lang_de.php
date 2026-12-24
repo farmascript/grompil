@@ -1268,6 +1268,7 @@ $arrSubst = array (
   'dispense_product_info_risk_basis' => 'Risiko-Erstattungsbasis',
   'dispense_product_info_attestation' => 'Attestklasse',
   'dispense_product_info_close' => 'Schließen',
+  'dispense_product_info_phil' => 'Produktinformationen auf PHIL öffnen',
   'dispense_posology_saved_and_recent' => 'Favoriten und zuletzt verwendet',
   'dispense_posology_language' => 'Sprache der Dosierung',
   'dispense_posology_favorites' => 'Favoriten',
