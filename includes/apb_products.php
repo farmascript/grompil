@@ -4,6 +4,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/gs1.php';
 
 /**
  * Search APB products by exact CNK, exact GTIN, or Dutch/French name prefix.
@@ -13,7 +14,16 @@ require_once __DIR__ . '/bootstrap.php';
  */
 function grompil_apb_product_search(string $query, int $limit = 50): array
 {
-    $query = trim($query);
+    $input = grompil_product_search_input($query);
+    if ($input['type'] === 'cnk') {
+        $query = $input['value'];
+    } elseif (in_array($input['type'], ['gtin', 'gs1'], true)) {
+        $query = $input['gtin'] ?? '';
+    } elseif ($input['type'] === 'invalid_identifier') {
+        return [];
+    } else {
+        $query = $input['value'];
+    }
     if ($query === '' || strlen($query) > 200) {
         return [];
     }

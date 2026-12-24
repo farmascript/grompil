@@ -243,19 +243,22 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
     }
     require_once GROMPIL_ROOT . '/includes/sam_products.php';
     require_once GROMPIL_ROOT . '/includes/company_products.php';
-    $gtinQuery = '';
-    if (preg_match('/^[0-9]{8,14}$/D', $productQuery) === 1
-        && in_array('apb_tar_products', grompil_company_product_catalog_sources(), true)) {
-        $gtinQuery = $productQuery;
-        $gtinProductResult = db_query_params(
-            'dispensing.product_search_gtin_to_cnk',
-            'SELECT cnk FROM public.xt_apb_tar_gtin WHERE gtin = $1 ORDER BY cnk LIMIT 1',
-            [str_pad($gtinQuery, 14, '0', STR_PAD_LEFT)]
-        );
-        $gtinCnk = $gtinProductResult ? pg_fetch_result($gtinProductResult, 0, 'cnk') : false;
-        if ($gtinCnk !== false && $gtinCnk !== null) {
-            $productQuery = (string) $gtinCnk;
+    $productSearchInput = grompil_product_search_input($productQuery);
+    $gtinQuery = $productSearchInput['type'] === 'gs1'
+        ? (string) ($productSearchInput['gtin'] ?? '')
+        : ($productSearchInput['type'] === 'gtin' ? $productSearchInput['value'] : '');
+    if ($productSearchInput['type'] === 'cnk') {
+        $productQuery = $productSearchInput['value'];
+    } elseif (in_array($productSearchInput['type'], ['gtin', 'gs1'], true)) {
+        if ($productSearchInput['cnk'] !== null
+            && in_array('apb_tar_products', grompil_company_product_catalog_sources(), true)) {
+            $productQuery = $productSearchInput['cnk'];
         }
+    } elseif ($productSearchInput['type'] === 'invalid_identifier') {
+        echo json_encode(['results' => [], 'total_count' => 0]);
+        exit;
+    } else {
+        $productQuery = $productSearchInput['value'];
     }
     $maximumResults = grompil_sam_product_search_limit();
     $rawLimit = $_GET['limit'] ?? $maximumResults;

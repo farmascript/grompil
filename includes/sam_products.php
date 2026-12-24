@@ -17,6 +17,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/gs1.php';
 
 /**
  * Find SAM catalog rows by exact CNK or Dutch/French name prefix.
@@ -44,7 +45,19 @@ function grompil_sam_product_search(
     bool $containsTerms = false
 ): array
 {
-    $query = trim($query);
+    $input = grompil_product_search_input($query);
+    if ($input['type'] === 'cnk') {
+        $query = $input['value'];
+    } elseif (in_array($input['type'], ['gtin', 'gs1'], true)) {
+        if ($input['cnk'] === null) {
+            return [];
+        }
+        $query = $input['cnk'];
+    } elseif ($input['type'] === 'invalid_identifier') {
+        return [];
+    } else {
+        $query = $input['value'];
+    }
     $totalCount = 0;
     if ($query === '' || strlen($query) > 200) {
         return [];

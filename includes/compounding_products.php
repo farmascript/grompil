@@ -17,6 +17,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/gs1.php';
 
 /**
  * Search the raw-material catalogue and combine its source and reimbursement data.
@@ -37,7 +38,19 @@ function grompil_compounding_product_search(
     ?int $rawMaterialId = null
 ): array
 {
-    $query = trim($query);
+    $input = grompil_product_search_input($query);
+    if ($input['type'] === 'cnk') {
+        $query = $input['value'];
+    } elseif (in_array($input['type'], ['gtin', 'gs1'], true)) {
+        if ($input['cnk'] === null) {
+            return [];
+        }
+        $query = $input['cnk'];
+    } elseif ($input['type'] === 'invalid_identifier') {
+        return [];
+    } else {
+        $query = $input['value'];
+    }
     $totalCount = 0;
     $rawMaterialId = $rawMaterialId !== null && $rawMaterialId > 0 ? $rawMaterialId : null;
     if (($query === '' && $rawMaterialId === null) || strlen($query) > 200) {

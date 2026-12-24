@@ -17,6 +17,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/gs1.php';
 
 /**
  * Return the installed shared catalog sources used to describe CNK records.
@@ -102,7 +103,19 @@ function grompil_company_product_catalog_union_sql(bool $companyScoped = false):
  */
 function grompil_company_product_catalog_search(string $query, int $limit = 25): array
 {
-    $query = trim($query);
+    $input = grompil_product_search_input($query);
+    if ($input['type'] === 'cnk') {
+        $query = $input['value'];
+    } elseif (in_array($input['type'], ['gtin', 'gs1'], true)) {
+        if ($input['cnk'] === null) {
+            return [];
+        }
+        $query = $input['cnk'];
+    } elseif ($input['type'] === 'invalid_identifier') {
+        return [];
+    } else {
+        $query = $input['value'];
+    }
     if ($query === '' || strlen($query) > 160) {
         return [];
     }
@@ -164,7 +177,19 @@ function grompil_xt_prod_dispensing_search(
     bool $containsTerms = false
 ): array
 {
-    $query = trim($query);
+    $input = grompil_product_search_input($query);
+    if ($input['type'] === 'cnk') {
+        $query = $input['value'];
+    } elseif (in_array($input['type'], ['gtin', 'gs1'], true)) {
+        if ($input['cnk'] === null) {
+            return [];
+        }
+        $query = $input['cnk'];
+    } elseif ($input['type'] === 'invalid_identifier') {
+        return [];
+    } else {
+        $query = $input['value'];
+    }
     if ($query === '' || strlen($query) > 200 || !in_array('xt_prod', grompil_company_product_catalog_sources(), true)) {
         return [];
     }
