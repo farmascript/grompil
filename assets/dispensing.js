@@ -3171,12 +3171,8 @@
         appendFact(overview, 'CNK', product.cnk);
         appendFact(overview, labels.statusLabel || '', product.apb_status);
         appendFact(overview, labels.sourceDateLabel || '', product.source_supplement_date);
+        appendFact(overview, labels.currentPpLabel || 'PP', formatPublicPrice(lineProduct.public_price) || '—');
         apbProductInfoBody.append(overview);
-
-        const companyData = section(labels.companyDataLabel || '');
-        appendFact(companyData, page.dataset.textProductStock || '', lineProduct.company_stock);
-        appendFact(companyData, page.dataset.textProductLocations || '', lineProduct.company_locations);
-        apbProductInfoBody.append(companyData);
 
         const namesSection = section(labels.namesLabel || '');
         appendTable(namesSection, [labels.synonymLabel || '', labels.nlLabel || '', labels.frLabel || ''], (data.names || []).map((row) => [row.synonym_no, row.name_nl, row.name_fr]));
