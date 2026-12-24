@@ -97,7 +97,7 @@ function grompil_apb_product_search(string $query, int $limit = 50): array
 /**
  * Return the imported, structured APB data for one CNK.
  *
- * @return ?array{product: array<string, mixed>, names: list<array<string, mixed>>, prices: list<array<string, mixed>>, gtins: list<string>, tariffs: array{tar23: list<array<string, mixed>>, tar30: list<array<string, mixed>>, tar31: list<array<string, mixed>>, attestations: list<array<string, mixed>>}}
+ * @return ?array{product: array<string, mixed>, names: list<array<string, mixed>>, prices: list<array<string, mixed>>, gtins: list<string>, tariffs: array{attestations: list<array<string, mixed>>}}
  */
 function grompil_apb_product_info_by_cnk(string $cnk): ?array
 {
@@ -143,18 +143,6 @@ function grompil_apb_product_info_by_cnk(string $cnk): ?array
         'SELECT gtin FROM public.xt_apb_tar_gtin WHERE cnk=$1 ORDER BY gtin'
     );
     $tariffs = [
-        'tar23' => $fetchRows(
-            'apb_products.info_tar23',
-            'SELECT source_supplement_date, valid_from, valid_until FROM public.xt_apb_tar23_rule WHERE cnk=$1 ORDER BY valid_from DESC NULLS LAST, source_supplement_date DESC'
-        ),
-        'tar30' => $fetchRows(
-            'apb_products.info_tar30',
-            'SELECT source_supplement_date, change_type, effective_date FROM public.xt_apb_tar30_rule WHERE cnk=$1 ORDER BY effective_date DESC NULLS LAST, source_supplement_date DESC'
-        ),
-        'tar31' => $fetchRows(
-            'apb_products.info_tar31',
-            'SELECT source_supplement_date, effective_date FROM public.xt_apb_tar31_rule WHERE cnk=$1 ORDER BY effective_date DESC NULLS LAST, source_supplement_date DESC'
-        ),
         'attestations' => $fetchRows(
             'apb_products.info_attestations',
             'SELECT source_supplement_date, attestation_class_code FROM public.xt_apb_tar_attestation_class WHERE cnk=$1 ORDER BY source_supplement_date DESC, attestation_class_code'

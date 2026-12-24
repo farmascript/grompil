@@ -3186,14 +3186,12 @@
         appendTable(pricesSection, [labels.effectiveDateLabel, labels.publicPriceLabel, labels.reimbursementBasisLabel, labels.pharmacyPriceLabel, labels.vatLabel, labels.exFactoryPriceLabel, labels.riskBasisLabel], (data.prices || []).map((row) => [row.price_effective_date, row.public_price, row.reimbursement_basis, row.pharmacy_price, row.vat_percent, row.ex_factory_price, row.risk_reimbursement_basis]));
         apbProductInfoBody.append(pricesSection);
 
-        const tariffSection = section(labels.tariffsLabel || '');
-        const tariffRows = [];
-        for (const row of data.tariffs?.tar23 || []) tariffRows.push([labels.tar23Label, row.valid_from || '—', row.valid_until || '—', row.source_supplement_date]);
-        for (const row of data.tariffs?.tar30 || []) tariffRows.push([labels.tar30Label, row.effective_date || '—', row.change_type || '—', row.source_supplement_date]);
-        for (const row of data.tariffs?.tar31 || []) tariffRows.push([labels.tar31Label, row.effective_date || '—', '—', row.source_supplement_date]);
-        for (const row of data.tariffs?.attestations || []) tariffRows.push([labels.attestationLabel, row.attestation_class_code, '—', row.source_supplement_date]);
-        appendTable(tariffSection, [labels.tariffsLabel, labels.effectiveDateLabel, labels.untilLabel, labels.sourceDateLabel], tariffRows);
-        apbProductInfoBody.append(tariffSection);
+        const attestationRows = (data.tariffs?.attestations || []).map((row) => [row.attestation_class_code, row.source_supplement_date]);
+        if (attestationRows.length) {
+            const attestationSection = section(labels.attestationLabel || '');
+            appendTable(attestationSection, [labels.attestationLabel || '', labels.sourceDateLabel || ''], attestationRows);
+            apbProductInfoBody.append(attestationSection);
+        }
     }
 
     async function openProductStockSheet(product) {
