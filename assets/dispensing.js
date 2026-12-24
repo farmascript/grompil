@@ -4376,7 +4376,6 @@
             const statusOption = findDispenseStatusShortcut(input.value.trim());
             if (statusOption) {
                 event.preventDefault();
-                window.clearTimeout(timer);
                 if (requestController) requestController.abort();
                 input.value = '';
                 hideSuggestions();
