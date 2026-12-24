@@ -3,7 +3,7 @@
 #
 # @file:          menu.sh
 # @author:        lm
-# @Last-modifiedSun 2026-12-20 19:21:20
+# @Last-modifiedThu 2026-12-24 20:31:33
 
 # define system location
 	if [[ -n "${WSL_DISTRO_NAME:-}" || -n "${WSL_INTEROP:-}" ]]; then
@@ -26,7 +26,7 @@
 	f_cnk_chemic=$dir_farmaFiles/uitvoer_chem.txt
 	f_langChoice=$dir_config/langChoice.txt
 
-	f-apb_tar_names=$dir_dropbox/apb_files/tar/full/tarcpl/TAR15a02.txt
+	f_apb_tar_names=$dir_dropbox/apb_files/tar/full/tarcpl/TAR15a02.txt
 
 # colors with Xterm number"
 	c_x_yellow=226
