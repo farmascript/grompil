@@ -2795,7 +2795,8 @@
                 info.addEventListener('click', () => openApbProductInfo(product));
                 const philLink = document.createElement('a');
                 philLink.className = 'basket-remove dispense-phil-link';
-                philLink.href = `https://phil.apb.be/nl-BE/product/${encodeURIComponent(String(product.cnk || '').trim())}`;
+                const philCnk = String(product.cnk || '').replace(/\D/g, '');
+                philLink.href = 'https://phil.apb.be/nl-BE/product/' + philCnk;
                 philLink.target = '_blank';
                 philLink.rel = 'noopener noreferrer';
                 philLink.title = apbProductInfoModal?.dataset.philLabel || '';
