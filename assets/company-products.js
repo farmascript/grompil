@@ -62,6 +62,34 @@
         });
     }
 
+    const locationAddModal = document.querySelector('#productLocationAddModal');
+    const productManageModal = document.querySelector('#companyProductManageModal');
+    if (locationAddModal && window.bootstrap) {
+        const locationAdd = window.bootstrap.Modal.getOrCreateInstance(locationAddModal);
+        const productManage = productManageModal
+            ? window.bootstrap.Modal.getOrCreateInstance(productManageModal)
+            : null;
+        let reopenProductManage = false;
+
+        document.addEventListener('click', (event) => {
+            if (!event.target.closest('[data-company-location-add-open]')) return;
+            if (!productManageModal?.classList.contains('show')) {
+                locationAdd.show();
+                return;
+            }
+
+            reopenProductManage = true;
+            productManageModal.addEventListener('hidden.bs.modal', () => locationAdd.show(), { once: true });
+            productManage.hide();
+        });
+
+        locationAddModal.addEventListener('hidden.bs.modal', () => {
+            if (!reopenProductManage || !productManage) return;
+            reopenProductManage = false;
+            productManage.show();
+        });
+    }
+
     const manageModal = document.querySelector('#companyProductManageModal');
     if (manageModal && window.bootstrap) {
         const modal = window.bootstrap.Modal.getOrCreateInstance(manageModal);
