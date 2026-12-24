@@ -17,6 +17,51 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/company_products.php';
 
+/** Archive GS1 package identifiers alongside the completed dispensing record. */
+function grompil_dispensing_archive_scan_records(int $companyId, int $historyId, string $sessionId): void
+{
+    $result = db_query_params(
+        'dispensing.history_scans_archive',
+        'INSERT INTO st_dispensing_history_scans (
+            company_id, history_id, party_type, customer_code, party_name, status_key,
+            session_prescription_number, prescription_number, dispensing_line_id, cnk, gtin, lot_number,
+            expires_on, serial_number, raw_scan, scanned_at
+         )
+         SELECT line.company_id, $2, party.party_type, party.customer_code, party.display_name,
+                line.status_key, line.session_prescription_number, line.prescription_number, line.id,
+                line.cnk, scan.gtin, scan.lot_number, scan.expires_on, scan.serial_number,
+                scan.raw_scan, scan.scanned_at
+         FROM dt_dispensing_line_scans scan
+         JOIN dt_dispensing_lines line ON line.id = scan.dispensing_line_id
+           AND line.company_id = scan.company_id AND line.dispensing_session_id = scan.dispensing_session_id
+         JOIN dt_dispensing_parties party ON party.id = line.party_id
+           AND party.company_id = line.company_id AND party.dispensing_session_id = line.dispensing_session_id
+         WHERE scan.company_id = $1 AND scan.dispensing_session_id = $3::UUID',
+        [$companyId, $historyId, $sessionId]
+    );
+    if (!$result) throw new RuntimeException('Could not retain GS1 scan data in dispensing history.');
+}
+
+/** Return the retained GS1 package data for a completed dispensing record. */
+function grompil_dispensing_history_scans(int $companyId, int $historyId): array
+{
+    $result = db_query_params(
+        'dispensing.history_scans_load',
+        'SELECT id, party_type, customer_code, party_name, status_key, session_prescription_number,
+                prescription_number, dispensing_line_id, cnk, gtin, lot_number, expires_on::TEXT AS expiry_date,
+                serial_number, raw_scan, scanned_at::TEXT AS scanned_at
+         FROM st_dispensing_history_scans
+         WHERE company_id = $1 AND history_id = $2
+         ORDER BY scanned_at, id',
+        [$companyId, $historyId]
+    );
+    $scans = [];
+    while ($result && $row = pg_fetch_assoc($result)) {
+        $scans[] = $row;
+    }
+    return $scans;
+}
+
 /**
  * Reconcile the stock effect of a completed dispensing history with its current lines.
  *
@@ -862,6 +907,28 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             $cnk = preg_replace('/[ .-]/', '', trim((string) ($payload['cnk'] ?? ''))) ?? '';
             $ampCode = trim((string) ($payload['amp_code'] ?? ''));
             $amppCode = trim((string) ($payload['ampp_code'] ?? ''));
+            $gs1Scan = $payload['gs1_scan'] ?? null;
+            if ($gs1Scan !== null && !is_array($gs1Scan)) {
+                $respond(['error' => 'invalid_gs1_scan'], 400);
+            }
+            if (is_array($gs1Scan)) {
+                $gs1Scan = [
+                    'gtin' => trim((string) ($gs1Scan['gtin'] ?? '')),
+                    'lot_number' => trim((string) ($gs1Scan['lot_number'] ?? '')),
+                    'expiry_date' => trim((string) ($gs1Scan['expiry_date'] ?? '')),
+                    'serial_number' => trim((string) ($gs1Scan['serial_number'] ?? '')),
+                    'raw_scan' => trim((string) ($gs1Scan['raw_scan'] ?? '')),
+                ];
+                $expiryDate = $gs1Scan['expiry_date'];
+                $expiryObject = $expiryDate === '' ? null : DateTimeImmutable::createFromFormat('!Y-m-d', $expiryDate);
+                $expiryIsValid = $expiryDate === '' || ($expiryObject !== false && $expiryObject->format('Y-m-d') === $expiryDate);
+                if (preg_match('/^[0-9]{14}$/D', $gs1Scan['gtin']) !== 1
+                    || strlen($gs1Scan['lot_number']) > 20 || strlen($gs1Scan['serial_number']) > 20
+                    || strlen($gs1Scan['raw_scan']) > 250 || $gs1Scan['raw_scan'] === '' || !$expiryIsValid
+                    || ($gs1Scan['lot_number'] === '' && $expiryDate === '' && $gs1Scan['serial_number'] === '')) {
+                    $respond(['error' => 'invalid_gs1_scan'], 400);
+                }
+            }
             if ($partyId === false || $partyId === null
                 || $quantity === false || $quantity < 1 || $quantity > 999
                 || !isset($statusByKey[$lineStatus])
@@ -951,6 +1018,9 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             if (!$product) {
                 $respond(['error' => 'product_unavailable'], 404);
             }
+            $begin = db_query_params('dispensing.session_line_add_begin', 'BEGIN');
+            if (!$begin) throw new RuntimeException('Could not start product add transaction.');
+            $transactionStarted = true;
             $lineResult = db_query_params(
                 'dispensing.session_line_add',
                 'INSERT INTO dt_dispensing_lines (
@@ -976,7 +1046,26 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             );
             $line = pg_fetch_assoc($lineResult);
             if (!$line) {
+                db_query_params('dispensing.session_line_add_rollback_party', 'ROLLBACK');
+                $transactionStarted = false;
                 $respond(['error' => 'party_unavailable'], 409);
+            }
+            if (is_array($gs1Scan)) {
+                $scanInsert = db_query_params(
+                    'dispensing.session_line_scan_add',
+                    'INSERT INTO dt_dispensing_line_scans (
+                        company_id, dispensing_session_id, dispensing_line_id, gtin,
+                        lot_number, expires_on, serial_number, raw_scan
+                     ) VALUES ($1, $2::UUID, $3, $4, $5, NULLIF($6, \'\')::DATE, $7, $8)',
+                    [$companyId, $sessionId, (int) $line['id'], $gs1Scan['gtin'], $gs1Scan['lot_number'],
+                        $gs1Scan['expiry_date'], $gs1Scan['serial_number'], $gs1Scan['raw_scan']]
+                );
+                if (!$scanInsert) throw new RuntimeException('Could not store GS1 scan data.');
+                if ($gs1Scan['expiry_date'] !== '') {
+                    if (!grompil_company_product_set_catalog_vvd_if_blank($companyId, $cnk, $gs1Scan['expiry_date'])) {
+                        throw new RuntimeException('Could not save the scanned expiry date.');
+                    }
+                }
             }
             $partyResult = db_query_params(
                 'dispensing.session_line_party',
@@ -1012,6 +1101,17 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                 [$lineStatus, strtoupper((string) ($_SESSION['language'] ?? 'NL'))]
             );
             $lineData = grompil_dispensing_session_line_data($line, $party, (string) pg_fetch_result($statusResult, 0, 0));
+            $lineScanResult = db_query_params(
+                'dispensing.session_line_scan_expiries',
+                'SELECT string_agg(DISTINCT expires_on::TEXT, \', \' ORDER BY expires_on::TEXT) AS scan_expiry_dates
+                 FROM dt_dispensing_line_scans
+                 WHERE company_id = $1 AND dispensing_line_id = $2 AND expires_on IS NOT NULL',
+                [$companyId, (int) $line['id']]
+            );
+            $lineData['scan_expiry_dates'] = (string) (pg_fetch_result($lineScanResult, 0, 'scan_expiry_dates') ?: '');
+            $commit = db_query_params('dispensing.session_line_add_commit', 'COMMIT');
+            if (!$commit) throw new RuntimeException('Could not commit product add transaction.');
+            $transactionStarted = false;
             $lineData = grompil_dispensing_enrich_company_product_info($companyId, [$lineData]);
             $respond(['line' => $lineData[0]]);
         }
@@ -1699,6 +1799,7 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                         [$sourceHistoryId, $oldHistoryLineMax]
                     );
                     grompil_dispensing_sync_history_stock($companyId, $sourceHistoryId, $sessionId, $actorCode, true);
+                    grompil_dispensing_archive_scan_records($companyId, $sourceHistoryId, $sessionId);
                 }
             } else {
                 $history = db_query_params(
@@ -1741,6 +1842,7 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
                     [$historyId, $companyId, $sessionId, $walkinTitle]
                 );
                 grompil_dispensing_sync_history_stock($companyId, $historyId, $sessionId, $actorCode, false);
+                grompil_dispensing_archive_scan_records($companyId, $historyId, $sessionId);
             }
             db_query_params(
                 'dispensing.session_lines_clear',
@@ -2092,6 +2194,7 @@ function grompil_dispensing_session_line_data(array $line, array $party, string 
         'name_fr' => (string) $line['product_name_fr'],
         'package_nl' => (string) $line['package_display_nl'],
         'package_fr' => (string) $line['package_display_fr'],
+        'scan_expiry_dates' => (string) ($line['scan_expiry_dates'] ?? ''),
         'quantity' => (int) $line['quantity'],
     ];
 }
@@ -2165,6 +2268,10 @@ function grompil_dispensing_session_lines(int $companyId, string $sessionId, str
                 line.cnk, line.amp_code, line.ampp_code,
                 line.product_name_nl, line.product_name_fr,
                 line.package_display_nl, line.package_display_fr, line.quantity,
+                COALESCE((SELECT string_agg(DISTINCT scan.expires_on::TEXT, \', \' ORDER BY scan.expires_on::TEXT)
+                          FROM dt_dispensing_line_scans scan
+                          WHERE scan.company_id = line.company_id AND scan.dispensing_line_id = line.id
+                            AND scan.expires_on IS NOT NULL), \'\') AS scan_expiry_dates,
                 COALESCE(status.short_codes ->> $3, \'\') AS status_short_code,
                 party.display_name, party.party_type, party.customer_code
          FROM dt_dispensing_lines line

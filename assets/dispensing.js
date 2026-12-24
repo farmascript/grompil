@@ -2766,6 +2766,15 @@
                     posologyLabel.textContent = product.posology_text;
                     descriptionCell.append(posologyLabel);
                 }
+                if (product.scan_expiry_dates || product.scan_expiry_date) {
+                    const expiryDates = String(product.scan_expiry_dates || product.scan_expiry_date).split(',').map((value) => value.trim()).filter(Boolean);
+                    const expiryLabel = document.createElement('div');
+                    const today = new Date().toISOString().slice(0, 10);
+                    const isExpired = expiryDates.some((date) => date < today);
+                    expiryLabel.className = `small mt-1 dispense-line-scan-expiry${isExpired ? ' text-danger fw-semibold' : ' text-secondary'}`;
+                    expiryLabel.textContent = `${apbProductInfoModal?.dataset.scanExpiryLabel || ''} ${expiryDates.join(', ')}`.trim();
+                    descriptionCell.append(expiryLabel);
+                }
                 if (product.requires_caregiver && !product.caregiver_code && !product.pending) {
                     const addCaregiver = document.createElement('button');
                     addCaregiver.type = 'button';
@@ -3657,7 +3666,41 @@
         }
     });
 
-    async function addProduct(product, quantity = 1) {
+    async function addScannedProduct(product, quantity = 1, scanData = null) {
+        if (scanData?.expiry_date && scanData.expiry_date < new Date().toISOString().slice(0, 10)) {
+            const expiredModal = document.querySelector('[data-expired-scan-modal]');
+            if (expiredModal && window.bootstrap?.Modal) {
+                const message = expiredModal.querySelector('[data-expired-scan-message]');
+                const name = String(product.prescription_name_nl || product.name_nl || product.official_name || product.cnk || '');
+                message.textContent = (expiredModal.dataset.messageTemplate || '')
+                    .replace('{product}', name).replace('{date}', scanData.expiry_date);
+                const continueButton = expiredModal.querySelector('[data-expired-scan-continue]');
+                const modalInstance = bootstrap.Modal.getOrCreateInstance(expiredModal);
+                const proceed = await new Promise((resolve) => {
+                    let settled = false;
+                    const finish = (value) => {
+                        if (settled) return;
+                        settled = true;
+                        expiredModal.removeEventListener('hidden.bs.modal', onHidden);
+                        resolve(value);
+                    };
+                    const onHidden = () => finish(false);
+                    const onContinue = () => {
+                        continueButton.removeEventListener('click', onContinue);
+                        modalInstance.hide();
+                        finish(true);
+                    };
+                    continueButton.addEventListener('click', onContinue, { once: true });
+                    expiredModal.addEventListener('hidden.bs.modal', onHidden, { once: true });
+                    modalInstance.show();
+                });
+                if (!proceed) return;
+            }
+        }
+        await addProduct(product, quantity, scanData);
+    }
+
+    async function addProduct(product, quantity = 1, scanData = null) {
         await sessionReady;
         if (!activePartyId) {
             showSessionError();
@@ -3692,6 +3735,7 @@
             caregiver_name: caregiverByParty.get(String(activePartyId))?.name || '',
             posology_text: '',
             posology_language_code: String(page.dataset.lang || 'NL').toUpperCase(),
+            scan_expiry_dates: scanData?.expiry_date || '',
             pending: true,
         };
         basket.set(pendingId, pendingLine);
@@ -3708,10 +3752,18 @@
                 amp_code: product.amp_code,
                 ampp_code: product.ampp_code,
                 quantity: lineQuantity,
+                gs1_scan: scanData ? {
+                    gtin: scanData.gtin,
+                    lot_number: scanData.lot_number,
+                    expiry_date: scanData.expiry_date,
+                    serial_number: scanData.serial_number,
+                    raw_scan: scanData.raw_scan,
+                } : null,
             });
             basket.delete(pendingId);
             const savedLineId = String(data.line.id);
             data.line.is_uh = pendingLine.is_uh;
+            if (pendingLine.scan_expiry_dates && !data.line.scan_expiry_dates) data.line.scan_expiry_dates = pendingLine.scan_expiry_dates;
             const previousSavedLine = basket.get(savedLineId);
             if (previousSavedLine && Number(previousSavedLine.quantity) > Number(data.line.quantity)) {
                 data.line.quantity = previousSavedLine.quantity;
@@ -3922,7 +3974,7 @@
         }
     });
 
-    function showResults(data, quantity = 1) {
+    function showResults(data, quantity = 1, scanData = null) {
         suggestions.replaceChildren();
         activeSuggestionIndex = -1;
         for (const [index, product] of (data.results || []).entries()) {
@@ -3964,7 +4016,7 @@
             add.className = 'btn btn-sm btn-outline-success product-suggestion-add';
             add.textContent = t.add;
             button.append(title, price, stock, locations, add);
-            button.addEventListener('click', () => { void addProduct(product, quantity); });
+            button.addEventListener('click', () => { void addScannedProduct(product, quantity, scanData); });
             suggestions.append(button);
         }
         if (!(data.results || []).length) {
@@ -3977,9 +4029,98 @@
         input.setAttribute('aria-expanded', 'true');
     }
 
+    let gs1ScanTimer = null;
+    let activeGs1Scan = null;
+    let lastGs1ScanHandledAt = 0;
+
+    function parseGs1DataMatrix(rawValue) {
+        let value = String(rawValue || '').trim().replace(/\r|\n/g, '');
+        value = value.replace(/^\]d2/, '');
+        if (value.startsWith('(')) {
+            const fields = {};
+            const matches = [...value.matchAll(/\((\d{2})\)([^()]*)/g)];
+            for (const match of matches) fields[match[1]] = match[2];
+            if (!/^\d{14}$/.test(fields['01'] || '')) return null;
+            value = `01${fields['01']}${Object.entries(fields).filter(([ai]) => ai !== '01').map(([ai, field]) => `${ai}${field}`).join('\x1d')}`;
+        }
+        if (!value.startsWith('01') || value.length < 16) return null;
+        const gtin = value.slice(2, 16);
+        if (!/^\d{14}$/.test(gtin)) return null;
+        let rest = value.slice(16);
+        let lot = '';
+        let expiryDate = '';
+        let serial = '';
+        while (rest) {
+            if (rest.startsWith('\x1d')) {
+                rest = rest.slice(1);
+                continue;
+            }
+            if (rest.startsWith('10')) {
+                const field = rest.slice(2);
+                const separatorIndex = field.indexOf('\x1d');
+                if (separatorIndex >= 0) {
+                    lot = field.slice(0, separatorIndex);
+                    rest = field.slice(separatorIndex + 1);
+                    continue;
+                }
+                const expiryMatch = /17(\d{6})(?=21|$)/.exec(field);
+                if (expiryMatch) {
+                    lot = field.slice(0, expiryMatch.index);
+                    rest = field.slice(expiryMatch.index);
+                    continue;
+                }
+                const serialMatch = /21(?=.{1,20}$)/.exec(field);
+                if (serialMatch) {
+                    lot = field.slice(0, serialMatch.index);
+                    rest = field.slice(serialMatch.index);
+                    continue;
+                }
+                lot = field;
+                rest = '';
+                continue;
+            }
+            if (rest.startsWith('17') && /^17\d{6}/.test(rest)) {
+                const dateDigits = rest.slice(2, 8);
+                const shortYear = Number(dateDigits.slice(0, 2));
+                const year = shortYear < 50 ? 2000 + shortYear : 1900 + shortYear;
+                const month = Number(dateDigits.slice(2, 4));
+                let day = Number(dateDigits.slice(4, 6));
+                if (month < 1 || month > 12 || day > 31) return null;
+                if (day === 0) day = new Date(Date.UTC(year, month, 0)).getUTCDate();
+                const date = new Date(Date.UTC(year, month - 1, day));
+                if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+                expiryDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                rest = rest.slice(8);
+                continue;
+            }
+            if (rest.startsWith('21')) {
+                serial = rest.slice(2).split('\x1d', 1)[0];
+                rest = '';
+                continue;
+            }
+            return null;
+        }
+        return { gtin, lot_number: lot, expiry_date: expiryDate, serial_number: serial, raw_scan: String(rawValue || '').trim().slice(0, 250) };
+    }
+
     input.addEventListener('input', () => {
         invalidateProductSearchRequest();
         const typedQuery = input.value.trim();
+        const scanCandidate = typedQuery.replace(/\r|\n/g, '').replace(/^\]d2/, '');
+        if ((/^01/.test(scanCandidate) && scanCandidate.length >= 16) || /^\(01\)/.test(scanCandidate)) {
+            if (gs1ScanTimer) window.clearTimeout(gs1ScanTimer);
+            hideSuggestions();
+            const scanData = parseGs1DataMatrix(typedQuery);
+            if (scanData) {
+                gs1ScanTimer = window.setTimeout(() => {
+                    lastGs1ScanHandledAt = Date.now();
+                    activeGs1Scan = scanData;
+                    input.value = scanData.gtin;
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                }, 180);
+            }
+            return;
+        }
         const { query, quantity } = parseProductSearchQuantity(typedQuery);
         if (query.length < Number(page.dataset.minChars || 3)) {
             hideSuggestions();
@@ -3990,6 +4131,8 @@
             const requestStatus = page.dataset.dispenseStatus || 'free_sale';
             const requestMode = page.dataset.dispenseMode || 'patient';
             const requestPatientCode = page.dataset.patientCode || '';
+            const scanData = activeGs1Scan && activeGs1Scan.gtin === query ? activeGs1Scan : null;
+            if (scanData) activeGs1Scan = null;
             const isCurrentRequest = () => requestId === productSearchRequestId
                 && input.value.trim() === typedQuery
                 && page.dataset.dispenseStatus === requestStatus
@@ -4014,10 +4157,10 @@
                 if (!isCurrentRequest()) return;
                 const exactProduct = exactIdentifierProduct(data, query);
                 if (exactProduct) {
-                    addProduct(exactProduct, quantity);
+                    addScannedProduct(exactProduct, quantity, scanData);
                     return;
                 }
-                showResults(data, quantity);
+                showResults(data, quantity, scanData);
             } catch (error) {
                 if (error.name === 'AbortError' || !isCurrentRequest()) return;
                 suggestions.replaceChildren();
@@ -4047,6 +4190,23 @@
     });
     input.addEventListener('keydown', (event) => {
         const buttons = productSuggestionButtons();
+        const scanCandidate = input.value.trim().replace(/\r|\n/g, '').replace(/^\]d2/, '');
+        if (event.key === 'Enter' && ((/^01/.test(scanCandidate) && scanCandidate.length >= 16) || /^\(01\)/.test(scanCandidate))) {
+            event.preventDefault();
+            if (gs1ScanTimer) window.clearTimeout(gs1ScanTimer);
+            const scanData = parseGs1DataMatrix(input.value);
+            if (scanData) {
+                lastGs1ScanHandledAt = Date.now();
+                activeGs1Scan = scanData;
+                input.value = scanData.gtin;
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            return;
+        }
+        if (event.key === 'Enter' && Date.now() - lastGs1ScanHandledAt < 1200) {
+            event.preventDefault();
+            return;
+        }
         if (event.key === 'Escape') {
             if (!suggestions.classList.contains('d-none')) {
                 event.preventDefault();

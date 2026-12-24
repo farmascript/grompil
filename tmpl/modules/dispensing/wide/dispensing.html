@@ -172,11 +172,21 @@
      data-vat-label="@dispense_product_info_vat@" data-ex-factory-price-label="@dispense_product_info_ex_factory_price@"
      data-risk-basis-label="@dispense_product_info_risk_basis@" data-attestation-label="@dispense_product_info_attestation@"
      data-apb-product-label="@dispense_product_info_apb_product@" data-current-pp-label="@dispense_product_info_current_pp@"
-     data-close-label="@dispense_product_info_close@" data-phil-label="@dispense_product_info_phil@">
+     data-close-label="@dispense_product_info_close@" data-phil-label="@dispense_product_info_phil@"
+     data-scan-expiry-label="@dispense_scan_expiry@">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
         <div class="modal-header"><h2 class="modal-title fs-5" id="dispensingApbProductInfoModalLabel" data-apb-info-title>@dispense_product_info_title@</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@dispense_product_info_close@"></button></div>
         <div class="modal-body" data-apb-info-body><p class="text-secondary mb-0">@dispense_product_info_loading@</p></div>
         <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">@dispense_product_info_close@</button></div>
+    </div></div>
+</div>
+
+<div class="modal fade" tabindex="-1" aria-labelledby="dispensingExpiredScanModalLabel" aria-hidden="true"
+     data-expired-scan-modal data-message-template="@dispense_expired_scan_message@">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <div class="modal-header"><h2 class="modal-title fs-5" id="dispensingExpiredScanModalLabel">@dispense_expired_scan_title@</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@close@"></button></div>
+        <div class="modal-body"><div class="alert alert-warning mb-0" role="alert" data-expired-scan-message></div></div>
+        <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">@dispense_expired_scan_cancel@</button><button class="btn btn-primary" type="button" data-expired-scan-continue>@dispense_expired_scan_continue@</button></div>
     </div></div>
 </div>
 

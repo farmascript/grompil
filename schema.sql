@@ -833,6 +833,26 @@ CREATE UNIQUE INDEX IF NOT EXISTS dt_dispensing_lines_product_uidx
 CREATE INDEX IF NOT EXISTS dt_dispensing_lines_session_idx
     ON dt_dispensing_lines (company_id, dispensing_session_id, party_id, sort_order, id);
 
+CREATE TABLE IF NOT EXISTS dt_dispensing_line_scans (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    company_id BIGINT NOT NULL,
+    dispensing_session_id UUID NOT NULL,
+    dispensing_line_id BIGINT NOT NULL REFERENCES dt_dispensing_lines(id) ON DELETE CASCADE,
+    gtin VARCHAR(14) NOT NULL CHECK (gtin ~ '^[0-9]{14}$'),
+    lot_number VARCHAR(20) NOT NULL DEFAULT '',
+    expires_on DATE,
+    serial_number VARCHAR(20) NOT NULL DEFAULT '',
+    raw_scan VARCHAR(250) NOT NULL,
+    scanned_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    FOREIGN KEY (company_id, dispensing_session_id)
+        REFERENCES dt_dispensing_sessions(company_id, id) ON DELETE CASCADE,
+    CHECK (lot_number <> '' OR expires_on IS NOT NULL OR serial_number <> '')
+);
+CREATE INDEX IF NOT EXISTS dt_dispensing_line_scans_line_idx
+    ON dt_dispensing_line_scans (company_id, dispensing_session_id, dispensing_line_id, scanned_at, id);
+CREATE INDEX IF NOT EXISTS dt_dispensing_line_scans_serial_idx
+    ON dt_dispensing_line_scans (company_id, gtin, serial_number) WHERE serial_number <> '';
+
 CREATE TABLE IF NOT EXISTS st_dispensing_history (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     company_id BIGINT NOT NULL,
@@ -917,6 +937,36 @@ CREATE INDEX IF NOT EXISTS st_dispensing_history_lines_order_idx
 CREATE INDEX IF NOT EXISTS st_dispensing_history_lines_customer_idx
     ON st_dispensing_history_lines (customer_code, history_id)
     WHERE customer_code IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS st_dispensing_history_scans (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    company_id BIGINT NOT NULL,
+    history_id BIGINT NOT NULL,
+    party_type VARCHAR(16) NOT NULL CHECK (party_type IN ('customer', 'anonymous')),
+    customer_code VARCHAR(6),
+    party_name VARCHAR(260) NOT NULL,
+    status_key VARCHAR(80) NOT NULL,
+    session_prescription_number INTEGER NOT NULL DEFAULT 1,
+    prescription_number BIGINT,
+    dispensing_line_id BIGINT NOT NULL,
+    cnk VARCHAR(7) NOT NULL CHECK (cnk ~ '^[0-9]{7}$'),
+    gtin VARCHAR(14) NOT NULL CHECK (gtin ~ '^[0-9]{14}$'),
+    lot_number VARCHAR(20) NOT NULL DEFAULT '',
+    expires_on DATE,
+    serial_number VARCHAR(20) NOT NULL DEFAULT '',
+    raw_scan VARCHAR(250) NOT NULL,
+    scanned_at TIMESTAMPTZ NOT NULL,
+    archived_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    FOREIGN KEY (company_id, history_id)
+        REFERENCES st_dispensing_history(company_id, id) ON DELETE CASCADE,
+    CHECK (lot_number <> '' OR expires_on IS NOT NULL OR serial_number <> '')
+);
+CREATE INDEX IF NOT EXISTS st_dispensing_history_scans_history_idx
+    ON st_dispensing_history_scans (company_id, history_id, cnk, id);
+CREATE INDEX IF NOT EXISTS st_dispensing_history_scans_line_idx
+    ON st_dispensing_history_scans (company_id, history_id, dispensing_line_id);
+CREATE INDEX IF NOT EXISTS st_dispensing_history_scans_serial_idx
+    ON st_dispensing_history_scans (company_id, gtin, serial_number) WHERE serial_number <> '';
 
 CREATE TABLE IF NOT EXISTS dt_posology_templates (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -1817,8 +1867,10 @@ ALTER TABLE dt_customer_tariff_attestations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE dt_dispensing_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE dt_dispensing_parties ENABLE ROW LEVEL SECURITY;
 ALTER TABLE dt_dispensing_lines ENABLE ROW LEVEL SECURITY;
+ALTER TABLE dt_dispensing_line_scans ENABLE ROW LEVEL SECURITY;
 ALTER TABLE st_dispensing_history ENABLE ROW LEVEL SECURITY;
 ALTER TABLE st_dispensing_history_lines ENABLE ROW LEVEL SECURITY;
+ALTER TABLE st_dispensing_history_scans ENABLE ROW LEVEL SECURITY;
 ALTER TABLE dt_posology_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE dt_company_prescription_counters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE st_customer_audit_log ENABLE ROW LEVEL SECURITY;
@@ -2030,6 +2082,28 @@ CREATE POLICY dt_dispensing_lines_owner_scope ON dt_dispensing_lines FOR ALL
               AND session.state = 'open'
         )
     );
+DROP POLICY IF EXISTS dt_dispensing_line_scans_owner_scope ON dt_dispensing_line_scans;
+CREATE POLICY dt_dispensing_line_scans_owner_scope ON dt_dispensing_line_scans FOR ALL
+    USING (
+        company_id = NULLIF(current_setting('grompil.company_id', true), '')::BIGINT
+        AND EXISTS (
+            SELECT 1 FROM dt_dispensing_sessions session
+            WHERE session.id = dt_dispensing_line_scans.dispensing_session_id
+              AND session.company_id = dt_dispensing_line_scans.company_id
+              AND session.created_by_user_code = NULLIF(current_setting('grompil.user_code', true), '')
+              AND session.state = 'open'
+        )
+    )
+    WITH CHECK (
+        company_id = NULLIF(current_setting('grompil.company_id', true), '')::BIGINT
+        AND EXISTS (
+            SELECT 1 FROM dt_dispensing_sessions session
+            WHERE session.id = dt_dispensing_line_scans.dispensing_session_id
+              AND session.company_id = dt_dispensing_line_scans.company_id
+              AND session.created_by_user_code = NULLIF(current_setting('grompil.user_code', true), '')
+              AND session.state = 'open'
+        )
+    );
 DROP POLICY IF EXISTS st_dispensing_history_company_scope ON st_dispensing_history;
 DROP POLICY IF EXISTS st_dispensing_history_company_read ON st_dispensing_history;
 DROP POLICY IF EXISTS st_dispensing_history_actor_insert ON st_dispensing_history;
@@ -2056,6 +2130,29 @@ CREATE POLICY st_dispensing_history_lines_company_insert ON st_dispensing_histor
           AND history.company_id = NULLIF(current_setting('grompil.company_id', true), '')::BIGINT
           AND history.created_by_user_code = NULLIF(current_setting('grompil.user_code', true), '')
     ));
+DROP POLICY IF EXISTS st_dispensing_history_scans_company_read ON st_dispensing_history_scans;
+DROP POLICY IF EXISTS st_dispensing_history_scans_company_insert ON st_dispensing_history_scans;
+CREATE POLICY st_dispensing_history_scans_company_read ON st_dispensing_history_scans FOR SELECT
+    USING (company_id = NULLIF(current_setting('grompil.company_id', true), '')::BIGINT);
+CREATE POLICY st_dispensing_history_scans_company_insert ON st_dispensing_history_scans FOR INSERT
+    WITH CHECK (
+        company_id = NULLIF(current_setting('grompil.company_id', true), '')::BIGINT
+        AND EXISTS (
+            SELECT 1 FROM st_dispensing_history history
+            WHERE history.id = st_dispensing_history_scans.history_id
+              AND history.company_id = st_dispensing_history_scans.company_id
+              AND (
+                  history.created_by_user_code = NULLIF(current_setting('grompil.user_code', true), '')
+                  OR EXISTS (
+                      SELECT 1 FROM dt_dispensing_sessions session
+                      WHERE session.company_id = history.company_id
+                        AND session.source_history_id = history.id
+                        AND session.created_by_user_code = NULLIF(current_setting('grompil.user_code', true), '')
+                        AND session.state = 'open'
+                  )
+              )
+        )
+    );
 DROP POLICY IF EXISTS dt_posology_templates_company_scope ON dt_posology_templates;
 CREATE POLICY dt_posology_templates_company_scope ON dt_posology_templates FOR ALL
     USING (
@@ -2147,6 +2244,9 @@ BEGIN
         SELECT rolname FROM pg_roles
         WHERE rolname IN ('grompil_app', 'grompil_test_app', 'grompilc_app', 'grompilc_test_app')
     LOOP
+        EXECUTE format('GRANT SELECT, INSERT, DELETE ON dt_dispensing_line_scans TO %I', app_role);
+        EXECUTE format('GRANT SELECT, INSERT ON st_dispensing_history_scans TO %I', app_role);
+        EXECUTE format('GRANT USAGE, SELECT ON SEQUENCE dt_dispensing_line_scans_id_seq, st_dispensing_history_scans_id_seq TO %I', app_role);
         EXECUTE format(
             'GRANT SELECT, INSERT, UPDATE, DELETE ON st_dispensing_history, st_dispensing_history_lines TO %I',
             app_role

@@ -449,6 +449,62 @@ function grompil_company_product_catalog_info(int $companyId, string $cnk, ?stri
 }
 
 /**
+ * Save a scanned GS1 expiry date as the company's first known catalog VVD.
+ * Existing non-empty company values are deliberately left unchanged.
+ */
+function grompil_company_product_set_catalog_vvd_if_blank(int $companyId, string $cnk, string $vvd): bool
+{
+    if ($companyId < 1 || preg_match('/^[0-9]{7}$/D', $cnk) !== 1
+        || preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D', $vvd) !== 1) {
+        return false;
+    }
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d', $vvd);
+    if (!$date || $date->format('Y-m-d') !== $vvd) {
+        return false;
+    }
+    $result = db_query_params(
+        'company_products.catalog_vvd_scan_set_if_blank',
+        'INSERT INTO dt_company_product_prices (
+            company_id, cnk, price_type, pp, ap, btw_code, code_vvd, code_type, code_wett,
+            pp_type, verkoops_vorm, bewaarcode, recept_nodig, stup_nr, catalogue_source,
+            currency_code, vat_category, price_origin, supplier_name, legal_restrictions,
+            valid_from, valid_until, is_active
+         )
+         SELECT $1, $2, \'catalog_info\', shared.pp, shared.ap, shared.btw_code, $3,
+                shared.code_type, shared.code_wett, shared.pp_type, shared.verkoops_vorm,
+                shared.bewaarcode, shared.recept_nodig, shared.stup_nr,
+                COALESCE(NULLIF(shared.catalogue_source, \'\'), \'gs1_scan\'),
+                COALESCE(shared.currency_code, \'EUR\'), COALESCE(shared.vat_category, \'\'), \'catalogue\', \'\', \'\',
+                CURRENT_DATE, NULL, TRUE
+         FROM (SELECT 1) seed
+         LEFT JOIN LATERAL (
+             SELECT pp, ap, btw_code, code_type, code_wett, pp_type, verkoops_vorm,
+                    bewaarcode, recept_nodig, stup_nr, catalogue_source, currency_code, vat_category
+             FROM dt_company_product_prices
+             WHERE cnk = $2 AND price_type = \'catalog_info\' AND company_id IS NULL AND is_active
+             ORDER BY valid_from DESC, id DESC LIMIT 1
+         ) shared ON TRUE
+         ON CONFLICT (company_id, cnk)
+             WHERE price_type = \'catalog_info\' AND company_id IS NOT NULL AND is_active
+         DO UPDATE SET code_vvd = EXCLUDED.code_vvd
+         WHERE NULLIF(btrim(dt_company_product_prices.code_vvd), \'\') IS NULL
+         RETURNING id',
+        [$companyId, $cnk, $vvd]
+    );
+    if ($result === false) return false;
+    if (pg_num_rows($result) > 0) return true;
+    $existing = db_query_params(
+        'company_products.catalog_vvd_scan_existing',
+        'SELECT 1 FROM dt_company_product_prices
+         WHERE company_id = $1 AND cnk = $2 AND price_type = \'catalog_info\' AND is_active
+           AND NULLIF(btrim(code_vvd), \'\') IS NOT NULL
+         LIMIT 1',
+        [$companyId, $cnk]
+    );
+    return $existing !== false && pg_num_rows($existing) > 0;
+}
+
+/**
  * Return the price versions applicable on a given date, with company prices
  * taking precedence over the company's CNK override and shared catalog values.
  *
