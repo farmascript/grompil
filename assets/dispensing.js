@@ -4156,6 +4156,18 @@
         let lot = '';
         let expiryDate = '';
         let serial = '';
+        const parseExpiryDate = (dateDigits) => {
+            if (!/^\d{6}$/.test(dateDigits)) return null;
+            const shortYear = Number(dateDigits.slice(0, 2));
+            const year = shortYear < 50 ? 2000 + shortYear : 1900 + shortYear;
+            const month = Number(dateDigits.slice(2, 4));
+            let day = Number(dateDigits.slice(4, 6));
+            if (month < 1 || month > 12 || day > 31) return null;
+            if (day === 0) day = new Date(Date.UTC(year, month, 0)).getUTCDate();
+            const date = new Date(Date.UTC(year, month - 1, day));
+            if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+            return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        };
         while (rest) {
             if (rest.startsWith('\x1d')) {
                 rest = rest.slice(1);
@@ -4186,21 +4198,31 @@
                 continue;
             }
             if (rest.startsWith('17') && /^17\d{6}/.test(rest)) {
-                const dateDigits = rest.slice(2, 8);
-                const shortYear = Number(dateDigits.slice(0, 2));
-                const year = shortYear < 50 ? 2000 + shortYear : 1900 + shortYear;
-                const month = Number(dateDigits.slice(2, 4));
-                let day = Number(dateDigits.slice(4, 6));
-                if (month < 1 || month > 12 || day > 31) return null;
-                if (day === 0) day = new Date(Date.UTC(year, month, 0)).getUTCDate();
-                const date = new Date(Date.UTC(year, month - 1, day));
-                if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
-                expiryDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                expiryDate = parseExpiryDate(rest.slice(2, 8)) || '';
+                if (!expiryDate) return null;
                 rest = rest.slice(8);
                 continue;
             }
             if (rest.startsWith('21')) {
-                serial = rest.slice(2).split('\x1d', 1)[0];
+                const serialField = rest.slice(2);
+                const separatorIndex = serialField.indexOf('\x1d');
+                if (separatorIndex >= 0) {
+                    serial = serialField.slice(0, separatorIndex);
+                    rest = serialField.slice(separatorIndex + 1);
+                    continue;
+                }
+                const expiryAfterSerial = /17(\d{6})$/.exec(serialField);
+                if (expiryAfterSerial) {
+                    const candidateExpiry = parseExpiryDate(expiryAfterSerial[1]);
+                    const candidateSerial = serialField.slice(0, expiryAfterSerial.index);
+                    if (candidateExpiry && candidateSerial !== '') {
+                        serial = candidateSerial;
+                        expiryDate = candidateExpiry;
+                        rest = '';
+                        continue;
+                    }
+                }
+                serial = serialField;
                 rest = '';
                 continue;
             }
