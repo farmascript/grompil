@@ -2774,10 +2774,10 @@
                 }
                 if (product.scan_expiry_dates || product.scan_expiry_date) {
                     const expiryDates = String(product.scan_expiry_dates || product.scan_expiry_date).split(',').map((value) => value.trim()).filter(Boolean);
-                    const expiryLabel = document.createElement('div');
+                    const expiryLabel = document.createElement('span');
                     const today = new Date().toISOString().slice(0, 10);
                     const isExpired = expiryDates.some((date) => date < today);
-                    expiryLabel.className = `small mt-1 dispense-line-scan-expiry${isExpired ? ' text-danger fw-semibold' : ' text-secondary'}`;
+                    expiryLabel.className = `small ms-2 dispense-line-scan-expiry${isExpired ? ' text-danger fw-semibold' : ' text-secondary'}`;
                     expiryLabel.textContent = `${apbProductInfoModal?.dataset.scanExpiryLabel || ''} ${expiryDates.join(', ')}`.trim();
                     descriptionCell.append(expiryLabel);
                 }
@@ -3684,6 +3684,11 @@
                     name: lineCaregiverInput?.value || '',
                     title: lineCaregiverInput?.dataset.selectedTitle || editingLine.caregiver_title || '',
                 });
+            }
+            if (Number(lineEditParty.value) === activePartyId) {
+                await persistDispenseStatus(lineEditStatus.value, false);
+            } else {
+                renderActivePartyLabel();
             }
             renderBasket();
             editingLine = null;
