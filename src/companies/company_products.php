@@ -24,6 +24,7 @@ $company = require_company_context($actor);
 $isHouseSpecialtiesPage = basename((string) ($_SERVER['SCRIPT_NAME'] ?? 'company-products.php')) === 'company-house-specialties.php';
 $orderRoll = is_scalar($_GET['order_roll'] ?? null) && (string) $_GET['order_roll'] === '1';
 $locationApiRequested = is_scalar($_GET['location_api'] ?? null) && (string) $_GET['location_api'] === '1';
+$locationOverviewRequested = is_scalar($_GET['location_overview'] ?? null) && (string) $_GET['location_overview'] === '1';
 $stockApiRequested = is_scalar($_GET['stock_api'] ?? null) && (string) $_GET['stock_api'] === '1';
 $canManageProducts = $company !== null && (
     has_company_permission('company.settings.manage', $company, $actor)
@@ -290,6 +291,56 @@ if ($stockApiRequested) {
         error_log('Company product stock sheet API failed: ' . $error->getMessage());
         $respond(500, ['error' => 'failed']);
     }
+}
+if ($locationOverviewRequested && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store, private');
+    $locationCode = is_scalar($_GET['location_code'] ?? null) ? trim((string) $_GET['location_code']) : '';
+    if ($locationCode === '' || strlen($locationCode) > 80) {
+        http_response_code(400);
+        echo json_encode(['error' => 'invalid']);
+        exit;
+    }
+    try {
+        $catalogSql = grompil_company_product_catalog_union_sql(true);
+        $overviewResult = db_query_params(
+            'company_products.location_overview',
+            "SELECT cp.cnk,
+                    COALESCE(NULLIF(catalog.description, ''), NULLIF(cp.description, ''), '') AS description,
+                    location.location_code, COALESCE(location.description, '') AS location_description,
+                    COALESCE(SUM(movement.quantity_delta), 0)::TEXT AS current_stock
+             FROM dt_company_product_locations location
+             JOIN ct_company_products cp ON cp.company_id=location.company_id
+               AND cp.id=location.company_product_id AND cp.is_active
+             LEFT JOIN ({$catalogSql}) catalog ON catalog.cnk=cp.cnk
+             LEFT JOIN st_company_product_stock_movements movement
+               ON movement.company_id=location.company_id
+              AND movement.company_product_id=location.company_product_id
+              AND movement.location_id=location.id
+             WHERE location.company_id=$1 AND location.is_active
+               AND lower(location.location_code)=lower($2)
+               AND (NOT $3::BOOLEAN OR cp.cnk LIKE '09%')
+             GROUP BY cp.id, cp.cnk, catalog.description, location.id
+             ORDER BY lower(COALESCE(NULLIF(catalog.description, ''), NULLIF(cp.description, ''), cp.cnk)), cp.cnk",
+            [$companyId, $locationCode, $isHouseSpecialtiesPage ? 'true' : 'false']
+        );
+        $rows = [];
+        while ($overviewResult && $row = pg_fetch_assoc($overviewResult)) {
+            $rows[] = [
+                'cnk' => (string) $row['cnk'],
+                'description' => (string) $row['description'],
+                'location_code' => (string) $row['location_code'],
+                'location_description' => (string) $row['location_description'],
+                'stock' => (string) $row['current_stock'],
+            ];
+        }
+        echo json_encode(['results' => $rows], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    } catch (Throwable $error) {
+        error_log('Company location overview failed: ' . $error->getMessage());
+        http_response_code(500);
+        echo json_encode(['error' => 'failed']);
+    }
+    exit;
 }
 if ($orderRoll && (string) ($_GET['order_details'] ?? '') === '1') {
     header('Content-Type: application/json; charset=utf-8');
@@ -661,24 +712,58 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $minimum = trim((string) ($_POST['minimum_stock'] ?? '0'));
             $reorder = trim((string) ($_POST['reorder_threshold'] ?? '0'));
             $orderQuantity = trim((string) ($_POST['order_quantity'] ?? '0'));
-            $supplier = $isHouseSpecialtiesPage ? (string) ($company['name'] ?? '') : trim((string) ($_POST['preferred_supplier'] ?? ''));
+            $supplier = $isHouseSpecialtiesPage ? (string) ($company['name'] ?? '') : '';
+            $wholesalerNameInput = trim((string) ($_POST['preferred_wholesaler_name'] ?? ''));
+            $wholesalerIdRaw = filter_var($_POST['preferred_wholesaler_company_id'] ?? 0, FILTER_VALIDATE_INT);
+            $vvdRaw = trim((string) ($_POST['vvd'] ?? ''));
+            $vvd = $vvdRaw === '' ? null : $vvdRaw;
             $validNumbers = static fn (string $value): bool => preg_match('/^\d{1,9}$/D', $value) === 1;
-            if ($validNumbers($minimum) && $validNumbers($reorder) && $validNumbers($orderQuantity) && strlen($supplier) <= 160) {
+            $validVvd = $vvd === null || (preg_match('/^\d{4}-\d{2}-\d{2}$/D', $vvd) === 1
+                && ($parsedVvd = DateTimeImmutable::createFromFormat('!Y-m-d', $vvd)) !== false
+                && $parsedVvd->format('Y-m-d') === $vvd);
+            $preferredWholesalerId = is_int($wholesalerIdRaw) && $wholesalerIdRaw > 0 ? $wholesalerIdRaw : null;
+            $validWholesaler = $isHouseSpecialtiesPage || $preferredWholesalerId === null;
+            if (!$validWholesaler) {
+                $wholesalerCheck = db_query_params(
+                    'company_products.save_stock_settings_wholesaler_validate',
+                    'SELECT wholesaler.name FROM ct_company_wholesalers relation
+                     JOIN bt_companies wholesaler ON wholesaler.id=relation.wholesaler_company_id
+                     JOIN ft_dd_varia classification ON classification.id=wholesaler.company_classification_id
+                     WHERE relation.company_id=$1 AND relation.wholesaler_company_id=$2 AND relation.is_active AND wholesaler.is_active
+                       AND classification.list_key=\'company_classification\' AND classification."key"=\'wholesaler\'',
+                    [$companyId, $preferredWholesalerId]
+                );
+                $validWholesaler = $wholesalerCheck !== false && pg_num_rows($wholesalerCheck) > 0;
+                if ($validWholesaler) {
+                    $supplier = (string) pg_fetch_result($wholesalerCheck, 0, 'name');
+                }
+            }
+            if ($validNumbers($minimum) && $validNumbers($reorder) && $validNumbers($orderQuantity)
+                && strlen($supplier) <= 160 && $validVvd && $validWholesaler
+                && ($isHouseSpecialtiesPage || $wholesalerNameInput === '' || $preferredWholesalerId !== null)
+                && ($wholesalerIdRaw !== false) && (int) $wholesalerIdRaw >= 0) {
                 $saved = db_query_params(
                     'company_products.save_stock_settings',
-                    'INSERT INTO dt_company_product_stock_settings (company_id, company_product_id, minimum_stock, reorder_threshold, order_quantity, preferred_supplier, updated_by_user_code, updated_at)
-                     SELECT $1, cp.id, $3::NUMERIC, $4::NUMERIC, $5::NUMERIC, $6, $7, now()
+                    'INSERT INTO dt_company_product_stock_settings (company_id, company_product_id, minimum_stock, reorder_threshold, order_quantity, preferred_supplier, preferred_wholesaler_company_id, updated_by_user_code, updated_at)
+                     SELECT $1, cp.id, $3::NUMERIC, $4::NUMERIC, $5::NUMERIC, $6, $7::BIGINT, $8, now()
                      FROM ct_company_products cp WHERE cp.company_id=$1 AND cp.id=$2
                      ON CONFLICT (company_id, company_product_id) DO UPDATE SET
                         minimum_stock=EXCLUDED.minimum_stock,
                         reorder_threshold=EXCLUDED.reorder_threshold,
                         order_quantity=EXCLUDED.order_quantity,
                         preferred_supplier=EXCLUDED.preferred_supplier,
+                        preferred_wholesaler_company_id=EXCLUDED.preferred_wholesaler_company_id,
                         updated_by_user_code=EXCLUDED.updated_by_user_code,
                         updated_at=now()',
-                    [$companyId, $postedProductId, str_replace(',', '.', $minimum), str_replace(',', '.', $reorder), str_replace(',', '.', $orderQuantity), $supplier, $userCode]
+                    [$companyId, $postedProductId, str_replace(',', '.', $minimum), str_replace(',', '.', $reorder), str_replace(',', '.', $orderQuantity), $supplier, $isHouseSpecialtiesPage ? null : $preferredWholesalerId, $userCode]
                 );
-                $postResult = $saved ? 'saved' : 'failed';
+                $cnkResult = db_query_params('company_products.save_stock_settings_cnk',
+                    'SELECT cnk FROM ct_company_products WHERE company_id=$1 AND id=$2 AND is_active',
+                    [$companyId, $postedProductId]);
+                $productCnk = $cnkResult ? pg_fetch_result($cnkResult, 0, 'cnk') : false;
+                $vvdSaved = $saved && $productCnk !== false
+                    && grompil_company_product_save_catalog_vvd($companyId, (string) $productCnk, $vvd);
+                $postResult = $vvdSaved ? 'saved' : 'failed';
             }
         } elseif ($postedProductId > 0 && $action === 'add_location') {
             $locationCode = trim((string) ($_POST['location_code'] ?? ''));
@@ -687,7 +772,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $saved = db_query_params(
                     'company_products.add_location',
                     'INSERT INTO dt_company_product_locations (company_id, company_product_id, location_code, description)
-                     SELECT $1, cp.id, $3, $4 FROM ct_company_products cp WHERE cp.company_id=$1 AND cp.id=$2',
+                     SELECT $1, cp.id, $3, $4 FROM ct_company_products cp WHERE cp.company_id=$1 AND cp.id=$2
+                     ON CONFLICT (company_id, company_product_id, (lower(location_code))) WHERE is_active
+                     DO UPDATE SET description=EXCLUDED.description, updated_at=now()',
                     [$companyId, $postedProductId, $locationCode, $locationDescription]
                 );
                 $postResult = $saved ? 'saved' : 'failed';
@@ -1023,7 +1110,8 @@ if ($selectedId > 0) {
                 ROUND(COALESCE(settings.minimum_stock, 0)) AS minimum_stock,
                 ROUND(COALESCE(settings.reorder_threshold, 0)) AS reorder_threshold,
                 ROUND(COALESCE(settings.order_quantity, 0)) AS order_quantity,
-                COALESCE(settings.preferred_supplier, '') AS preferred_supplier
+                COALESCE(settings.preferred_supplier, '') AS preferred_supplier,
+                COALESCE(settings.preferred_wholesaler_company_id, 0)::TEXT AS preferred_wholesaler_company_id
          FROM ct_company_products cp
          LEFT JOIN ({$catalogSql}) catalog ON catalog.cnk=cp.cnk
          LEFT JOIN dt_company_product_stock_settings settings
@@ -1038,6 +1126,10 @@ if ($selectedId > 0) {
         [$companyId, $selectedId]
     );
     $selectedProduct = $selectedResult ? pg_fetch_assoc($selectedResult) : false;
+    if ($selectedProduct) {
+        $catalogInfo = grompil_company_product_catalog_info($companyId, (string) $selectedProduct['cnk']);
+        $selectedProduct['code_vvd'] = (string) ($catalogInfo['code_vvd'] ?? '');
+    }
     if (!$selectedProduct) {
         $selectedId = 0;
     }
@@ -1208,30 +1300,75 @@ if ($selectedProduct && !$orderRoll) {
     ]);
     $settingsForm = '<section class="card shadow-sm mb-4"><div class="card-header fw-semibold">' . e(fn_t('company_products_stock_settings')) . '</div><div class="card-body bg-body-tertiary">'
         . '<p class="text-secondary">' . e(fn_t('company_products_stock_settings_help')) . '</p><form method="post" action="' . e($productActionUrl) . '">' . $csrf
-        . '<input id=field-691998 type="hidden" name="action" value="save_stock_settings"><input id=field-689922 type="hidden" name="product_id" value="' . $productId . '"><div class="row g-3">';
+        . '<input id=field-691998 type="hidden" name="action" value="save_stock_settings"><input id=field-689922 type="hidden" name="product_id" value="' . $productId . '"><div class="row g-3 align-items-end">';
     foreach ([
         'minimum_stock' => 'company_products_minimum_stock',
         'reorder_threshold' => 'company_products_reorder_threshold',
         'order_quantity' => 'company_products_order_quantity',
     ] as $field => $labelKey) {
-        $settingsForm .= '<div class="col-sm-4"><label class="form-label" for="product-' . $field . '">' . e(fn_t($labelKey)) . '</label><input class="form-control" id="product-' . $field . '" name="' . $field . '" type="number" min="0" step="1" value="' . e((string) $selectedProduct[$field]) . '"></div>';
+        $settingsForm .= '<div class="col-6 col-sm-2"><label class="form-label" for="product-' . $field . '">' . e(fn_t($labelKey)) . '</label><input class="form-control" style="max-width:6.5rem" id="product-' . $field . '" name="' . $field . '" type="number" min="0" step="1" value="' . e((string) $selectedProduct[$field]) . '"></div>';
     }
-    $settingsForm .= '<div class="col-md-8"><label class="form-label" for="product-supplier">' . e(fn_t('company_products_preferred_supplier')) . '</label><input class="form-control" id="product-supplier" name="preferred_supplier" maxlength="160" value="' . e($isHouseSpecialtiesPage ? (string) ($company['name'] ?? '') : (string) $selectedProduct['preferred_supplier']) . '"' . ($isHouseSpecialtiesPage ? ' readonly' : '') . '></div>'
-        . '<div class="col-md-4 d-flex align-items-end"><button class="btn btn-primary" type="submit">' . e(fn_t('save')) . '</button></div></div></form></div></section>';
+    $settingsForm .= '<div class="col-6 col-sm-3"><label class="form-label" for="product-vvd">' . e(fn_t('company_products_expiry_date')) . '</label><input class="form-control" id="product-vvd" name="vvd" type="date" value="' . e((string) $selectedProduct['code_vvd']) . '"></div>';
+    if ($isHouseSpecialtiesPage) {
+        $settingsForm .= '<div class="col-md-5"><label class="form-label" for="product-supplier">' . e(fn_t('company_products_preferred_supplier')) . '</label><input class="form-control" id="product-supplier" value="' . e((string) ($company['name'] ?? '')) . '" readonly></div>';
+    } else {
+        $wholesalerResult = db_query_params(
+            'company_products.selected_wholesaler_options',
+            'SELECT relation.wholesaler_company_id, wholesaler.name, wholesaler.slug
+             FROM ct_company_wholesalers relation
+             JOIN bt_companies wholesaler ON wholesaler.id=relation.wholesaler_company_id
+             JOIN ft_dd_varia classification ON classification.id=wholesaler.company_classification_id
+             WHERE relation.company_id=$1 AND relation.is_active AND wholesaler.is_active
+               AND classification.list_key=\'company_classification\' AND classification."key"=\'wholesaler\'
+             ORDER BY lower(wholesaler.name), wholesaler.slug',
+            [$companyId]
+        );
+        $wholesalerOptions = '';
+        $wholesalerSearchValue = '';
+        while ($wholesalerResult && $wholesaler = pg_fetch_assoc($wholesalerResult)) {
+            $wholesalerId = (string) $wholesaler['wholesaler_company_id'];
+            $wholesalerLabel = (string) $wholesaler['name'] . ' · ' . (string) $wholesaler['slug'];
+            $wholesalerOptions .= '<option value="' . e($wholesalerLabel) . '" data-company-id="' . (int) $wholesalerId . '"></option>';
+            if ($wholesalerId === (string) $selectedProduct['preferred_wholesaler_company_id']) {
+                $wholesalerSearchValue = $wholesalerLabel;
+            }
+        }
+        $settingsForm .= '<div class="col-md-4"><label class="form-label" for="product-wholesaler">' . e(fn_t('company_products_preferred_supplier')) . '</label><input class="form-control" id="product-wholesaler" type="search" list="product-wholesaler-options" autocomplete="off" value="' . e($wholesalerSearchValue) . '" data-company-wholesaler-search><datalist id="product-wholesaler-options">' . $wholesalerOptions . '</datalist><input type="hidden" name="preferred_wholesaler_company_id" value="' . e((string) $selectedProduct['preferred_wholesaler_company_id']) . '" data-company-wholesaler-id></div>'
+            . '<div class="col-auto"><button class="btn btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#productWholesalerManagerModal" aria-label="' . e(fn_t('company_wholesalers_add')) . '" title="' . e(fn_t('company_wholesalers_add')) . '">+</button></div>';
+    }
+    $settingsForm .= '<div class="col-auto"><button class="btn btn-primary" type="submit">' . e(fn_t('save')) . '</button></div></div></form></div></section>';
+    if (!$isHouseSpecialtiesPage) {
+        $detailsHtml .= '<div class="modal fade" id="productWholesalerManagerModal" tabindex="-1" aria-labelledby="productWholesalerManagerTitle" aria-hidden="true" data-company-wholesaler-manager-modal><div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="productWholesalerManagerTitle">' . e(fn_t('company_wholesalers_title')) . '</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="' . e(fn_t('close')) . '"></button></div><div class="modal-body p-0"><iframe title="' . e(fn_t('company_wholesalers_title')) . '" src="' . e(fn_appBaseHref() . 'company-wholesalers.php') . '" style="width:100%;height:70vh;border:0"></iframe></div></div></div></div>';
+    }
 
     $locationResult = db_query_params('company_products.locations', 'SELECT location.id, location.location_code, location.description, COALESCE(SUM(movement.quantity_delta), 0) AS current_stock FROM dt_company_product_locations location LEFT JOIN st_company_product_stock_movements movement ON movement.company_id=location.company_id AND movement.company_product_id=location.company_product_id AND movement.location_id=location.id WHERE location.company_id=$1 AND location.company_product_id=$2 AND location.is_active GROUP BY location.id ORDER BY location.sort_order, lower(location.location_code), location.id', [$companyId, $productId]);
     $locationRows = '';
     while ($locationResult && $location = pg_fetch_assoc($locationResult)) {
-        $locationRows .= '<tr><td><code>' . e((string) $location['location_code']) . '</code></td><td>' . e((string) $location['description']) . '</td><td class="text-end">' . e((string) $location['current_stock']) . '</td><td class="text-end"><form method="post" action="' . e($productActionUrl) . '">' . $csrf
+        $locationRows .= '<tr><td><code>' . e((string) $location['location_code']) . '</code> <button class="btn btn-sm btn-outline-secondary p-1" type="button" data-location-overview="' . e((string) $location['location_code']) . '" title="' . e(fn_t('company_products_location_overview')) . '" aria-label="' . e(fn_t('company_products_location_overview')) . '"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M1.5 8s2.35-4 6.5-4 6.5 4 6.5 4-2.35 4-6.5 4-6.5-4-6.5-4Z" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="1.8" stroke="currentColor" stroke-width="1.3"/></svg></button></td><td>' . e((string) $location['description']) . '</td><td class="text-end">' . e((string) $location['current_stock']) . '</td><td class="text-end"><form method="post" action="' . e($productActionUrl) . '">' . $csrf
             . '<input id=field-381509 type="hidden" name="action" value="remove_location"><input id=field-776408 type="hidden" name="product_id" value="' . $productId . '"><input id=field-463307 type="hidden" name="location_id" value="' . (int) $location['id'] . '"><button class="btn btn-sm btn-outline-danger" type="submit">' . e(fn_t('company_products_remove')) . '</button></form></td></tr>';
     }
     if ($locationRows === '') {
         $locationRows = '<tr><td colspan="4" class="text-secondary">' . e(fn_t('company_products_no_locations')) . '</td></tr>';
     }
+    $companyLocationResult = db_query_params(
+        'company_products.company_location_code_options',
+        'SELECT DISTINCT ON (lower(location_code)) location_code, description
+         FROM dt_company_product_locations
+         WHERE company_id=$1
+         ORDER BY lower(location_code), description, location_code',
+        [$companyId]
+    );
+    $locationCodeOptions = '';
+    while ($companyLocationResult && $companyLocation = pg_fetch_assoc($companyLocationResult)) {
+        $locationCodeOptions .= '<option value="' . e((string) $companyLocation['location_code']) . '" data-description="' . e((string) $companyLocation['description']) . '" label="' . e((string) $companyLocation['location_code'] . ($companyLocation['description'] !== '' ? ' · ' . $companyLocation['description'] : '')) . '"></option>';
+    }
     $locationsHtml = '<section class="card shadow-sm mb-4"><div class="card-header fw-semibold">' . e(fn_t('company_products_locations')) . '</div><div class="card-body bg-body-tertiary"><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>' . e(fn_t('company_products_location_code')) . '</th><th>' . e(fn_t('company_products_location_description')) . '</th><th class="text-end">' . e(fn_t('company_products_location_stock')) . '</th><th></th></tr></thead><tbody>' . $locationRows . '</tbody></table></div>'
         . '<form method="post" action="' . e($productActionUrl) . '" class="row g-2 align-items-end">' . $csrf . '<input id=field-428274 type="hidden" name="action" value="add_location"><input id=field-348442 type="hidden" name="product_id" value="' . $productId . '">'
-        . '<div class="col-md-4"><label class="form-label" for="product-location-code">' . e(fn_t('company_products_location_code')) . '</label><input class="form-control" id="product-location-code" name="location_code" maxlength="80" required></div>'
-        . '<div class="col-md-6"><label class="form-label" for="product-location-description">' . e(fn_t('company_products_location_description')) . '</label><input class="form-control" id="product-location-description" name="location_description" maxlength="160"></div><div class="col-md-2"><button class="btn btn-outline-primary w-100" type="submit">' . e(fn_t('company_products_location_add')) . '</button></div></form></div></section>';
+        . '<div class="col-md-3"><label class="form-label" for="product-location-code">' . e(fn_t('company_products_location_code')) . '</label><input class="form-control" id="product-location-code" name="location_code" list="company-location-code-options" maxlength="80" required><datalist id="company-location-code-options">' . $locationCodeOptions . '</datalist></div>'
+        . '<div class="col-md-5"><label class="form-label" for="product-location-description">' . e(fn_t('company_products_location_description')) . '</label><input class="form-control" id="product-location-description" name="location_description" maxlength="160"></div><div class="col-auto"><button class="btn btn-outline-primary" type="submit">' . e(fn_t('company_products_location_add')) . '</button></div>'
+        . '<div class="col-auto"><button class="btn btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#productLocationAddModal" title="' . e(fn_t('company_products_location_add')) . '" aria-label="' . e(fn_t('company_products_location_add')) . '">+</button></div></form></div></section>';
+    $detailsHtml .= '<div class="modal fade" id="productLocationAddModal" tabindex="-1" aria-labelledby="productLocationAddTitle" aria-hidden="true"><div class="modal-dialog"><div class="modal-content"><form method="post" action="' . e($productActionUrl) . '">' . $csrf . '<input id=field-723104 type="hidden" name="action" value="add_location"><input id=field-723105 type="hidden" name="product_id" value="' . $productId . '"><div class="modal-header"><h2 class="modal-title fs-5" id="productLocationAddTitle">' . e(fn_t('company_products_location_add')) . '</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="' . e(fn_t('close')) . '"></button></div><div class="modal-body"><label class="form-label" for="new-location-code">' . e(fn_t('company_products_location_code')) . '</label><input class="form-control mb-3" id="new-location-code" name="location_code" maxlength="80" required><label class="form-label" for="new-location-description">' . e(fn_t('company_products_location_description')) . '</label><input class="form-control" id="new-location-description" name="location_description" maxlength="160"></div><div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">' . e(fn_t('cancel')) . '</button><button class="btn btn-primary" type="submit">' . e(fn_t('company_products_location_add')) . '</button></div></form></div></div></div>'
+        . '<div class="modal fade" id="companyLocationOverviewModal" tabindex="-1" aria-labelledby="companyLocationOverviewTitle" aria-hidden="true" data-company-location-overview data-endpoint="' . e(fn_appBaseHref() . $productPageUrl) . '" data-loading="' . e(fn_t('company_purchase_orders_loading')) . '" data-empty="' . e(fn_t('company_products_location_overview_empty')) . '" data-error="' . e(fn_t('company_products_location_overview_error')) . '"><div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="companyLocationOverviewTitle" data-location-overview-title data-label="' . e(fn_t('company_products_location_overview')) . '">' . e(fn_t('company_products_location_overview')) . '</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="' . e(fn_t('close')) . '"></button></div><div class="modal-body"><div class="table-responsive"><table class="table table-sm table-striped align-middle mb-0"><thead><tr><th>CNK</th><th>' . e(fn_t('company_products_description')) . '</th><th class="text-end">' . e(fn_t('company_products_current_stock')) . '</th></tr></thead><tbody data-location-overview-rows></tbody></table></div><div class="small text-secondary mt-2" data-location-overview-feedback></div></div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">' . e(fn_t('close')) . '</button></div></div></div></div>';
 
     $locationOptions = '<option value="0">' . e(fn_t('company_products_no_location')) . '</option>';
     $movementLocationResult = db_query_params('company_products.movement_location_options', 'SELECT id, location_code, description FROM dt_company_product_locations WHERE company_id=$1 AND company_product_id=$2 AND is_active ORDER BY sort_order, lower(location_code), id', [$companyId, $productId]);

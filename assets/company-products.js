@@ -1,4 +1,67 @@
 (() => {
+    document.querySelectorAll('[data-company-wholesaler-search]').forEach((input) => {
+        const options = document.querySelectorAll('#product-wholesaler-options option');
+        const idInput = document.querySelector('[data-company-wholesaler-id]');
+        const updateId = () => {
+            const selectedOption = [...options].find((option) => option.value === input.value.trim());
+            if (idInput) idInput.value = selectedOption?.dataset.companyId || '0';
+        };
+        input.addEventListener('input', updateId);
+        input.addEventListener('change', updateId);
+    });
+
+    const locationCodeInput = document.querySelector('#product-location-code');
+    const locationDescriptionInput = document.querySelector('#product-location-description');
+    locationCodeInput?.addEventListener('input', () => {
+        const option = [...document.querySelectorAll('#company-location-code-options option')]
+            .find((item) => item.value.toLocaleLowerCase() === locationCodeInput.value.trim().toLocaleLowerCase());
+        if (option && locationDescriptionInput) locationDescriptionInput.value = option.dataset.description || '';
+    });
+
+    const wholesalerManagerModal = document.querySelector('[data-company-wholesaler-manager-modal]');
+    if (wholesalerManagerModal) {
+        wholesalerManagerModal.addEventListener('hidden.bs.modal', () => window.location.reload());
+    }
+
+    const locationOverviewModal = document.querySelector('[data-company-location-overview]');
+    if (locationOverviewModal && window.bootstrap) {
+        const locationModal = window.bootstrap.Modal.getOrCreateInstance(locationOverviewModal);
+        const title = locationOverviewModal.querySelector('[data-location-overview-title]');
+        const rows = locationOverviewModal.querySelector('[data-location-overview-rows]');
+        const feedback = locationOverviewModal.querySelector('[data-location-overview-feedback]');
+        document.addEventListener('click', async (event) => {
+            const button = event.target.closest('[data-location-overview]');
+            if (!button) return;
+            const code = String(button.dataset.locationOverview || '');
+            title.textContent = `${title.dataset.label || title.textContent} · ${code}`;
+            rows.replaceChildren();
+            feedback.textContent = locationOverviewModal.dataset.loading || '';
+            locationModal.show();
+            const url = new URL(locationOverviewModal.dataset.endpoint || window.location.href, window.location.href);
+            url.searchParams.set('location_overview', '1');
+            url.searchParams.set('location_code', code);
+            try {
+                const response = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+                if (!response.ok) throw new Error('location_overview_failed');
+                const data = await response.json();
+                const items = data.results || [];
+                feedback.textContent = items.length ? '' : (locationOverviewModal.dataset.empty || '');
+                items.forEach((item) => {
+                    const row = rows.insertRow();
+                    const cnkCell = row.insertCell();
+                    cnkCell.textContent = item.cnk || '';
+                    const descriptionCell = row.insertCell();
+                    descriptionCell.textContent = item.description || '';
+                    const stockCell = row.insertCell();
+                    stockCell.className = 'text-end';
+                    stockCell.textContent = String(item.stock ?? '0');
+                });
+            } catch (error) {
+                feedback.textContent = locationOverviewModal.dataset.error || '';
+            }
+        });
+    }
+
     const manageModal = document.querySelector('#companyProductManageModal');
     if (manageModal && window.bootstrap) {
         const modal = window.bootstrap.Modal.getOrCreateInstance(manageModal);
