@@ -3,7 +3,7 @@
 #
 # @file:          fn_menu_main.sh
 # @author:        lm
-# @Last-modified: Wed 2026-12-23 12:35:12
+# @Last-modified: Thu 2026-12-24 10:50:54 on: 
 #
 
 fn_menu_main() {
@@ -11,6 +11,7 @@ fn_menu_main() {
 
     while true; do
         clear
+	tput sc;fn_cal;tput rc
         printf '\n%s\n' "$(t menuTitle)"
 		printf '%s\n' "$(fn_menu_show "menu_start")"
 		printf '\n'

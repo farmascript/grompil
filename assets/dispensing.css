@@ -64,3 +64,4 @@
 .dispense-session-expiry{color:#d9e8ef;font-size:.72rem;white-space:nowrap;font-variant-numeric:tabular-nums}
 .dispensing-caregiver-results-slot{height:6rem;margin-top:.25rem;overflow-y:auto;overscroll-behavior:contain}
 .patient-national-register-number-label{cursor:help;margin:0}.patient-national-register-number-row{display:flex;align-items:center;gap:.75rem;width:100%}.patient-national-register-number-row input{flex:0 1 30%;min-width:0}.patient-national-register-number-row button{margin-left:auto}@media(max-width:767.98px){.patient-national-register-number-row input{flex:1 1 auto}}
+.dispense-patient-history-trigger{display:inline-flex;align-items:center;justify-content:center;padding:.18rem .42rem;line-height:1}.dispensing-patient-history-dialog{width:calc(100% - 2rem);max-width: min(96vw, 1500px)}

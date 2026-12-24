@@ -54,4 +54,24 @@ declare -gA l=(
 
 	[missingStatus]='status ontbreekt'
 
+    [calDaySu]='zo'
+    [calDayMo]='ma'
+    [calDayTu]='di'
+    [calDayWe]='wo'
+    [calDayTh]='do'
+    [calDayFr]='vr'
+    [calDaySa]='za'
+    [calMonth1]='januari'
+    [calMonth2]='februari'
+    [calMonth3]='maart'
+    [calMonth4]='april'
+    [calMonth5]='mei'
+    [calMonth6]='juni'
+    [calMonth7]='juli'
+    [calMonth8]='augustus'
+    [calMonth9]='september'
+    [calMonth10]='oktober'
+    [calMonth11]='november'
+    [calMonth12]='december'
+
 )

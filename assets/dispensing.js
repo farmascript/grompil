@@ -1398,8 +1398,8 @@
         }
     }
 
-    function openPatientHistory() {
-        historyCustomerCode = page.dataset.patientCode || '';
+    function openPatientHistory(customerCode = page.dataset.patientCode || '', patientName = page.dataset.patientName || '') {
+        historyCustomerCode = String(customerCode || '').trim().toUpperCase();
         historyCurrentPage = 1;
         if (!historyCustomerCode) {
             if (historyTitle) historyTitle.textContent = t.historyAnonymousTitle || t.historyTitle || '';
@@ -1407,7 +1407,7 @@
             if (historyCount) historyCount.textContent = '0';
             historyPagination?.replaceChildren();
         } else {
-            if (historyTitle) historyTitle.textContent = `${t.historyTitle || ''} — ${page.dataset.patientName || historyCustomerCode}`;
+            if (historyTitle) historyTitle.textContent = `${t.historyTitle || ''} — ${patientName || historyCustomerCode}`;
             if (historySearch) historySearch.value = '';
         }
         if (historyModalElement && window.bootstrap) bootstrap.Modal.getOrCreateInstance(historyModalElement).show();
@@ -2077,6 +2077,17 @@
             patientName.textContent = party.name || party.customer_code || '';
             identityGroup.append(patientName, statusLabel, prescriptionGroupLabel);
         }
+        const historyButton = document.createElement('button');
+        historyButton.type = 'button';
+        historyButton.className = 'btn btn-sm btn-outline-secondary dispense-patient-history-trigger';
+        historyButton.title = t.historyTitle || '';
+        historyButton.setAttribute('aria-label', `${t.historyTitle || ''} — ${isAnonymous ? 'NN' : (party.name || party.customer_code || '')}`.trim());
+        historyButton.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3a5 5 0 1 1-4.546 2.91.5.5 0 1 0-.908-.418A6 6 0 1 0 2 8H.5a.5.5 0 0 0 0 1H3a.5.5 0 0 0 .5-.5V6a.5.5 0 0 0-1 0v1.177A5 5 0 0 1 8 3"/><path d="M7.5 4.5a.5.5 0 0 1 1 0v3.25l2.1 1.26a.5.5 0 0 1-.514.858l-2.343-1.406A.5.5 0 0 1 7.5 8z"/></svg>';
+        historyButton.addEventListener('click', () => openPatientHistory(
+            isAnonymous ? '' : String(party.customer_code || ''),
+            isAnonymous ? 'NN' : String(party.name || party.customer_code || ''),
+        ));
+        identityGroup.append(prescriptionGroupLabel, historyButton);
         const activeGroupNumber = Number(party?.session_prescription_number || 1);
         const activeCaregiver = caregiverForPartyGroup(activePartyId, activeGroupNumber)
             || caregiverByParty.get(String(activePartyId));
