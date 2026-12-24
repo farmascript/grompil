@@ -3,12 +3,12 @@
 #
 # @file:          fn_cal.sh
 # @author:        lm
-# @Last-modified: Thu 2026-12-24 10:17:42 on: 
+# @Last-modified: Thu 2026-12-24 20:36:50
 #
 
 fn_cal() {
     local rij=0 kolom kalender regel zichtbaar breedte max_breedte=0 schermbreedte
-    local index maand_index maand jaar titel dag rest
+    local index maand_index maand jaar titel dag rest kalender_commando
     local ansi_re=$'\033''\[[0-9;]*m'
     local header_re='^[[:space:]]*([[:alpha:]]+)[[:space:]]+([0-9]{4})[[:space:]]*$'
     local -a regels
@@ -30,7 +30,17 @@ fn_cal() {
             ;;
     esac
 
-    if ! kalender=$(script -q -e -c 'LC_ALL=C ncal -w' /dev/null </dev/null); then
+    if command -v ncal >/dev/null 2>&1; then
+        kalender_commando='LC_ALL=C ncal -w -M'
+    elif command -v cal >/dev/null 2>&1 &&
+            [[ $(LC_ALL=C cal --help 2>&1) == *--vertical* ]]; then
+        kalender_commando='LC_ALL=C cal --vertical --monday --week --color=always'
+    else
+        printf 'fn_cal: ncal or cal with --vertical support is required.\n' >&2
+        return 1
+    fi
+
+    if ! kalender=$(script -q -e -c "$kalender_commando" /dev/null </dev/null); then
         printf 'fn_cal: could not generate the calendar.\n' >&2
         return 1
     fi
