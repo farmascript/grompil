@@ -4142,7 +4142,8 @@
         const scanCandidate = typedQuery.replace(/\r|\n/g, '').replace(/^\]d2/, '');
         const numericBarcode = /^\d{6,14}$/.test(scanCandidate);
         const numericBarcodeTerminated = numericIdentifierTerminatedQuery === scanCandidate;
-        if (numericBarcode && !numericBarcodeTerminated && event.inputType !== 'insertFromPaste') {
+        const isGs1DerivedGtin = activeGs1Scan?.gtin === scanCandidate;
+        if (numericBarcode && !numericBarcodeTerminated && event.inputType !== 'insertFromPaste' && !isGs1DerivedGtin) {
             hideSuggestions();
             return;
         }
