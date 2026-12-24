@@ -3859,7 +3859,10 @@
                 if (proceed) void addProduct(product, quantity, scanData, true);
                 return;
             }
-            showSessionError();
+            const reason = String(error?.data?.error || '').trim();
+            const status = Number(error?.status);
+            const diagnostic = reason || (Number.isInteger(status) && status > 0 ? `HTTP ${status}` : 'Network error');
+            showSessionError(`${page.dataset.textSessionError || ''} (${diagnostic})`);
         }
     }
 
