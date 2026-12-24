@@ -623,6 +623,8 @@
     const productLocationModal = document.querySelector('[data-company-product-location-modal]');
     const productStockModal = document.querySelector('[data-company-product-stock-modal]');
     const productStockCurrent = productStockModal?.querySelector('[data-stock-sheet-current]');
+    const productStockVvd = productStockModal?.querySelector('[data-stock-vvd]');
+    const productStockVvdSave = productStockModal?.querySelector('[data-stock-vvd-save]');
     const productStockLocation = productStockModal?.querySelector('[data-stock-location]');
     const productStockAdjustment = productStockModal?.querySelector('[data-stock-adjustment]');
     const productStockNote = productStockModal?.querySelector('[data-stock-note]');
@@ -3003,6 +3005,7 @@
         if (!productStockModal || !productStockCurrent || !productStockLocation || !productStockMovements) return;
         productStockSheetData = data;
         productStockCurrent.textContent = String(data.stock ?? '0');
+        if (productStockVvd) productStockVvd.value = String(data.vvd ?? '').slice(0, 10);
         const settings = data.settings || {};
         if (productStockMinimum) productStockMinimum.value = String(settings.minimum_stock ?? '0');
         if (productStockReorder) productStockReorder.value = String(settings.reorder_threshold ?? '0');
@@ -3221,6 +3224,7 @@
             `${productStockModal.dataset.titleLabel || ''} · ${product.cnk}${productName ? ` · ${productName}` : ''}`;
         productStockAdjustment.value = '';
         productStockNote.value = '';
+        if (productStockVvd) productStockVvd.value = '';
         productStockSave.disabled = false;
         setProductStockMessage(productStockError, '', false);
         setProductStockMessage(productStockFeedback, '', false);
@@ -3294,6 +3298,26 @@
         }
     }
 
+    async function saveProductStockVvd(product) {
+        if (!productStockVvdSave || !productStockVvd) return;
+        setProductStockMessage(productStockError, '', false);
+        setProductStockMessage(productStockFeedback, '', false);
+        productStockVvdSave.disabled = true;
+        try {
+            const data = await requestProductStockSheet(product, {
+                action: 'save_vvd',
+                vvd: productStockVvd.value || '',
+            });
+            renderProductStockSheet(data);
+            syncProductStockInfo(product, data);
+            setProductStockMessage(productStockFeedback, productStockModal.dataset.savedMessage, true);
+        } catch {
+            setProductStockMessage(productStockError, productStockModal.dataset.failedMessage, true);
+        } finally {
+            productStockVvdSave.disabled = false;
+        }
+    }
+
     productStockForm?.addEventListener('submit', (event) => {
         event.preventDefault();
         const product = Array.from(basket.values()).find((line) => String(line.cnk) === productStockModal?.dataset.activeCnk);
@@ -3310,6 +3334,10 @@
         event.preventDefault();
         const product = Array.from(basket.values()).find((line) => String(line.cnk) === productStockModal?.dataset.activeCnk);
         if (product) void saveProductStockSettings(product);
+    });
+    productStockVvdSave?.addEventListener('click', () => {
+        const product = Array.from(basket.values()).find((line) => String(line.cnk) === productStockModal?.dataset.activeCnk);
+        if (product) void saveProductStockVvd(product);
     });
     productStockModal?.addEventListener('shown.bs.modal', () => productStockAdjustment?.focus());
 

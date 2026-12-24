@@ -80,7 +80,16 @@ if ($stockApiRequested) {
                 $respond(403, ['error' => 'csrf']);
             }
             $action = (string) ($body['action'] ?? '');
-            if ($action === 'save_settings') {
+            if ($action === 'save_vvd') {
+                $vvdRaw = is_scalar($body['vvd'] ?? null) ? trim((string) $body['vvd']) : '';
+                $vvd = $vvdRaw === '' ? null : $vvdRaw;
+                if ($vvd !== null && preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D', $vvd) !== 1) {
+                    $respond(422, ['error' => 'invalid']);
+                }
+                if (!grompil_company_product_save_catalog_vvd($companyId, $cnk, $vvd)) {
+                    $respond(500, ['error' => 'failed']);
+                }
+            } elseif ($action === 'save_settings') {
                 $minimum = is_scalar($body['minimum_stock'] ?? null) ? trim((string) $body['minimum_stock']) : '';
                 $reorder = is_scalar($body['reorder_threshold'] ?? null) ? trim((string) $body['reorder_threshold']) : '';
                 $orderQuantity = is_scalar($body['order_quantity'] ?? null) ? trim((string) $body['order_quantity']) : '';
@@ -178,6 +187,7 @@ if ($stockApiRequested) {
         }
 
         $balance = grompil_company_product_stock_balance($companyId, $productId);
+        $catalogInfo = grompil_company_product_catalog_info($companyId, $cnk);
         $settingsResult = db_query_params(
             'company_products.dispensing_stock_sheet_settings',
             'SELECT settings.minimum_stock::TEXT, settings.reorder_threshold::TEXT, settings.order_quantity::TEXT,
@@ -270,6 +280,7 @@ if ($stockApiRequested) {
             'cnk' => $cnk,
             'description' => (string) ($product['description'] ?? ''),
             'stock' => $balance,
+            'vvd' => (string) ($catalogInfo['code_vvd'] ?? ''),
             'settings' => $settings,
             'wholesalers' => $wholesalers,
             'locations' => $locations,
