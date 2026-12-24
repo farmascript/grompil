@@ -243,6 +243,20 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
     }
     require_once GROMPIL_ROOT . '/includes/sam_products.php';
     require_once GROMPIL_ROOT . '/includes/company_products.php';
+    $gtinQuery = '';
+    if (preg_match('/^[0-9]{8,14}$/D', $productQuery) === 1
+        && in_array('apb_tar_products', grompil_company_product_catalog_sources(), true)) {
+        $gtinQuery = $productQuery;
+        $gtinProductResult = db_query_params(
+            'dispensing.product_search_gtin_to_cnk',
+            'SELECT cnk FROM public.xt_apb_tar_gtin WHERE gtin = $1 ORDER BY cnk LIMIT 1',
+            [str_pad($gtinQuery, 14, '0', STR_PAD_LEFT)]
+        );
+        $gtinCnk = $gtinProductResult ? pg_fetch_result($gtinProductResult, 0, 'cnk') : false;
+        if ($gtinCnk !== false && $gtinCnk !== null) {
+            $productQuery = (string) $gtinCnk;
+        }
+    }
     $maximumResults = grompil_sam_product_search_limit();
     $rawLimit = $_GET['limit'] ?? $maximumResults;
     $limit = is_scalar($rawLimit) && filter_var($rawLimit, FILTER_VALIDATE_INT) !== false
@@ -307,7 +321,7 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
         error_log('Dispensing company product information failed: ' . $error->getMessage());
         $companyProductInfo = [];
     }
-    $results = array_map(static function (array $row) use ($companyProductInfo, $samDetails, $hasXtProd, $productQuery): array {
+    $results = array_map(static function (array $row) use ($companyProductInfo, $samDetails, $hasXtProd, $productQuery, $gtinQuery): array {
         $cnk = (string) $row['cnk'];
         $companyInfo = $companyProductInfo[$cnk] ?? null;
         $sam = $samDetails[$cnk] ?? [];
@@ -315,7 +329,8 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
             $nameNl = (string) ($row['description_nl'] ?? '');
             $nameFr = (string) ($row['description_fr'] ?? '');
             return [
-                'match_type' => preg_match('/^[0-9 .-]+$/', $productQuery) === 1 ? 'cnk' : 'terms',
+                'match_type' => $gtinQuery !== '' ? 'gtin' : (preg_match('/^[0-9 .-]+$/', $productQuery) === 1 ? 'cnk' : 'terms'),
+                'gtin' => $gtinQuery,
                 'cnk' => $cnk,
                 'amp_code' => (string) ($sam['amp_code'] ?? ''),
                 'ampp_code' => (string) ($sam['ampp_code'] ?? ''),
@@ -336,7 +351,9 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
             ];
         }
         return [
-            'match_type' => $row['match_type'], 'cnk' => $cnk,
+            'match_type' => $gtinQuery !== '' ? 'gtin' : $row['match_type'],
+            'gtin' => $gtinQuery,
+            'cnk' => $cnk,
             'amp_code' => $row['amp_code'], 'ampp_code' => $row['ampp_code'],
             'amp_status' => $row['amp_status'], 'ampp_status' => $row['ampp_status'],
             'official_name' => $row['official_name'], 'name_nl' => $row['name_nl'],
