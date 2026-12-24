@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-10-30 20:36:47
- * @date_mut: Thu 2026-11-26
+ * @date_mut: Thu 2026-12-24 17:02:40
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -40,7 +40,8 @@ function grompil_sam_product_search(
     ?array $statuses = null,
     ?int &$totalCount = null,
     ?int $companyId = null,
-    bool $nonZeroStockOnly = false
+    bool $nonZeroStockOnly = false,
+    bool $containsTerms = false
 ): array
 {
     $query = trim($query);
@@ -145,16 +146,33 @@ function grompil_sam_product_search(
             ? mb_strtolower($query, 'UTF-8')
             : strtolower($query);
         $tokens = preg_split('/\s+/u', $searchText, -1, PREG_SPLIT_NO_EMPTY) ?: [];
-        $prefix = strtr($tokens[0] ?? $searchText, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%';
-        $params = [$prefix];
-        $fieldConditions = [];
-        foreach ($nameFields as $field) {
-            $conditions = ["lower({$field}) LIKE $1 ESCAPE E'\\\\'"];
-            foreach (array_slice($tokens, 1) as $token) {
+        $params = [];
+        if ($containsTerms) {
+            $tokenConditions = [];
+            foreach ($tokens as $token) {
                 $params[] = $token;
-                $conditions[] = 'strpos(lower(' . $field . '), $' . count($params) . ') > 0';
+                $tokenConditions[] = '$' . count($params);
             }
-            $fieldConditions[] = '(' . implode(' AND ', $conditions) . ')';
+            $fieldConditions = [];
+            foreach ($nameFields as $field) {
+                $conditions = array_map(
+                    static fn(string $placeholder): string => 'strpos(lower(' . $field . '), ' . $placeholder . ') > 0',
+                    $tokenConditions
+                );
+                $fieldConditions[] = '(' . implode(' AND ', $conditions) . ')';
+            }
+        } else {
+            $prefix = strtr($tokens[0] ?? $searchText, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%';
+            $params[] = $prefix;
+            $fieldConditions = [];
+            foreach ($nameFields as $field) {
+                $conditions = ["lower({$field}) LIKE $1 ESCAPE E'\\\\'"];
+                foreach (array_slice($tokens, 1) as $token) {
+                    $params[] = $token;
+                    $conditions[] = 'strpos(lower(' . $field . '), $' . count($params) . ') > 0';
+                }
+                $fieldConditions[] = '(' . implode(' AND ', $conditions) . ')';
+            }
         }
         $prefixConditions = implode(' OR ', $fieldConditions);
         $params[] = $limit;

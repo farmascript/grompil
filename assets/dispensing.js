@@ -618,6 +618,7 @@
     const withdrawnToggle = document.querySelector('[data-include-revoked]');
     const chemOnlyToggle = document.querySelector('[data-chem-only]');
     const nonZeroStockToggle = document.querySelector('[data-nonzero-stock-only]');
+    const flexibleSearchToggle = document.querySelector('[data-flexible-search]');
     const suggestions = document.querySelector('[data-product-suggestions]');
     const rows = document.querySelector('[data-basket-rows]');
     const productLocationModal = document.querySelector('[data-company-product-location-modal]');
@@ -4111,6 +4112,22 @@
         input.setAttribute('aria-expanded', 'true');
     }
 
+    function showProductSearchProgress() {
+        suggestions.replaceChildren();
+        const status = document.createElement('div');
+        status.className = 'list-group-item d-flex align-items-center gap-2 text-secondary small';
+        status.setAttribute('role', 'status');
+        const spinner = document.createElement('span');
+        spinner.className = 'spinner-border spinner-border-sm';
+        spinner.setAttribute('aria-hidden', 'true');
+        const label = document.createElement('span');
+        label.textContent = page.dataset.textProductSearching || '';
+        status.append(spinner, label);
+        suggestions.append(status);
+        suggestions.classList.remove('d-none');
+        input.setAttribute('aria-expanded', 'true');
+    }
+
     let gs1ScanTimer = null;
     let activeGs1Scan = null;
     let lastGs1ScanHandledAt = 0;
@@ -4222,15 +4239,18 @@
             const requestStatus = page.dataset.dispenseStatus || 'free_sale';
             const requestMode = page.dataset.dispenseMode || 'patient';
             const requestPatientCode = page.dataset.patientCode || '';
+            const requestContainsTerms = Boolean(flexibleSearchToggle?.checked);
             const scanData = activeGs1Scan && activeGs1Scan.gtin === query ? activeGs1Scan : null;
             if (scanData) activeGs1Scan = null;
             const isCurrentRequest = () => requestId === productSearchRequestId
                 && input.value.trim() === typedQuery
                 && page.dataset.dispenseStatus === requestStatus
                 && page.dataset.dispenseMode === requestMode
+                && Boolean(flexibleSearchToggle?.checked) === requestContainsTerms
                 && (page.dataset.patientCode || '') === requestPatientCode;
             requestController = new AbortController();
             try {
+                if (requestContainsTerms) showProductSearchProgress();
                 const url = new URL(page.dataset.productEndpoint, window.location.href);
                 url.searchParams.set('product_suggest', '1');
                 url.searchParams.set('q', query);
@@ -4239,6 +4259,7 @@
                 url.searchParams.set('include_revoked', withdrawnToggle?.checked ? '1' : '0');
                 url.searchParams.set('chem_only', chemOnlyToggle?.checked ? '1' : '0');
                 url.searchParams.set('nonzero_stock_only', nonZeroStockToggle?.checked ? '1' : '0');
+                url.searchParams.set('contains_terms', requestContainsTerms ? '1' : '0');
                 if (requestMode === 'patient' && requestPatientCode) {
                     url.searchParams.set('patient', requestPatientCode);
                 }
@@ -4276,6 +4297,10 @@
         if (input?.value.trim()) input.dispatchEvent(new Event('input', { bubbles: true }));
     });
     nonZeroStockToggle?.addEventListener('change', () => {
+        hideSuggestions();
+        if (input?.value.trim()) input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    flexibleSearchToggle?.addEventListener('change', () => {
         hideSuggestions();
         if (input?.value.trim()) input.dispatchEvent(new Event('input', { bubbles: true }));
     });

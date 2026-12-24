@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Wed 2026-12-02 18:32:15
- * @date_mut: Wed 2026-12-02
+ * @date_mut: Thu 2026-12-24 17:02:40
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -160,7 +160,8 @@ function grompil_xt_prod_dispensing_search(
     bool $chemOnly = false,
     ?int $companyId = null,
     bool $nonZeroStockOnly = false,
-    bool $includeApbWithdrawn = false
+    bool $includeApbWithdrawn = false,
+    bool $containsTerms = false
 ): array
 {
     $query = trim($query);
@@ -179,11 +180,27 @@ function grompil_xt_prod_dispensing_search(
         ? mb_strtolower($query, 'UTF-8')
         : strtolower($query);
     $tokens = preg_split('/\s+/u', $searchText, -1, PREG_SPLIT_NO_EMPTY) ?: [];
-    $prefix = strtr($tokens[0] ?? $searchText, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%';
-    $params = [$cnkQuery !== '' ? $cnkQuery : $prefix];
+    $params = $cnkQuery !== '' ? [$cnkQuery] : [];
     if ($cnkQuery !== '') {
         $catalogPredicate = 'product.cnk = $1';
+    } elseif ($containsTerms) {
+        $tokenConditions = [];
+        foreach ($tokens as $token) {
+            $params[] = $token;
+            $tokenConditions[] = '$' . count($params);
+        }
+        $nameConditions = [];
+        foreach (['description_nl', 'description_fr'] as $field) {
+            $conditions = array_map(
+                static fn(string $placeholder): string => 'strpos(lower(product.' . $field . '), ' . $placeholder . ') > 0',
+                $tokenConditions
+            );
+            $nameConditions[] = '(' . implode(' AND ', $conditions) . ')';
+        }
+        $catalogPredicate = '(' . implode(' OR ', $nameConditions) . ')';
     } else {
+        $prefix = strtr($tokens[0] ?? $searchText, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%';
+        $params[0] = $prefix;
         $nameConditions = [];
         foreach (['description_nl', 'description_fr'] as $field) {
             $conditions = ["lower(product.{$field}) LIKE $1 ESCAPE E'\\\\'"];

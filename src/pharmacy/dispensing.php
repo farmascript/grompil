@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-11-12 11:07:02
- * @date_mut: Thu 2026-12-17
+ * @date_mut: Thu 2026-12-24 17:02:40
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -269,6 +269,7 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
     $includeRevoked = (string) ($_GET['include_revoked'] ?? '') === '1';
     $chemOnly = (string) ($_GET['chem_only'] ?? '') === '1';
     $nonZeroStockOnly = (string) ($_GET['nonzero_stock_only'] ?? '') === '1';
+    $containsTerms = (string) ($_GET['contains_terms'] ?? '') === '1';
     if (!$includeRevoked) {
         $statuses = $statuses === null
             ? ['AUTHORIZED', 'SUSPENDED']
@@ -284,7 +285,8 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
                 $chemOnly,
                 $companyId,
                 $nonZeroStockOnly,
-                $includeRevoked
+                $includeRevoked,
+                $containsTerms
             );
             $totalCount = (int) ($matches[0]['total_count'] ?? 0);
             try {
@@ -297,7 +299,9 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
                 $samDetails = [];
             }
         } else {
-            $matches = grompil_sam_product_search($productQuery, $limit, $statuses, $totalCount, $companyId, $nonZeroStockOnly);
+            $matches = grompil_sam_product_search(
+                $productQuery, $limit, $statuses, $totalCount, $companyId, $nonZeroStockOnly, $containsTerms
+            );
             $matches = array_values(array_filter($matches, static fn (array $row): bool =>
                 str_starts_with((string) ($row['cnk'] ?? ''), '05') === $chemOnly
             ));
@@ -1412,6 +1416,9 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     'dispense_select_patient' => $dispenseCustomerText('dispense_select_patient'),
     'dispense_edit_patient' => $customerText('patient_edit'),
     'dispense_product_search' => fn_t('dispense_product_search'),
+    'dispense_flexible_search' => fn_t('dispense_flexible_search'),
+    'dispense_flexible_search_help' => fn_t('dispense_flexible_search_help'),
+    'dispense_product_searching' => fn_t('dispense_product_searching'),
     'dispense_product_info_endpoint' => fn_appBaseHref() . 'dispense.php?apb_product_info_api=1',
     'dispense_product_info_title' => fn_t('dispense_product_info_title'),
     'dispense_product_info_loading' => fn_t('dispense_product_info_loading'),
