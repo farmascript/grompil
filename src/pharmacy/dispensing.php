@@ -621,7 +621,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if ($action === 'create_patient' && $transferPartyId > 0) {
                 $redirectUrl .= '&transfer_party_id=' . $transferPartyId;
             }
-            if ($action === 'update_patient') {
+            if ($action === 'update_patient' && (string) ($_POST['close_after_save'] ?? '') !== '1') {
                 $redirectUrl .= '&edit=1';
             }
             redirect($redirectUrl);

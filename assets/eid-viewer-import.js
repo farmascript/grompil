@@ -93,6 +93,7 @@
                     }
                     setField(field('input[name="action"]'), 'update_patient');
                     setField(field('input[name="customer_code"]'), match.customer_code);
+                    setField(field('input[name="close_after_save"]'), '1');
                     setField(field('input[name="location_id"]'), match.location_id || '');
                     setField(field('input[name="date_of_death"]'), match.date_of_death || '');
                     setField(field('[name="address_type_key"]'), match.address_type_key || 'residential');
