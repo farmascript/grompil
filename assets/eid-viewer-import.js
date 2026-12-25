@@ -35,6 +35,8 @@
 
     async function lookupExistingPatient(number) {
         const form = root.closest('form');
+        const page = document.querySelector('[data-dispense-page]');
+        const endpoint = page?.dataset.patientEndpoint || form?.action || 'dispense.php';
         const csrfToken = form?.querySelector('input[name="csrf_token"]')?.value || '';
         const body = new URLSearchParams({
             patient_identifier_lookup_api: '1',
@@ -43,7 +45,7 @@
         });
         let response;
         try {
-            response = await fetch(form?.action || 'dispense.php', {
+            response = await fetch(endpoint, {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
