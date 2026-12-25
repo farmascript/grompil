@@ -957,6 +957,7 @@ $arrSubst = array (
   'patient_eid_existing_confirm' => 'Deze patiënt bestaat al. Bestaande patiëntgegevens bijwerken?',
   'patient_eid_import_invalid' => 'Dit is geen herkenbare eID Viewer-export.',
   'patient_eid_import_error' => 'Het eID-bestand kon niet worden gelezen.',
+  'patient_eid_lookup_error' => 'Het INSZ kon niet met bestaande patiënten worden vergeleken. Vernieuw de pagina en probeer opnieuw.',
   'patient_eid_import_overwrite' => 'Bestaande patiëntvelden worden vervangen door gegevens uit dit eID-bestand. Doorgaan?',
   'patient_address_section_title' => 'Adresgegevens',
   'patient_address_section_help' => 'Controleer het adres. Bij opslaan zoekt gromPil een officiële adresmatch. Als er geen match is, kun je handmatige invoer bevestigen.',

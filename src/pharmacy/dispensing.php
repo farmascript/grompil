@@ -1025,6 +1025,7 @@ $patientModalForm = fn_moduleTemplateRender('dispensing', 'dispensing_patient_fo
     'patient_eid_import_loaded' => e($customerText('patient_eid_import_loaded')),
     'patient_eid_import_invalid' => e($customerText('patient_eid_import_invalid')),
     'patient_eid_import_error' => e($customerText('patient_eid_import_error')),
+    'patient_eid_lookup_error' => e($customerText('patient_eid_lookup_error')),
     'patient_eid_import_overwrite' => e($customerText('patient_eid_import_overwrite')),
     'patient_eid_existing_confirm' => e($customerText('patient_eid_existing_confirm')),
     'patient_address_section_title' => e($customerText('patient_address_section_title')),

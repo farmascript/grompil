@@ -13,6 +13,7 @@
         loaded: root.dataset.loaded || '',
         invalid: root.dataset.invalid || '',
         error: root.dataset.error || '',
+        lookupError: root.dataset.lookupError || '',
         overwrite: root.dataset.overwrite || '',
         existing: root.dataset.existing || '',
         invalidNumber: root.dataset.invalidNumber || '',
@@ -40,16 +41,24 @@
             national_register_number: number,
             csrf_token: csrfToken,
         });
-        const response = await fetch(form?.action || 'dispense.php', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-            body,
-        });
-        const result = await response.json();
+        let response;
+        try {
+            response = await fetch(form?.action || 'dispense.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+                body,
+            });
+        } catch {
+            throw new Error('lookup_unavailable');
+        }
         if (response.status === 422) throw new Error('invalid_identifier');
         if (!response.ok) throw new Error('lookup_unavailable');
-        return result;
+        try {
+            return await response.json();
+        } catch {
+            throw new Error('lookup_unavailable');
+        }
     }
 
     trigger?.addEventListener('click', () => fileInput?.click());
@@ -109,10 +118,11 @@
             status.textContent = translations.loaded;
             status.classList.remove('text-danger');
         } catch (error) {
-            status.textContent = error?.message === 'invalid_identifier'
-                ? translations.invalidNumber
-                : (error?.message === 'invalid_eid_export' || error?.message === 'missing_identity'
-                    ? translations.invalid : translations.error);
+            if (error?.message === 'invalid_identifier') status.textContent = translations.invalidNumber;
+            else if (error?.message === 'lookup_unavailable') status.textContent = translations.lookupError;
+            else if (['invalid_xml', 'invalid_eid_export', 'missing_identity'].includes(error?.message)) {
+                status.textContent = translations.invalid;
+            } else status.textContent = translations.error;
             status.classList.add('text-danger');
         } finally {
             fileInput.value = '';

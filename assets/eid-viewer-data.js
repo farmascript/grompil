@@ -8,7 +8,6 @@
 
     function parse(xmlText) {
         const source = String(xmlText || '');
-        if (/<!DOCTYPE/i.test(source)) throw new Error('invalid_xml');
         const document = new DOMParser().parseFromString(source, 'application/xml');
         if (document.querySelector('parsererror')) throw new Error('invalid_xml');
         const root = document.documentElement;

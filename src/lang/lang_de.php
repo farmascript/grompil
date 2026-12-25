@@ -957,6 +957,7 @@ $arrSubst = array (
   'patient_eid_existing_confirm' => 'Dieser Patient ist bereits vorhanden. Patientendaten aktualisieren?',
   'patient_eid_import_invalid' => 'Diese Datei scheint kein erkanntes eID-Viewer-Export zu sein.',
   'patient_eid_import_error' => 'Die eID-Datei konnte nicht gelesen werden.',
+  'patient_eid_lookup_error' => 'Die Nationalregisternummer konnte nicht mit bestehenden Patienten verglichen werden. Aktualisieren Sie die Seite und versuchen Sie es erneut.',
   'patient_eid_import_overwrite' => 'Bereits ausgefüllte Patientenfelder werden durch Daten aus dieser eID-Datei ersetzt. Fortfahren?',
   'patient_address_section_title' => 'Adressdaten',
   'patient_address_section_help' => 'Prüfen Sie die Adresse. Beim Speichern sucht gromPil nach einer offiziellen Adresse. Wenn keine Übereinstimmung gefunden wird, können Sie die manuelle Eingabe bestätigen.',
