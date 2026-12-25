@@ -13,6 +13,7 @@
     const translations = {
         loaded: root.dataset.loaded || '',
         invalid: root.dataset.invalid || '',
+        dropInvalid: root.dataset.dropInvalid || '',
         error: root.dataset.error || '',
         lookupError: root.dataset.lookupError || '',
         overwrite: root.dataset.overwrite || '',
@@ -137,12 +138,12 @@
         return true;
     }
 
-    function showImportError(error) {
+    function showImportError(error, fromDrop = false) {
         if (error?.message === 'invalid_identifier') status.textContent = translations.invalidNumber;
         else if (error?.message?.startsWith('identifier_') || error?.message?.startsWith('lookup_')) {
             status.textContent = `${translations.lookupError} (${error.message})`;
         } else if (['invalid_xml', 'invalid_eid_export', 'missing_identity'].includes(error?.message)) {
-            status.textContent = translations.invalid;
+            status.textContent = fromDrop ? translations.dropInvalid : translations.invalid;
         } else status.textContent = translations.error;
         status.classList.add('text-danger');
     }
@@ -154,7 +155,7 @@
 
     async function readDropPayload(event) {
         const transfer = event.dataTransfer;
-        for (const type of ['text/xml', 'application/xml', 'text/plain', 'text/html']) {
+        for (const type of ['text/xml', 'application/xml', 'text/plain', 'text/html', 'text/uri-list', 'text/x-moz-url']) {
             let payload = '';
             try { payload = transfer?.getData(type) || ''; } catch { payload = ''; }
             if (!payload.trim()) continue;
@@ -166,10 +167,28 @@
                 return importEidText(payload);
             }
         }
-        const file = Array.from(transfer?.files || []).find((item) =>
+        const files = Array.from(transfer?.files || []);
+        const itemFiles = Array.from(transfer?.items || [])
+            .filter((item) => item.kind === 'file')
+            .map((item) => {
+                try { return item.getAsFile(); } catch { return null; }
+            })
+            .filter(Boolean);
+        const allFiles = [...files, ...itemFiles];
+        const file = allFiles.find((item) =>
             /\.(?:eid|xml)$/i.test(item.name) || /(?:xml|eid)/i.test(item.type)
-        );
+        ) || (allFiles.length === 1 ? allFiles[0] : null);
         if (file) return importFile(file);
+
+        for (const item of Array.from(transfer?.items || [])) {
+            if (item.kind !== 'string' || !/(?:xml|plain|moz-url)/i.test(item.type)) continue;
+            const payload = await new Promise((resolve) => {
+                try { item.getAsString(resolve); } catch { resolve(''); }
+            });
+            if (/<(?:[\w.-]+:)?eid(?:\s|>)/i.test(payload) || payload.includes('<?xml')) {
+                return importEidText(payload);
+            }
+        }
         throw new Error('invalid_xml');
     }
 
@@ -200,7 +219,7 @@
         try {
             await readDropPayload(event);
         } catch (error) {
-            showImportError(error);
+            showImportError(error, true);
         }
     });
 

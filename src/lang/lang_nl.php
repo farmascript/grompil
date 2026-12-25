@@ -960,6 +960,7 @@ $arrSubst = array (
   'patient_eid_last_updated' => 'Datum laatste eID-bijwerking',
   'patient_eid_valid_until' => 'eID geldig tot',
   'patient_eid_import_invalid' => 'Dit is geen herkenbare eID Viewer-export.',
+  'patient_eid_drop_invalid' => 'Geen eID-XML ontvangen. Sleep de foto zelf vanuit eID Viewer naar het gestippelde vak.',
   'patient_eid_import_error' => 'Het eID-bestand kon niet worden gelezen.',
   'patient_eid_lookup_error' => 'Het INSZ kon niet met bestaande patiënten worden vergeleken. Vernieuw de pagina en probeer opnieuw.',
   'patient_eid_import_overwrite' => 'Bestaande patiëntvelden worden vervangen door gegevens uit dit eID-bestand. Doorgaan?',

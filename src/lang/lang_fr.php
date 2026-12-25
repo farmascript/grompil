@@ -960,6 +960,7 @@ $arrSubst = array (
   'patient_eid_last_updated' => 'Date de la dernière mise à jour eID',
   'patient_eid_valid_until' => 'eID valable jusqu’au',
   'patient_eid_import_invalid' => 'Ce fichier ne semble pas être un export eID Viewer reconnu.',
+  'patient_eid_drop_invalid' => 'Aucun XML eID reçu. Faites glisser la photo elle-même depuis eID Viewer dans la zone en pointillés.',
   'patient_eid_import_error' => 'Le fichier eID n’a pas pu être lu.',
   'patient_eid_lookup_error' => 'Le numéro de registre national n’a pas pu être comparé aux patients existants. Actualisez la page et réessayez.',
   'patient_eid_import_overwrite' => 'Les champs patient déjà remplis seront remplacés par les données de ce fichier eID. Continuer ?',
