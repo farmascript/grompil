@@ -435,10 +435,13 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
                 'tariff_requires_manual_calculation' => 'dispense_tariff_manual_review',
                 'tariff_calculation_unavailable' => 'dispense_tariff_data_unavailable',
             ];
+            $temporaryFutureRuleUsed = !empty($tariffQuote['details']['temporary_future_rule_used']);
             $tariffQuote['label'] = $tariffQuote['status'] !== 'calculated'
                 ? fn_t($unresolvedLabels[$tariffQuote['status']] ?? 'dispense_tariff_review')
-                : fn_t($tariffQuote['source'] === 'public_price'
-                    ? 'dispense_tariff_full_price' : 'dispense_tariff_quote');
+                : fn_t($temporaryFutureRuleUsed
+                    ? 'dispense_tariff_test_future_quote'
+                    : ($tariffQuote['source'] === 'public_price'
+                        ? 'dispense_tariff_full_price' : 'dispense_tariff_quote'));
         }
         if ($hasXtProd) {
             $nameNl = (string) ($row['description_nl'] ?? '');

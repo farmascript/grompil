@@ -1355,6 +1355,7 @@ $arrSubst = array (
   'dispense_tariff_formula_reimbursed' => 'Per verpakking: RG {rg} + max(0, PP {pp} − basis {basis}) = {unit_due}. Aantal {quantity} → totaal {line_due}.',
   'dispense_amount_due_total' => 'Te betalen: {amount}',
   'dispense_tariff_quote' => 'Indicatief remgeld totaal: {amount}',
+  'dispense_tariff_test_future_quote' => 'TEST · tarief vanaf {effective_date} voorlopig gebruikt · indicatief remgeld totaal: {amount}',
   'dispense_tariff_full_price' => 'Geen terugbetaling · verkoopprijs totaal: {amount}',
   'dispense_tariff_review' => 'Tarificatie controleren',
   'dispense_tariff_no_patient_profile' => 'Geen geldige terugbetalingscode voor deze patiënt',

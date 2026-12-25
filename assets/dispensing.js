@@ -2833,7 +2833,10 @@
                         const quotedUnitCents = product.tariff_quote.source === 'public_price'
                             ? product.tariff_quote.amount_due_cents : product.tariff_quote.amount_cents;
                         const amount = (Number(quotedUnitCents) * lineQuantity / 100).toFixed(2);
+                        const tariffDetails = product.tariff_quote.details && typeof product.tariff_quote.details === 'object'
+                            ? product.tariff_quote.details : {};
                         tariffLabel.textContent = String(product.tariff_quote.label || 'Indicatieve te betalen bijdrage: {amount}')
+                            .replace('{effective_date}', String(tariffDetails.temporary_future_effective_date || ''))
                             .replace('{amount}', formatPublicPrice(amount));
                     } else {
                         tariffLabel.classList.add('text-secondary');
@@ -4000,7 +4003,7 @@
         if (rules.length) {
             const rates = rules.map((rule) => {
                 const rawRate = String(rule.raw_rate || '').trim();
-                const rate = /^[0-9]{5}$/.test(rawRate) ? `${(Number(rawRate) / 1000).toFixed(3)}€` : rawRate;
+                const rate = /^[0-9]{5}$/.test(rawRate) ? `${(Number(rawRate) / 100).toFixed(2)}€` : rawRate;
                 return [rule.product_category, rate].filter(Boolean).join(' · ');
             }).filter(Boolean);
             rows.push(diagnosticRow(diagnosticLabel('ApbRate'), rates.join(' / ')));

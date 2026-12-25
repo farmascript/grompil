@@ -1405,6 +1405,7 @@ $arrSubst = array (
   'dispense_tariff_formula_reimbursed' => 'Par boîte : ticket modérateur {rg} + max(0, prix public {pp} − base {basis}) = {unit_due}. Quantité {quantity} → total {line_due}.',
   'dispense_amount_due_total' => 'À payer : {amount}',
   'dispense_tariff_quote' => 'Ticket modérateur indicatif total : {amount}',
+  'dispense_tariff_test_future_quote' => 'TEST · tarif valable dès le {effective_date} utilisé provisoirement · ticket modérateur indicatif total : {amount}',
   'dispense_tariff_full_price' => 'Sans remboursement · prix de vente total : {amount}',
   'dispense_tariff_review' => 'Vérifier la tarification',
   'dispense_tariff_no_patient_profile' => 'Aucun code de remboursement valide pour ce patient',

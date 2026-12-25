@@ -1355,6 +1355,7 @@ $arrSubst = array (
   'dispense_tariff_formula_reimbursed' => 'Per pack: co-payment {rg} + max(0, public price {pp} − basis {basis}) = {unit_due}. Quantity {quantity} → total {line_due}.',
   'dispense_amount_due_total' => 'Amount due: {amount}',
   'dispense_tariff_quote' => 'Indicative total co-payment: {amount}',
+  'dispense_tariff_test_future_quote' => 'TEST · tariff effective {effective_date} used temporarily · indicative total co-payment: {amount}',
   'dispense_tariff_full_price' => 'No reimbursement · total public price: {amount}',
   'dispense_tariff_review' => 'Tariff requires review',
   'dispense_tariff_no_patient_profile' => 'No valid reimbursement code for this patient',

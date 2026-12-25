@@ -1405,6 +1405,7 @@ $arrSubst = array (
   'dispense_tariff_formula_reimbursed' => 'Pro Packung: Zuzahlung {rg} + max(0, Verkaufspreis {pp} − Basis {basis}) = {unit_due}. Anzahl {quantity} → gesamt {line_due}.',
   'dispense_amount_due_total' => 'Zu zahlen: {amount}',
   'dispense_tariff_quote' => 'Voraussichtliche Selbstbeteiligung gesamt: {amount}',
+  'dispense_tariff_test_future_quote' => 'TEST · Tarif gültig ab {effective_date} vorläufig verwendet · voraussichtliche Selbstbeteiligung gesamt: {amount}',
   'dispense_tariff_full_price' => 'Keine Erstattung · Gesamtverkaufspreis: {amount}',
   'dispense_tariff_review' => 'Tarifierung prüfen',
   'dispense_tariff_no_patient_profile' => 'Kein gültiger Erstattungscode für diesen Patienten',

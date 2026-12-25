@@ -75,9 +75,8 @@ final class TariffCalculationService
             if (preg_match('/^[0-9]{5}$/D', $rawRate) !== 1) {
                 continue;
             }
-            // APB stores RGA/RGW as thousandths of a euro in five digits.
-            // Convert to cents here, rounding to the nearest cent.
-            $rateCents = (int) round(((int) $rawRate) / 10);
+            // APB stores RGA/RGW as a five-digit amount in euro cents.
+            $rateCents = (int) $rawRate;
             $minimumApplied = false;
             if ($category === 'A' && $rateCents === 0) {
                 $rateCents = $insuranceCode === '111' ? 100 : 200;
@@ -90,6 +89,11 @@ final class TariffCalculationService
                 'effective_date' => (string) ($rule['effective_date'] ?? ''),
                 'source_supplement_date' => (string) ($rule['source_supplement_date'] ?? ''),
                 'minimum_applied' => $minimumApplied,
+                'temporary_future_preview' => in_array(
+                    $rule['temporary_future_preview'] ?? false,
+                    [true, 't', '1', 1],
+                    true
+                ),
             ];
         }
 
@@ -112,6 +116,14 @@ final class TariffCalculationService
                     'contribution_field' => $insuranceCode === '111' ? 'RGW' : 'RGA',
                     'product_categories' => array_values(array_unique(array_column($rates[$contributionCents], 'product_category'))),
                     'rules' => $rates[$contributionCents],
+                    'temporary_future_rule_used' => count(array_filter(
+                        $rates[$contributionCents],
+                        static fn (array $candidate): bool => $candidate['temporary_future_preview']
+                    )) > 0,
+                    'temporary_future_effective_date' => self::temporaryFutureEffectiveDate(
+                        $rates[$contributionCents]
+                    ),
+                    'temporary_future_override_until' => '2026-12-31',
                     'minimum_applied' => count(array_filter($rates[$contributionCents], static fn (array $candidate): bool => $candidate['minimum_applied'])) > 0,
                     'formula' => 'remgeld_plus_price_above_basis',
                 ],
@@ -140,6 +152,18 @@ final class TariffCalculationService
     private static function unresolved(string $status): array
     {
         return ['status' => $status, 'amount_cents' => null, 'amount_due_cents' => null, 'source' => 'unresolved'];
+    }
+
+    /** @param array<int, array<string, mixed>> $candidates */
+    private static function temporaryFutureEffectiveDate(array $candidates): ?string
+    {
+        $dates = [];
+        foreach ($candidates as $candidate) {
+            if ($candidate['temporary_future_preview'] && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $candidate['effective_date']) === 1) {
+                $dates[] = $candidate['effective_date'];
+            }
+        }
+        return $dates === [] ? null : max($dates);
     }
 }
 
@@ -214,7 +238,8 @@ final class TariffCalculationRepository
         $ruleResult = \db_query_params(
             'tarification.current_apb_tar30_rules',
             "SELECT cnk, insurance_type, product_reimbursement_category, condition_code,
-                    active_copay, increased_copay, effective_date, source_supplement_date
+                    active_copay, increased_copay, effective_date, source_supplement_date,
+                    temporary_future_preview
              FROM (
                  SELECT DISTINCT ON (
                             cnk,
@@ -228,10 +253,17 @@ final class TariffCalculationRepository
                         substring(source_record FROM 32 FOR 1) AS condition_code,
                         substring(source_record FROM 43 FOR 5) AS active_copay,
                         substring(source_record FROM 48 FOR 5) AS increased_copay,
-                        effective_date, source_supplement_date
+                        effective_date, source_supplement_date,
+                        (effective_date > CURRENT_DATE) AS temporary_future_preview
                  FROM public.xt_apb_tar30_rule
                  WHERE cnk = ANY($1::VARCHAR[])
-                   AND effective_date <= CURRENT_DATE
+                   -- Temporary tariff-preview window. This uses the 2027-01-01 rules
+                   -- through 2026-12-31 for development only, then automatically
+                   -- returns to the current-date check on 2027-01-01.
+                   AND effective_date <= CASE
+                       WHEN CURRENT_DATE <= DATE '2026-12-31' THEN DATE '2027-01-01'
+                       ELSE CURRENT_DATE
+                   END
                    AND substring(source_record FROM 30 FOR 1) = 'A'
                  ORDER BY cnk,
                           substring(source_record FROM 30 FOR 1),

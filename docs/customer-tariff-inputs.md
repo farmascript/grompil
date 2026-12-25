@@ -77,6 +77,19 @@ toegevoegd. Nieuwe berekeningsregels blijven in een aparte tariefmodule,
 zodat wijzigingen aan APB-regels niet vermengd raken met patiëntbeheer of
 gegevensinname.
 
+## Tijdelijke preview van 2027-tarieven
+
+Voor de tariefproef wordt tot en met 31 december 2026 tijdelijk ook een
+TAR30-regel met ingangsdatum 1 januari 2027 meegenomen. De afleverlijn krijgt
+dan expliciet het label `TEST` en vermeldt de ingangsdatum. Deze preview is
+uitsluitend bedoeld voor verdere softwaretests en mag niet als actueel
+aflever- of financieel tarief worden gebruikt. Vanaf 1 januari 2027 schakelt
+de query automatisch terug naar de normale controle op `CURRENT_DATE`, zodat
+de previewuitzondering vervalt zonder handmatige codewijziging.
+
+De vijf cijfers van de TAR30-velden RGA en RGW zijn eurocenten. `01197`
+betekent dus €11,97.
+
 De initiële databasewijziging staat in
 `migrations/20261223_182224_customer_tariff_data.sql`. Die maakt de tabellen,
 company-RLS en minimale referentiewaarden aan. TAR66 krijgt een afzonderlijke
