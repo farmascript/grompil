@@ -79,13 +79,14 @@ gegevensinname.
 
 ## Tijdelijke preview van 2027-tarieven
 
-Voor de tariefproef wordt tot en met 31 december 2026 tijdelijk ook een
-TAR30-regel met ingangsdatum 1 januari 2027 meegenomen. De afleverlijn krijgt
-dan expliciet het label `TEST` en vermeldt de ingangsdatum. Deze preview is
-uitsluitend bedoeld voor verdere softwaretests en mag niet als actueel
-aflever- of financieel tarief worden gebruikt. Vanaf 1 januari 2027 schakelt
-de query automatisch terug naar de normale controle op `CURRENT_DATE`, zodat
-de previewuitzondering vervalt zonder handmatige codewijziging.
+Voor de tariefproef worden tot en met 31 december 2026 tijdelijk ook een
+TAR30-regel en APB-prijsrij met ingangsdatum 1 januari 2027 meegenomen. De
+afleverlijn krijgt het label `TEST` wanneer de toekomstige TAR30-regel wordt
+gebruikt en vermeldt de ingangsdatum. Deze preview is uitsluitend bedoeld voor
+verdere softwaretests en mag niet als actueel aflever- of financieel tarief
+worden gebruikt. Vanaf 1 januari 2027 schakelen de queries automatisch terug
+naar de normale controle op `CURRENT_DATE`, zodat de previewuitzondering
+vervalt zonder handmatige codewijziging.
 
 De vijf cijfers van de TAR30-velden RGA en RGW zijn eurocenten. `01197`
 betekent dus €11,97.

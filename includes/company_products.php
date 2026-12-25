@@ -350,7 +350,7 @@ function grompil_company_product_dispensing_info(int $companyId, array $cnks): a
         return [];
     }
 
-    $params = [$companyId, date('Y-m-d')];
+    $params = [$companyId];
     $requestedCnks = [];
     foreach ($cnks as $cnk) {
         $params[] = $cnk;
@@ -403,15 +403,21 @@ function grompil_company_product_dispensing_info(int $companyId, array $cnks): a
             FROM dt_company_product_prices price
             WHERE cp.id IS NOT NULL AND price.company_id=$1
               AND price.company_product_id=cp.id AND price.price_type=\'public\'
-              AND price.is_active AND price.valid_from <= $2::DATE
-              AND (price.valid_until IS NULL OR price.valid_until >= $2::DATE)
+              AND price.is_active AND price.valid_from <= CURRENT_DATE
+              AND (price.valid_until IS NULL OR price.valid_until >= CURRENT_DATE)
             ORDER BY price.valid_from DESC, price.id DESC
             LIMIT 1
          ) company_public ON TRUE
          LEFT JOIN LATERAL (
             SELECT apb.public_price, apb.reimbursement_basis
             FROM public.xt_apb_tar_price apb
-            WHERE apb.cnk=requested.cnk AND apb.price_effective_date <= $2::DATE
+            WHERE apb.cnk=requested.cnk
+              -- Keep the temporary 2027 tariff test coherent with the TAR30
+              -- preview. This clause automatically expires after 2026-12-31.
+              AND apb.price_effective_date <= CASE
+                  WHEN CURRENT_DATE <= DATE \'2026-12-31\' THEN DATE \'2027-01-01\'
+                  ELSE CURRENT_DATE
+              END
             ORDER BY apb.price_effective_date DESC
             LIMIT 1
          ) apb_price ON TRUE
@@ -420,8 +426,8 @@ function grompil_company_product_dispensing_info(int $companyId, array $cnks): a
             FROM dt_company_product_prices catalog
             WHERE catalog.cnk=requested.cnk AND catalog.price_type=\'catalog_info\'
               AND catalog.is_active AND (catalog.company_id=$1 OR catalog.company_id IS NULL)
-              AND catalog.valid_from <= $2::DATE
-              AND (catalog.valid_until IS NULL OR catalog.valid_until >= $2::DATE)
+              AND catalog.valid_from <= CURRENT_DATE
+              AND (catalog.valid_until IS NULL OR catalog.valid_until >= CURRENT_DATE)
             ORDER BY CASE WHEN catalog.company_id=$1 THEN 0 ELSE 1 END,
                      catalog.valid_from DESC, catalog.id DESC
             LIMIT 1
