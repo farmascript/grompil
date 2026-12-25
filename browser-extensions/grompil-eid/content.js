@@ -16,7 +16,9 @@ if (allowedOrigins.has(location.origin)) {
       });
   });
   chrome.runtime.onMessage.addListener((message) => {
-    if (message?.type === 'CARD_DATA') {
+    if (message?.type === 'CARD_XML') {
+      window.postMessage({ __grompilEid: true, type: 'CARD_XML', xml: message.xml }, location.origin);
+    } else if (message?.type === 'CARD_DATA') {
       window.postMessage({ __grompilEid: true, type: 'CARD_DATA', data: message.data }, location.origin);
     } else if (message?.type === 'BRIDGE_ERROR') {
       window.postMessage({ __grompilEid: true, type: 'BRIDGE_ERROR', code: message.code }, location.origin);

@@ -242,7 +242,18 @@
 
     window.addEventListener('message', async (event) => {
         if (event.source !== window || event.data?.__grompilEid !== true) return;
-        if (event.data.type === 'CARD_DATA') {
+        if (event.data.type === 'CARD_XML') {
+            if (nativeReadInProgress) return;
+            nativeReadInProgress = true;
+            try {
+                await importEidText(event.data.xml);
+                requestNativeWatch(false);
+            } catch (error) {
+                showImportError(error);
+            } finally {
+                nativeReadInProgress = false;
+            }
+        } else if (event.data.type === 'CARD_DATA') {
             if (nativeReadInProgress) return;
             nativeReadInProgress = true;
             try {

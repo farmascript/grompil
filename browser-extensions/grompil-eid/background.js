@@ -15,6 +15,7 @@ function attachHost() {
   try {
     port = chrome.runtime.connectNative(HOST_NAME);
     port.onMessage.addListener((message) => {
+      if (message?.type === 'CARD_XML') sendToTabs({ type: 'CARD_XML', xml: message.xml });
       if (message?.type === 'CARD_DATA') sendToTabs({ type: 'CARD_DATA', data: message.data });
       if (message?.type === 'ERROR') sendToTabs({ type: 'BRIDGE_ERROR', code: message.code || 'read_failed' });
     });

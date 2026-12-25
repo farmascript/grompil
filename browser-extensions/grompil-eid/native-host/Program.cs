@@ -5,20 +5,13 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
-using System.Threading;
 using System.Web.Script.Serialization;
 
 internal static class Program
 {
     private static readonly object OutputLock = new object();
     private static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
-    private static readonly Pkcs11 CardApi = new Pkcs11();
-    private static readonly Timer PollTimer = new Timer(PollCard, null, Timeout.Infinite, Timeout.Infinite);
-    private static volatile bool Watching;
-    private static bool CardPresent;
-    private static bool ReadErrorSent;
-    private static bool Initialized;
-    private static int PollBusy;
+    private static readonly ViewerBackend CardApi = new ViewerBackend();
 
     private static void Main()
     {
@@ -29,78 +22,25 @@ internal static class Program
                 Dictionary<string, object> request = ReadMessage();
                 if (request == null) break;
                 string type = Convert.ToString(request.ContainsKey("type") ? request["type"] : "");
-                if (type == "PROBE")
-                {
-                    uint initResult = EnsureInitialized();
-                    if (initResult != Pkcs11.Ok) SendError("middleware_initialize_failed");
-                    else Send(new Dictionary<string, object> { { "type", "STATUS" }, { "cardPresent", CardApi.GetTokenSlots().Length > 0 } });
-                }
-                else if (type == "WATCH")
+                if (type == "WATCH")
                 {
                     bool active = request.ContainsKey("active") && Convert.ToBoolean(request["active"]);
-                    if (active && !Watching) { CardPresent = false; ReadErrorSent = false; }
-                    Watching = active;
-                    if (Watching)
+                    if (active)
                     {
-                        uint result = EnsureInitialized();
-                        if (result != Pkcs11.Ok) { SendError("middleware_initialize_failed"); continue; }
-                        PollTimer.Change(0, 900);
+                        CardApi.Initialize();
                     }
-                    else PollTimer.Change(Timeout.Infinite, Timeout.Infinite);
                 }
             }
         }
-        catch (DllNotFoundException) { SendError("middleware_module_missing"); }
-        catch (EntryPointNotFoundException) { SendError("middleware_api_unavailable"); }
-        catch (BadImageFormatException) { SendError("middleware_architecture_mismatch"); }
-        catch (InvalidDataException error) { SendError(error.Message); }
+        catch (DllNotFoundException) { SendError("eid_backend_missing"); }
+        catch (EntryPointNotFoundException) { SendError("eid_backend_api_unavailable"); }
+        catch (BadImageFormatException) { SendError("eid_backend_architecture_mismatch"); }
         catch { SendError("bridge_runtime_error"); }
-        finally
-        {
-            PollTimer.Dispose();
-            if (Initialized) CardApi.FinalizeModule();
-        }
-    }
-
-    private static uint EnsureInitialized()
-    {
-        if (Initialized) return Pkcs11.Ok;
-        uint result = CardApi.Initialize();
-        if (result == Pkcs11.Ok) Initialized = true;
-        return result;
-    }
-
-    private static void PollCard(object ignored)
-    {
-        if (!Watching || Interlocked.Exchange(ref PollBusy, 1) != 0) return;
-        try
-        {
-            uint[] slots = CardApi.GetTokenSlots();
-            if (slots.Length == 0)
-            {
-                CardPresent = false;
-                ReadErrorSent = false;
-                return;
-            }
-            if (CardPresent) return;
-            CardPresent = true;
-            Dictionary<string, string> values = CardApi.ReadCardData(slots[0]);
-            Dictionary<string, object> result = Normalize(values);
-            if (String.IsNullOrWhiteSpace(Convert.ToString(result["nationalNumber"])))
-                throw new InvalidDataException("missing_national_number");
-            Send(new Dictionary<string, object> { { "type", "CARD_DATA" }, { "data", result } });
-        }
-        catch
-        {
-            if (!ReadErrorSent) SendError("card_read_failed");
-            ReadErrorSent = true;
-        }
-        finally { Interlocked.Exchange(ref PollBusy, 0); }
     }
 
     private static Dictionary<string, object> Normalize(Dictionary<string, string> values)
     {
-        string streetAndNumber = Get(values, "address_street_and_number", "streetandnumber", "address_streetandnumber");
+        string streetAndNumber = Get(values, "address_street_and_number", "record_address_street_and_number", "streetandnumber", "address_streetandnumber");
         string street = streetAndNumber;
         string house = "";
         string box = "";
@@ -113,14 +53,14 @@ internal static class Program
         }
         return new Dictionary<string, object>
         {
-            { "firstNames", Get(values, "firstnames", "first_names") },
-            { "lastName", Get(values, "surname", "name", "last_name") },
-            { "nationalNumber", Regex.Replace(Get(values, "national_number", "nationalnumber"), @"\D", "") },
-            { "dateOfBirth", ParseDate(Get(values, "date_of_birth", "dateofbirth")) },
-            { "eidValidUntil", ParseDate(Get(values, "validity_end_date", "validitydateend", "card_validity_end_date")) },
+            { "firstNames", Get(values, "firstnames", "record_firstnames", "first_names") },
+            { "lastName", Get(values, "surname", "record_surname", "name", "last_name") },
+            { "nationalNumber", Regex.Replace(Get(values, "national_number", "record_national_number", "nationalnumber"), @"\D", "") },
+            { "dateOfBirth", ParseDate(Get(values, "date_of_birth", "record_date_of_birth", "dateofbirth")) },
+            { "eidValidUntil", ParseDate(Get(values, "validity_end_date", "record_validity_end_date", "validitydateend", "card_validity_end_date")) },
             { "street", street }, { "houseNumber", house }, { "boxNumber", box },
-            { "postalCode", Get(values, "address_zip", "zip", "postal_code") },
-            { "city", Get(values, "address_municipality", "municipality", "city") }
+            { "postalCode", Get(values, "address_zip", "record_address_zip", "zip", "postal_code") },
+            { "city", Get(values, "address_municipality", "record_address_municipality", "municipality", "city") }
         };
     }
 
@@ -166,18 +106,6 @@ internal static class Program
         catch { }
     }
 
-    private static Dictionary<string, object> ReadMessage()
-    {
-        Stream input = Console.OpenStandardInput();
-        byte[] header = ReadExact(input, 4);
-        if (header == null) return null;
-        int length = BitConverter.ToInt32(header, 0);
-        if (length <= 0 || length > 1024 * 1024) return null;
-        byte[] body = ReadExact(input, length);
-        if (body == null) return null;
-        return Json.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(body));
-    }
-
     private static byte[] ReadExact(Stream stream, int length)
     {
         byte[] bytes = new byte[length];
@@ -191,134 +119,127 @@ internal static class Program
         return bytes;
     }
 
-    private sealed class Pkcs11
+    private static Dictionary<string, object> ReadMessage()
     {
-        private const string Module = @"C:\Program Files (x86)\Belgium Identity Card\FireFox Plugin Manifests\beid_ff_pkcs11_64.dll";
-        internal const uint Ok = 0;
-        private const uint CkaClass = 0;
-        private const uint CkaLabel = 3;
-        private const uint CkaValue = 0x11;
-        private const uint CkrDeviceError = 0x30;
+        Stream input = Console.OpenStandardInput();
+        byte[] header = ReadExact(input, 4);
+        if (header == null) return null;
+        int length = BitConverter.ToInt32(header, 0);
+        if (length <= 0 || length > 1024 * 1024) return null;
+        byte[] body = ReadExact(input, length);
+        if (body == null) return null;
+        return Json.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(body));
+    }
 
-        [StructLayout(LayoutKind.Sequential)]
-        private struct Attribute
+    private sealed class ViewerBackend
+    {
+        private const string Backend = @"C:\Program Files (x86)\Belgium Identity Card\EidViewer\eIDViewerBackend.dll";
+        private const int StateTokenWait = 4;
+        private const int StateTokenError = 9;
+        private const int StateNoToken = 14;
+        private const int StateNoReader = 15;
+        private static readonly NewStateCallback StateCallback = OnState;
+        private static readonly NewSourceCallback SourceCallback = OnSource;
+        private static readonly NewStringDataCallback StringDataCallback = OnStringData;
+        private static readonly NewBinaryDataCallback BinaryDataCallback = OnBinaryData;
+        private static readonly LogCallback LogCallbackInstance = OnLog;
+        private static readonly PinOperationResultCallback PinResultCallback = OnPinResult;
+        private static readonly ReadersChangedCallback ReaderCallback = OnReadersChanged;
+        private static bool Initialized;
+        private static bool CardSent;
+        private static int LastState = -1;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void NewStateCallback(int state);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void NewSourceCallback(int source);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void NewStringDataCallback(IntPtr label, IntPtr data);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void NewBinaryDataCallback(IntPtr label, IntPtr data, int length);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void LogCallback(int level, IntPtr message);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void PinOperationResultCallback(int operation, int result);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void ReadersChangedCallback(uint count, IntPtr slots);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool SetDllDirectory(string path);
+
+        [DllImport(Backend, CallingConvention = CallingConvention.Cdecl, EntryPoint = "eid_vwr_set_cbfuncs")]
+        private static extern int SetCallbacks(
+            IntPtr newSource,
+            IntPtr newStringData,
+            IntPtr newBinaryData,
+            IntPtr log,
+            IntPtr newState,
+            IntPtr pinOperationResult,
+            IntPtr readersChanged);
+        [DllImport(Backend, CallingConvention = CallingConvention.Cdecl, EntryPoint = "eid_vwr_be_select_slot")]
+        private static extern void SelectSlot(int automatic, uint manualSlot);
+        [DllImport(Backend, CallingConvention = CallingConvention.Cdecl, EntryPoint = "eid_vwr_be_get_xmlform")]
+        private static extern IntPtr GetXmlForm();
+
+        internal void Initialize()
         {
-            public uint Type;
-            public IntPtr Value;
-            public uint Length;
+            if (Initialized) return;
+            string directory = Path.GetDirectoryName(Backend);
+            if (!SetDllDirectory(directory)) throw new InvalidOperationException("eid_backend_path_unavailable");
+            int result = SetCallbacks(
+                Marshal.GetFunctionPointerForDelegate(SourceCallback),
+                Marshal.GetFunctionPointerForDelegate(StringDataCallback),
+                Marshal.GetFunctionPointerForDelegate(BinaryDataCallback),
+                Marshal.GetFunctionPointerForDelegate(LogCallbackInstance),
+                Marshal.GetFunctionPointerForDelegate(StateCallback),
+                Marshal.GetFunctionPointerForDelegate(PinResultCallback),
+                Marshal.GetFunctionPointerForDelegate(ReaderCallback));
+            if (result != 0) throw new InvalidOperationException("eid_backend_callback_setup_failed");
+            Initialized = true;
         }
 
-        [StructLayout(LayoutKind.Sequential)]
-        private struct SlotInfo
+        private static void OnSource(int source) { }
+        private static void OnStringData(IntPtr label, IntPtr data) { }
+        private static void OnBinaryData(IntPtr label, IntPtr data, int length) { }
+        private static void OnLog(int level, IntPtr message) { }
+        private static void OnPinResult(int operation, int result) { }
+        private static void OnReadersChanged(uint count, IntPtr slots) { }
+
+        private static void OnState(int state)
         {
-            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 64)] public byte[] SlotDescription;
-            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 32)] public byte[] ManufacturerId;
-            public uint Flags;
-            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 2)] public byte[] HardwareVersion;
-            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 2)] public byte[] FirmwareVersion;
-        }
-
-        [DllImport(Module, CallingConvention = CallingConvention.Cdecl, EntryPoint = "C_Initialize")]
-        private static extern uint CInitialize(IntPtr args);
-        [DllImport(Module, CallingConvention = CallingConvention.Cdecl, EntryPoint = "C_Finalize")]
-        private static extern uint CFinalize(IntPtr reserved);
-        [DllImport(Module, CallingConvention = CallingConvention.Cdecl, EntryPoint = "C_GetSlotList")]
-        private static extern uint CGetSlotList(byte tokenPresent, [Out] uint[] slots, ref uint count);
-        [DllImport(Module, CallingConvention = CallingConvention.Cdecl, EntryPoint = "C_GetSlotInfo")]
-        private static extern uint CGetSlotInfo(uint slot, out SlotInfo info);
-        [DllImport(Module, CallingConvention = CallingConvention.Cdecl, EntryPoint = "C_OpenSession")]
-        private static extern uint COpenSession(uint slot, uint flags, IntPtr application, IntPtr notify, out uint session);
-        [DllImport(Module, CallingConvention = CallingConvention.Cdecl, EntryPoint = "C_CloseSession")]
-        private static extern uint CCloseSession(uint session);
-        [DllImport(Module, CallingConvention = CallingConvention.Cdecl, EntryPoint = "C_FindObjectsInit")]
-        private static extern uint CFindObjectsInit(uint session, [In] Attribute[] template, uint count);
-        [DllImport(Module, CallingConvention = CallingConvention.Cdecl, EntryPoint = "C_FindObjects")]
-        private static extern uint CFindObjects(uint session, [Out] uint[] objects, uint maxObjects, out uint count);
-        [DllImport(Module, CallingConvention = CallingConvention.Cdecl, EntryPoint = "C_FindObjectsFinal")]
-        private static extern uint CFindObjectsFinal(uint session);
-        [DllImport(Module, CallingConvention = CallingConvention.Cdecl, EntryPoint = "C_GetAttributeValue")]
-        private static extern uint CGetAttributeValue(uint session, uint obj, [In, Out] Attribute[] attrs, uint count);
-
-        internal uint Initialize() { return CInitialize(IntPtr.Zero); }
-        internal void FinalizeModule() { CFinalize(IntPtr.Zero); }
-
-        internal uint[] GetTokenSlots()
-        {
-            uint count = 0;
-            // Ask for all reader slots. Asking the middleware for token-present slots
-            // can return CKR_DEVICE_ERROR on an empty reader instead of an empty list.
-            uint rv = CGetSlotList(0, null, ref count);
-            if (rv == CkrDeviceError) return new uint[0];
-            if (rv != Ok) throw new InvalidDataException("reader_query_failed_0x" + rv.ToString("X"));
-            if (count == 0) return new uint[0];
-            if (count > 64) throw new InvalidDataException("reader_count_invalid");
-            uint[] slots = new uint[count];
-            rv = CGetSlotList(0, slots, ref count);
-            if (rv == CkrDeviceError) return new uint[0];
-            if (rv != Ok) throw new InvalidDataException("reader_query_failed_0x" + rv.ToString("X"));
-            List<uint> present = new List<uint>();
-            for (int i = 0; i < count; i++)
-            {
-                SlotInfo info;
-                rv = CGetSlotInfo(slots[i], out info);
-                if (rv == Ok && (info.Flags & 1U) != 0) present.Add(slots[i]);
-            }
-            return present.ToArray();
-        }
-
-        internal Dictionary<string, string> ReadCardData(uint slot)
-        {
-            uint session;
-            uint rv = COpenSession(slot, 4, IntPtr.Zero, IntPtr.Zero, out session);
-            if (rv != Ok) throw new InvalidDataException("card_session_failed");
             try
             {
-                IntPtr classValue = Marshal.AllocHGlobal(sizeof(uint));
-                try
+                int previousState = LastState;
+                LastState = state;
+                if (state == StateNoToken || state == StateNoReader)
                 {
-                    Marshal.WriteInt32(classValue, 0);
-                    Attribute[] query = { new Attribute { Type = CkaClass, Value = classValue, Length = sizeof(uint) } };
-                    rv = CFindObjectsInit(session, query, 1);
-                    if (rv != Ok) throw new InvalidDataException("card_search_failed");
-                    try
-                    {
-                        uint[] handles = new uint[64];
-                        uint found;
-                        rv = CFindObjects(session, handles, 64, out found);
-                        if (rv != Ok) throw new InvalidDataException("card_search_failed");
-                        Dictionary<string, string> result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                        for (int i = 0; i < found; i++)
-                        {
-                            string label = ReadAttribute(session, handles[i], CkaLabel);
-                            if (String.IsNullOrWhiteSpace(label)) continue;
-                            string value = ReadAttribute(session, handles[i], CkaValue);
-                            if (!String.IsNullOrWhiteSpace(value)) result[label.Trim().ToLowerInvariant()] = value.Trim();
-                        }
-                        return result;
-                    }
-                    finally { CFindObjectsFinal(session); }
+                    CardSent = false;
+                    return;
                 }
-                finally { Marshal.FreeHGlobal(classValue); }
+                if (state == StateTokenError)
+                {
+                    SendError("card_read_failed_after_state_" + previousState.ToString(CultureInfo.InvariantCulture));
+                    return;
+                }
+                if (state != StateTokenWait || CardSent) return;
+                IntPtr xmlPointer = GetXmlForm();
+                if (xmlPointer == IntPtr.Zero) { SendError("card_data_unavailable"); return; }
+                string xml = ReadUtf8(xmlPointer, 2 * 1024 * 1024);
+                if (String.IsNullOrWhiteSpace(xml)) { SendError("card_data_unavailable"); return; }
+                CardSent = true;
+                Send(new Dictionary<string, object> { { "type", "CARD_XML" }, { "xml", xml } });
             }
-            finally { CCloseSession(session); }
+            catch (Exception error) { SendError("card_callback_" + error.GetType().Name); }
         }
 
-        private static string ReadAttribute(uint session, uint handle, uint type)
+        private static string ReadUtf8(IntPtr pointer, int maxLength)
         {
-            Attribute[] query = { new Attribute { Type = type, Value = IntPtr.Zero, Length = 0 } };
-            uint rv = CGetAttributeValue(session, handle, query, 1);
-            if (rv != Ok || query[0].Length == 0 || query[0].Length > 16384) return "";
-            IntPtr buffer = Marshal.AllocHGlobal((int)query[0].Length + 1);
-            try
-            {
-                query[0].Value = buffer;
-                rv = CGetAttributeValue(session, handle, query, 1);
-                if (rv != Ok || query[0].Length > 16384) return "";
-                byte[] bytes = new byte[query[0].Length];
-                Marshal.Copy(buffer, bytes, 0, bytes.Length);
-                return Encoding.UTF8.GetString(bytes).TrimEnd('\0');
-            }
-            finally { Marshal.FreeHGlobal(buffer); }
+            int length = 0;
+            while (length < maxLength && Marshal.ReadByte(pointer, length) != 0) length++;
+            if (length == maxLength) throw new InvalidDataException("card_data_too_large");
+            byte[] bytes = new byte[length];
+            Marshal.Copy(pointer, bytes, 0, length);
+            return Encoding.UTF8.GetString(bytes);
         }
     }
 }

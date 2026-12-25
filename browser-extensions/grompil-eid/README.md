@@ -18,7 +18,7 @@ De lokale bridge bewaart geen kaartgegevens. Om een bestaande patiënt te herken
 5. Herstart de browser volledig.
 6. Open gromPil in de browser waar de extensie is geïnstalleerd. Zodra het afleverscherm actief is, wacht gromPil op een kaart. Steek de eID in de lezer. De eID-knop naast het patiëntzoekveld kan het wachten opnieuw starten. Na herkenning van een bestaande patiënt vraagt gromPil of de gegevens moeten worden bijgewerkt. Bij een nieuwe patiënt vraagt het of de eID-gegevens in een nieuwe fiche mogen worden geladen.
 
-De host gebruikt alleen de officiële middlewaremodule op `C:\Program Files (x86)\Belgium Identity Card\FireFox Plugin Manifests\beid_ff_pkcs11_64.dll`. De Windows-host draait onder de ingelogde gebruiker en schrijft geen kaartgegevens naar bestanden.
+De host gebruikt de officiële eID Viewer-backend die met de Belgische eID-middleware is geïnstalleerd. De host wordt als 32-bit proces gebouwd zodat hij aansluit op de 32-bit backend. De Windows-host draait onder de ingelogde gebruiker en schrijft geen kaartgegevens naar bestanden.
 
 ## Verwijderen
 
