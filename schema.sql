@@ -2778,7 +2778,7 @@ CREATE INDEX IF NOT EXISTS xt_apb_tar_gtin_cnk_idx
 CREATE TABLE IF NOT EXISTS public.xt_apb_tar_product (
     cnk VARCHAR(7) PRIMARY KEY CHECK (cnk ~ '^[0-9]{7}$'),
     source_supplement_date DATE NOT NULL,
-    change_type CHAR(1) NOT NULL CHECK (change_type IN ('1', '2')),
+    change_type CHAR(1) NOT NULL CHECK (change_type IN ('1', '2', '5', '7', '8')),
     source_record VARCHAR(180) NOT NULL CHECK (char_length(source_record) = 180),
     imported_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

@@ -241,35 +241,45 @@ final class TariffCalculationRepository
                     active_copay, increased_copay, effective_date, source_supplement_date,
                     temporary_future_preview
              FROM (
-                 SELECT DISTINCT ON (
+                 SELECT DISTINCT ON (cnk, insurance_type, product_reimbursement_category, condition_code)
+                        cnk, insurance_type, product_reimbursement_category, condition_code,
+                        active_copay, increased_copay, effective_date, source_supplement_date,
+                        temporary_future_preview
+                 FROM (
+                     SELECT DISTINCT ON (
+                                cnk,
+                                effective_date,
+                                substring(source_record FROM 30 FOR 1),
+                                substring(source_record FROM 31 FOR 1),
+                                substring(source_record FROM 32 FOR 1)
+                            )
                             cnk,
-                            substring(source_record FROM 30 FOR 1),
-                            substring(source_record FROM 31 FOR 1),
-                            substring(source_record FROM 32 FOR 1)
-                        )
-                        cnk,
-                        substring(source_record FROM 30 FOR 1) AS insurance_type,
-                        substring(source_record FROM 31 FOR 1) AS product_reimbursement_category,
-                        substring(source_record FROM 32 FOR 1) AS condition_code,
-                        substring(source_record FROM 43 FOR 5) AS active_copay,
-                        substring(source_record FROM 48 FOR 5) AS increased_copay,
-                        effective_date, source_supplement_date,
-                        (effective_date > CURRENT_DATE) AS temporary_future_preview
-                 FROM public.xt_apb_tar30_rule
-                 WHERE cnk = ANY($1::VARCHAR[])
-                   -- Temporary tariff-preview window. This uses the 2027-01-01 rules
-                   -- through 2026-12-31 for development only, then automatically
-                   -- returns to the current-date check on 2027-01-01.
-                   AND effective_date <= CASE
-                       WHEN CURRENT_DATE <= DATE '2026-12-31' THEN DATE '2027-01-01'
-                       ELSE CURRENT_DATE
-                   END
-                   AND substring(source_record FROM 30 FOR 1) = 'A'
-                 ORDER BY cnk,
-                          substring(source_record FROM 30 FOR 1),
-                          substring(source_record FROM 31 FOR 1),
-                          substring(source_record FROM 32 FOR 1),
-                          source_supplement_date DESC, effective_date DESC, id DESC
+                            substring(source_record FROM 30 FOR 1) AS insurance_type,
+                            substring(source_record FROM 31 FOR 1) AS product_reimbursement_category,
+                            substring(source_record FROM 32 FOR 1) AS condition_code,
+                            substring(source_record FROM 43 FOR 5) AS active_copay,
+                            substring(source_record FROM 48 FOR 5) AS increased_copay,
+                            change_type, effective_date, source_supplement_date, id,
+                            (effective_date > CURRENT_DATE) AS temporary_future_preview
+                     FROM public.xt_apb_tar30_rule
+                     WHERE cnk = ANY($1::VARCHAR[])
+                       -- Temporary tariff-preview window. This uses the 2027-01-01 rules
+                       -- through 2026-12-31 for development only, then automatically
+                       -- returns to the current-date check on 2027-01-01.
+                       AND effective_date <= CASE
+                           WHEN CURRENT_DATE <= DATE '2026-12-31' THEN DATE '2027-01-01'
+                           ELSE CURRENT_DATE
+                       END
+                       AND substring(source_record FROM 30 FOR 1) = 'A'
+                     ORDER BY cnk, effective_date,
+                              substring(source_record FROM 30 FOR 1),
+                              substring(source_record FROM 31 FOR 1),
+                              substring(source_record FROM 32 FOR 1),
+                              source_supplement_date DESC, id DESC
+                 ) latest_operations
+                 WHERE change_type NOT IN ('5', '8')
+                 ORDER BY cnk, insurance_type, product_reimbursement_category, condition_code,
+                          effective_date DESC, source_supplement_date DESC, id DESC
              ) current_rules
              ORDER BY cnk, effective_date DESC, source_supplement_date DESC",
             [$cnkArray]

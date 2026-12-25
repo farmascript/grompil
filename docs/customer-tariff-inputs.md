@@ -91,6 +91,25 @@ vervalt zonder handmatige codewijziging.
 De vijf cijfers van de TAR30-velden RGA en RGW zijn eurocenten. `01197`
 betekent dus €11,97.
 
+## TAR30-updatebestanden
+
+Een TAR30-record wordt niet uitsluitend op CNK geïdentificeerd. De APB-sleutel
+omvat ook de ingangsdatum, het verzekeringstype, de terugbetalingscategorie en
+de terugbetalingsvoorwaarde. De code in het derde veld bepaalt hoe een update
+wordt toegepast. Code `1` wijzigt tariefvelden, `2` maakt een terugbetalingsregel
+aan, `5` schrapt de terugbetaling vanaf de opgegeven datum, `7` corrigeert een
+fout en `8` verwijdert een foutieve referentie fysiek. De applicatie bewaart de
+bronrecords en rekent alleen met de laatst geldige gebeurtenis per volledige
+TAR30-sleutel.
+
+De generator `scripts/make_apb_tar30_update_adminer_sql.py` valideert de CNK's
+tegen TAR10 uit de FULL-zip en maakt een herhaalbaar Adminer-importbestand voor
+TAR30 uit de UPDATE-zip. Het bestand voegt bronrecords toe zonder de FULL-set te
+truncateeren. Voer eerst de migratie
+`migrations/20261225_174824_apb_tar30_update_support.sql` uit, daarna het
+gegenereerde SQL-gzipbestand. Hetzelfde importbestand kan opnieuw worden
+uitgevoerd.
+
 De initiële databasewijziging staat in
 `migrations/20261223_182224_customer_tariff_data.sql`. Die maakt de tabellen,
 company-RLS en minimale referentiewaarden aan. TAR66 krijgt een afzonderlijke
