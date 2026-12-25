@@ -16,7 +16,7 @@ final class TariffCalculationService
      * status whenever the tariff data does not identify one unambiguous rate.
      *
      * @param array<int, array<string, mixed>> $rules Latest applicable APB RIZIV rules.
-     * @return array{status: string, amount_cents: ?int, amount_due_cents: ?int, source: string}
+     * @return array{status: string, amount_cents: ?int, amount_due_cents: ?int, source: string, details?: array<string, mixed>}
      */
     public function calculate(
         string $insuranceCode,
@@ -35,6 +35,15 @@ final class TariffCalculationService
                 'amount_cents' => 0,
                 'amount_due_cents' => $publicPriceCents,
                 'source' => 'public_price',
+                'details' => [
+                    'insurance_code' => $insuranceCode,
+                    'public_price_cents' => $publicPriceCents,
+                    'reimbursement_basis_cents' => null,
+                    'contribution_field' => null,
+                    'product_categories' => [],
+                    'minimum_applied' => false,
+                    'formula' => 'full_public_price',
+                ],
             ];
         }
         if (!in_array($insuranceCode, ['110', '111'], true)) {
@@ -48,10 +57,10 @@ final class TariffCalculationService
             if (($rule['insurance_type'] ?? '') !== 'A') {
                 continue;
             }
-            // APB uses 0 in the one-character condition field to mean that
-            // the reimbursement row has no special condition.
+            // APB uses a blank, 0, or - in the one-character condition field
+            // to mean that the reimbursement row has no special condition.
             $conditionCode = strtoupper(trim((string) ($rule['condition_code'] ?? '')));
-            if ($conditionCode !== '' && $conditionCode !== '0') {
+            if (!in_array($conditionCode, ['', '0', '-'], true)) {
                 $hasConditionalRule = true;
                 continue;
             }
@@ -69,10 +78,19 @@ final class TariffCalculationService
             // APB stores RGA/RGW as thousandths of a euro in five digits.
             // Convert to cents here, rounding to the nearest cent.
             $rateCents = (int) round(((int) $rawRate) / 10);
+            $minimumApplied = false;
             if ($category === 'A' && $rateCents === 0) {
                 $rateCents = $insuranceCode === '111' ? 100 : 200;
+                $minimumApplied = true;
             }
-            $rates[$rateCents] = true;
+            $rates[$rateCents][] = [
+                'product_category' => $category,
+                'condition_code' => $conditionCode,
+                'raw_rate' => $rawRate,
+                'effective_date' => (string) ($rule['effective_date'] ?? ''),
+                'source_supplement_date' => (string) ($rule['source_supplement_date'] ?? ''),
+                'minimum_applied' => $minimumApplied,
+            ];
         }
 
         if (count($rates) === 1) {
@@ -87,6 +105,16 @@ final class TariffCalculationService
                 'amount_cents' => $contributionCents,
                 'amount_due_cents' => $contributionCents + max(0, $publicPriceCents - $reimbursementBasisCents),
                 'source' => $insuranceCode === '111' ? 'apb_wigw_copay' : 'apb_active_copay',
+                'details' => [
+                    'insurance_code' => $insuranceCode,
+                    'public_price_cents' => $publicPriceCents,
+                    'reimbursement_basis_cents' => $reimbursementBasisCents,
+                    'contribution_field' => $insuranceCode === '111' ? 'RGW' : 'RGA',
+                    'product_categories' => array_values(array_unique(array_column($rates[$contributionCents], 'product_category'))),
+                    'rules' => $rates[$contributionCents],
+                    'minimum_applied' => count(array_filter($rates[$contributionCents], static fn (array $candidate): bool => $candidate['minimum_applied'])) > 0,
+                    'formula' => 'remgeld_plus_price_above_basis',
+                ],
             ];
         }
         if (count($rates) > 1) {
@@ -123,7 +151,7 @@ final class TariffCalculationRepository
 
     /**
      * @param array<int, array{cnk: string, public_price: mixed, reimbursement_basis?: mixed}> $products
-     * @return array<string, array{status: string, amount_cents: ?int, amount_due_cents: ?int, source: string}>
+     * @return array<string, array{status: string, amount_cents: ?int, amount_due_cents: ?int, source: string, details?: array<string, mixed>}>
      */
     public function quotesForCustomer(int $companyId, string $customerCode, array $products): array
     {

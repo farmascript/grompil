@@ -675,6 +675,8 @@
     const receiptError = document.querySelector('[data-receipt-error]');
     const receiptConfirmButton = document.querySelector('[data-receipt-confirm]');
     const receiptDirectPrintButton = document.querySelector('[data-receipt-direct-print]');
+    const tariffDiagnosticModal = document.getElementById('dispensingTariffDiagnosticModal');
+    const tariffDiagnosticBody = tariffDiagnosticModal?.querySelector('[data-tariff-diagnostic-body]');
     const discardModalElement = document.getElementById('dispensingDiscardConfirmModal');
     const discardConfirmButton = document.querySelector('[data-discard-confirm]');
     const discardError = document.querySelector('[data-discard-error]');
@@ -1135,6 +1137,8 @@
         publicPriceTotal: publicPriceTotalTemplate?.textContent || 'Tot. PP: {amount}',
         patientContributionTotal: patientContributionTotalTemplate?.textContent || 'Tot. MP: {amount}',
         amountDueTotal: amountDueTotalTemplate?.textContent || 'Te betalen: {amount}',
+        tariffDiagnosticFormulaFull: tariffDiagnosticModal?.dataset.formulaFull || '',
+        tariffDiagnosticFormulaReimbursed: tariffDiagnosticModal?.dataset.formulaReimbursed || '',
         caregiverKeepForDispensing: page.dataset.textCaregiverKeepForDispensing,
         newPrescription: page.dataset.textNewPrescription,
         prescriptionKeepCaregiver: page.dataset.textPrescriptionKeepCaregiver,
@@ -2722,12 +2726,20 @@
 
                 const totalPriceCell = document.createElement('td');
                 totalPriceCell.className = 'dispense-line-total-price text-end';
-                const unitPriceText = String(product.public_price ?? '').trim();
-                const unitPrice = unitPriceText === '' ? Number.NaN : Number(unitPriceText);
                 const lineQuantity = Number.parseInt(product.quantity, 10);
-                totalPriceCell.textContent = Number.isFinite(unitPrice) && Number.isInteger(lineQuantity) && lineQuantity > 0
-                    ? formatPublicPrice((Math.round(unitPrice * 100) * lineQuantity / 100).toFixed(2))
+                const quote = product.tariff_quote;
+                const rgButton = document.createElement('button');
+                rgButton.type = 'button';
+                rgButton.className = 'dispense-rg-trigger';
+                rgButton.textContent = quote?.status === 'calculated'
+                    && Number.isInteger(Number(quote.amount_cents))
+                    && Number.isInteger(lineQuantity) && lineQuantity > 0
+                    ? formatPublicPrice((Number(quote.amount_cents) * lineQuantity / 100).toFixed(2))
                     : '—';
+                rgButton.title = tariffDiagnosticModal?.querySelector('.modal-title')?.textContent || '';
+                rgButton.setAttribute('aria-label', `${rgButton.title}: ${rgButton.textContent}`);
+                rgButton.addEventListener('click', () => { void openTariffDiagnostic(product); });
+                totalPriceCell.append(rgButton);
 
                 const stockCell = document.createElement('td');
                 stockCell.className = 'dispense-line-stock';
@@ -3942,6 +3954,122 @@
         if (value === '' || value === undefined || value === null) return '';
         const number = Number(value);
         return Number.isFinite(number) ? `${number.toFixed(2)}€` : '';
+    }
+
+    function diagnosticLabel(name) {
+        return tariffDiagnosticModal?.dataset[`label${name}`] || name;
+    }
+
+    function diagnosticRow(label, value) {
+        if (value === undefined || value === null || String(value).trim() === '') return null;
+        const row = document.createElement('div');
+        row.className = 'dispense-tariff-diagnostic-row';
+        const term = document.createElement('strong');
+        term.textContent = label;
+        const detail = document.createElement('span');
+        detail.textContent = String(value);
+        row.append(term, detail);
+        return row;
+    }
+
+    function renderTariffDiagnostic(product, quote) {
+        if (!tariffDiagnosticBody) return;
+        tariffDiagnosticBody.replaceChildren();
+        const heading = document.createElement('p');
+        heading.className = 'fw-semibold mb-3';
+        heading.textContent = `${product.official_name || product.name_nl || product.cnk || ''} · ${product.cnk || ''}`;
+        tariffDiagnosticBody.append(heading);
+
+        if (!quote || quote.status !== 'calculated') {
+            const reason = document.createElement('div');
+            reason.className = 'alert alert-warning mb-0';
+            reason.textContent = quote?.label || tariffDiagnosticModal?.dataset.errorLabel || '';
+            tariffDiagnosticBody.append(reason);
+            return;
+        }
+
+        const details = quote.details && typeof quote.details === 'object' ? quote.details : {};
+        const quantity = Math.max(1, Number.parseInt(product.quantity, 10) || 1);
+        const rows = [];
+        if (details.insurance_code) rows.push(diagnosticRow(diagnosticLabel('PatientCategory'), details.insurance_code));
+        if (Array.isArray(details.product_categories) && details.product_categories.length) {
+            rows.push(diagnosticRow(diagnosticLabel('ProductCategory'), details.product_categories.join(', ')));
+        }
+        if (details.contribution_field) rows.push(diagnosticRow(diagnosticLabel('ApbField'), details.contribution_field));
+        const rules = Array.isArray(details.rules) ? details.rules : [];
+        if (rules.length) {
+            const rates = rules.map((rule) => {
+                const rawRate = String(rule.raw_rate || '').trim();
+                const rate = /^[0-9]{5}$/.test(rawRate) ? `${(Number(rawRate) / 1000).toFixed(3)}€` : rawRate;
+                return [rule.product_category, rate].filter(Boolean).join(' · ');
+            }).filter(Boolean);
+            rows.push(diagnosticRow(diagnosticLabel('ApbRate'), rates.join(' / ')));
+            const effectiveDates = [...new Set(rules.map((rule) => rule.effective_date).filter(Boolean))];
+            const supplementDates = [...new Set(rules.map((rule) => rule.source_supplement_date).filter(Boolean))];
+            if (effectiveDates.length) rows.push(diagnosticRow(diagnosticLabel('EffectiveDate'), effectiveDates.join(', ')));
+            if (supplementDates.length) rows.push(diagnosticRow(diagnosticLabel('SupplementDate'), supplementDates.join(', ')));
+        }
+        rows.push(diagnosticRow(diagnosticLabel('Minimum'), details.minimum_applied
+            ? (tariffDiagnosticModal.dataset.labelYes || '')
+            : (tariffDiagnosticModal.dataset.labelNo || '')));
+        rows.push(diagnosticRow(diagnosticLabel('PublicPrice'), formatPublicPrice((Number(details.public_price_cents ?? 0) / 100).toFixed(2))));
+        if (details.reimbursement_basis_cents !== null && details.reimbursement_basis_cents !== undefined) {
+            rows.push(diagnosticRow(diagnosticLabel('ReimbursementBasis'), formatPublicPrice((Number(details.reimbursement_basis_cents) / 100).toFixed(2))));
+        }
+        const unitRg = Number(quote.amount_cents || 0);
+        const unitDue = Number(quote.amount_due_cents || 0);
+        const lineRg = unitRg * quantity;
+        const lineDue = unitDue * quantity;
+        const publicPrice = Number(details.public_price_cents ?? 0);
+        const basis = Number(details.reimbursement_basis_cents ?? 0);
+        const formula = quote.source === 'public_price'
+            ? t.tariffDiagnosticFormulaFull
+            : t.tariffDiagnosticFormulaReimbursed;
+        const calculation = formula
+            .replace('{rg}', formatPublicPrice((unitRg / 100).toFixed(2)))
+            .replace('{pp}', formatPublicPrice((publicPrice / 100).toFixed(2)))
+            .replace('{basis}', formatPublicPrice((basis / 100).toFixed(2)))
+            .replace('{unit_due}', formatPublicPrice((unitDue / 100).toFixed(2)))
+            .replace('{quantity}', String(quantity))
+            .replace('{line_due}', formatPublicPrice((lineDue / 100).toFixed(2)));
+        rows.push(diagnosticRow(diagnosticLabel('Formula'), calculation));
+        rows.push(diagnosticRow(diagnosticLabel('LineRg'), formatPublicPrice((lineRg / 100).toFixed(2))));
+        rows.push(diagnosticRow(diagnosticLabel('LineDue'), formatPublicPrice((lineDue / 100).toFixed(2))));
+
+        const list = document.createElement('div');
+        list.className = 'dispense-tariff-diagnostic-list';
+        rows.filter(Boolean).forEach((row) => list.append(row));
+        tariffDiagnosticBody.append(list);
+    }
+
+    async function openTariffDiagnostic(product) {
+        if (!tariffDiagnosticModal || !tariffDiagnosticBody || !window.bootstrap?.Modal) return;
+        bootstrap.Modal.getOrCreateInstance(tariffDiagnosticModal).show();
+        if (product.tariff_quote && typeof product.tariff_quote === 'object') {
+            renderTariffDiagnostic(product, product.tariff_quote);
+            return;
+        }
+        tariffDiagnosticBody.textContent = tariffDiagnosticModal.dataset.loadingLabel || '';
+        try {
+            const status = String(product.status_key || dispenseStatusSelect?.value || page.dataset.dispenseStatus || 'free_sale');
+            const url = new URL(page.dataset.productEndpoint, window.location.href);
+            url.searchParams.set('product_suggest', '1');
+            url.searchParams.set('q', String(product.cnk || ''));
+            url.searchParams.set('dispense_status', status);
+            if (status !== 'free_sale') {
+                const patientCode = String(page.dataset.patientCode || '').trim();
+                if (patientCode) url.searchParams.set('patient', patientCode);
+            }
+            const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' });
+            if (!response.ok) throw new Error('Tariff request failed');
+            const data = await response.json();
+            const match = (Array.isArray(data.results) ? data.results : []).find((row) => String(row.cnk) === String(product.cnk));
+            if (!match) throw new Error('Product was not returned');
+            product.tariff_quote = match.tariff_quote || null;
+            renderTariffDiagnostic(product, product.tariff_quote);
+        } catch {
+            tariffDiagnosticBody.textContent = tariffDiagnosticModal.dataset.errorLabel || '';
+        }
     }
 
     function hasNonzeroCompanyStock(product) {

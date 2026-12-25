@@ -42,7 +42,7 @@
                     <div class="list-group product-suggestions d-none" id="dispense-product-suggestions" role="listbox" data-product-suggestions></div>
                 </div>
                 <div class="basket-table-wrap">
-                    <table class="table align-middle dispense-basket"><colgroup><col class="dispense-col-status"><col class="dispense-col-cnk"><col class="dispense-col-quantity"><col class="dispense-col-public-price"><col class="dispense-col-code-wett"><col class="dispense-col-line-total"><col class="dispense-col-stock"><col class="dispense-col-location"><col><col class="dispense-col-remove"></colgroup><thead><tr><th>st</th><th>CNK</th><th>@dispense_quantity@</th><th class="text-end">PP</th><th>Code</th><th class="text-end">Prijs</th><th>@dispense_product_stock@</th><th>@dispense_product_locations@</th><th>@dispense_product_search@</th><th></th></tr></thead><tbody data-basket-rows><tr><td colspan="10" class="empty-basket">@dispense_empty_basket@</td></tr></tbody></table>
+                    <table class="table align-middle dispense-basket"><colgroup><col class="dispense-col-status"><col class="dispense-col-cnk"><col class="dispense-col-quantity"><col class="dispense-col-public-price"><col class="dispense-col-code-wett"><col class="dispense-col-line-total"><col class="dispense-col-stock"><col class="dispense-col-location"><col><col class="dispense-col-remove"></colgroup><thead><tr><th>st</th><th>CNK</th><th>@dispense_quantity@</th><th class="text-end">PP</th><th>Code</th><th class="text-end">@dispense_rg_column@</th><th>@dispense_product_stock@</th><th>@dispense_product_locations@</th><th>@dispense_product_search@</th><th></th></tr></thead><tbody data-basket-rows><tr><td colspan="10" class="empty-basket">@dispense_empty_basket@</td></tr></tbody></table>
                 </div>
                 <div class="dispense-panel-foot"><span data-basket-summary>@dispense_empty_basket@</span><span>@dispense_price_unavailable@</span></div>
             </section>
@@ -63,6 +63,22 @@
         <div class="modal-header"><h2 class="modal-title fs-5" id="dispensingReceiptModalLabel">@dispense_receipt_title@</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@close@"></button></div>
         <div class="modal-body p-0"><div class="alert alert-danger m-3 d-none" role="alert" data-receipt-error></div><iframe class="dispensing-receipt-frame" title="@dispense_receipt_title@" data-receipt-frame></iframe></div>
         <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">@dispense_receipt_cancel@</button>@_dispense_qz_printing_html@<button class="btn btn-outline-primary" type="button" data-qz-print="dispensing_receipt" data-receipt-direct-print>@qz_print_receipt_direct@</button><button class="btn btn-primary" type="button" data-receipt-confirm disabled>@dispense_receipt_confirm@</button></div>
+    </div></div>
+</div>
+<div class="modal fade" id="dispensingTariffDiagnosticModal" tabindex="-1" aria-labelledby="dispensingTariffDiagnosticModalLabel" aria-hidden="true"
+     data-loading-label="@dispense_tariff_diagnostic_loading@" data-error-label="@dispense_tariff_diagnostic_error@"
+     data-label-patient-category="@dispense_tariff_diagnostic_patient_category@" data-label-product-category="@dispense_tariff_diagnostic_product_category@"
+     data-label-apb-field="@dispense_tariff_diagnostic_apb_field@" data-label-apb-rate="@dispense_tariff_diagnostic_apb_rate@"
+     data-label-minimum="@dispense_tariff_diagnostic_minimum@" data-label-public-price="@dispense_tariff_diagnostic_public_price@"
+     data-label-reimbursement-basis="@dispense_tariff_diagnostic_reimbursement_basis@" data-label-formula="@dispense_tariff_diagnostic_formula@"
+     data-label-line-rg="@dispense_tariff_diagnostic_line_rg@" data-label-line-due="@dispense_tariff_diagnostic_line_due@"
+     data-label-effective-date="@dispense_tariff_diagnostic_effective_date@" data-label-supplement-date="@dispense_tariff_diagnostic_supplement_date@"
+     data-label-no="@dispense_tariff_no@" data-label-yes="@dispense_tariff_yes@"
+     data-formula-full="@dispense_tariff_formula_full@" data-formula-reimbursed="@dispense_tariff_formula_reimbursed@">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+        <div class="modal-header"><h2 class="modal-title fs-5" id="dispensingTariffDiagnosticModalLabel">@dispense_tariff_diagnostic_title@</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@close@"></button></div>
+        <div class="modal-body" data-tariff-diagnostic-body>@dispense_tariff_diagnostic_loading@</div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">@close@</button></div>
     </div></div>
 </div>
 <div class="modal fade" id="dispensingProductLocationsModal" tabindex="-1" aria-labelledby="dispensingProductLocationsModalLabel" aria-hidden="true"
