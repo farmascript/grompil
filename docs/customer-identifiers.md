@@ -58,3 +58,16 @@ The patient editor and dispensing patient header show these two dates.
 
 Run `migrations/20261225_112823_customer_eid_metadata.sql` once on databases
 created before these columns were added to `schema.sql`.
+
+## Loading data from eID Viewer
+
+In the patient editor, staff can choose an `.eid`/XML export or drag the eID
+Viewer's photo area into the outlined import area. The browser reads the XML
+locally and fills the existing patient form. The raw export is not uploaded or
+stored. Only the same patient details used for the existing INSZ duplicate
+check are sent to the application. Staff still review the fields and save
+through the normal patient form.
+
+The eID Viewer's drag-and-drop XML is not a cryptographic proof of identity.
+It is a convenient way to transfer the Viewer data into the form, so staff
+should continue checking the card and the populated values.

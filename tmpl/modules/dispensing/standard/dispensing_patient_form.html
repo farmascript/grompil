@@ -12,12 +12,13 @@
     <input type="hidden" name="eid_import_applied" value="0" data-eid-import-applied>
     <input type="hidden" name="eid_valid_until" value="" data-eid-valid-until>
     <input id=field-576280 type="hidden" name="country_code" value="@patient_country_value@">
-    <div class="col-12" data-eid-viewer-import
+    <div class="col-12 patient-eid-dropzone" data-eid-viewer-import data-eid-dropzone
          data-loaded="@patient_eid_import_loaded@" data-invalid="@patient_eid_import_invalid@"
          data-error="@patient_eid_import_error@" data-lookup-error="@patient_eid_lookup_error@"
          data-overwrite="@patient_eid_import_overwrite@"
          data-existing="@patient_eid_existing_confirm@" data-identical="@patient_eid_identical@" data-invalid-number="@patient_national_register_number_invalid@"
-         data-help="@patient_eid_import_help@">
+          data-help="@patient_eid_import_help@">
+        <div class="patient-eid-drop-help">@patient_eid_drop_help@</div>
         <div class="d-flex flex-wrap align-items-center gap-2">
             <button class="btn btn-outline-primary" type="button" data-eid-import-trigger>@patient_eid_import_button@</button>
             <input class="d-none" type="file" accept=".eid,.xml,application/xml,text/xml" data-eid-import-file>
