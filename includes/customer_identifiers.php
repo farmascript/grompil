@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Fri 2026-11-27 13:19:15
- * @date_mut: Fri 2026-11-27 13:29:38
+ * @date_mut: Fri 2026-12-25 11:28:23
  *
  * @credit_software: Lieven Maus
  * @credit_code: ChatGPT, Codex
@@ -193,17 +193,20 @@ function grompil_customer_find_by_national_register_number(int $companyId, strin
     $fingerprint = grompil_customer_identifier_fingerprint($number);
     $result = db_query_params(
         'customers.identifier_national_register_find',
-        "SELECT customer.customer_code, customer.date_of_death::text AS date_of_death,
+        "SELECT customer.customer_code, customer.name_first, customer.name_last,
+                customer.date_of_birth::text AS date_of_birth, customer.date_of_death::text AS date_of_death,
                 location.id AS location_id, location.address_type_key,
                 location.label AS address_label, location.sort_order AS address_sort_order,
-                location.is_primary
+                location.is_primary, location.street, location.house_number, location.box_number,
+                location.postal_code, location.city, location.country_code
          FROM dt_customer_identifiers identifier
          JOIN bt_customers customer
            ON customer.company_id=identifier.company_id
           AND customer.customer_code=identifier.customer_code
           AND customer.is_active
          LEFT JOIN LATERAL (
-            SELECT id, address_type_key, label, sort_order, is_primary
+            SELECT id, address_type_key, label, sort_order, is_primary,
+                   street, house_number, box_number, postal_code, city, country_code
             FROM dt_customer_locations
             WHERE company_id=customer.company_id AND customer_code=customer.customer_code AND is_active
             ORDER BY is_primary DESC, sort_order, id
@@ -216,6 +219,90 @@ function grompil_customer_find_by_national_register_number(int $companyId, strin
     );
     $customer = pg_fetch_assoc($result);
     return $customer ?: null;
+}
+
+/**
+ * Compare the identity and primary address from an eID export with a customer record.
+ *
+ * @param array<string, mixed> $existing Existing customer and primary address fields.
+ * @param array<string, string> $imported Parsed eID identity and address fields.
+ */
+function grompil_customer_eid_data_identical(array $existing, array $imported): bool
+{
+    $normalize = static function (mixed $value): string {
+        $text = preg_replace('/\s+/u', ' ', trim((string) ($value ?? '')));
+        return mb_strtolower(is_string($text) ? $text : '', 'UTF-8');
+    };
+    $pairs = [
+        'name_first' => 'first_names',
+        'name_last' => 'last_name',
+        'date_of_birth' => 'date_of_birth',
+        'street' => 'street',
+        'house_number' => 'house_number',
+        'box_number' => 'box_number',
+        'postal_code' => 'postal_code',
+        'city' => 'city',
+    ];
+    foreach ($pairs as $existingKey => $importedKey) {
+        if ($normalize($existing[$existingKey] ?? '') !== $normalize($imported[$importedKey] ?? '')) {
+            return false;
+        }
+    }
+    return $normalize($existing['country_code'] ?? 'BE') === $normalize($imported['country_code'] ?? 'BE');
+}
+
+/**
+ * Save the eID refresh timestamp and card validity end date for an active identifier.
+ *
+ * @param int $companyId Company owning the customer.
+ * @param string $customerCode Customer code linked to the active national register number.
+ * @param string $validUntil ISO date from the eID Viewer export, or an empty string when unavailable.
+ * @param string $actorCode Authenticated user code.
+ */
+function grompil_customer_eid_metadata_save(int $companyId, string $customerCode, string $validUntil, string $actorCode): void
+{
+    if ($validUntil !== '') {
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $validUntil);
+        if ($date === false || $date->format('Y-m-d') !== $validUntil) {
+            throw new GrompilCustomerIdentifierException('The eID card validity date is invalid.');
+        }
+    }
+    $result = db_query_params(
+        'customers.identifier_eid_metadata_save',
+        "UPDATE dt_customer_identifiers
+         SET eid_last_updated_at=now(),
+             eid_valid_until=CASE WHEN $1='' THEN eid_valid_until ELSE $1::date END,
+             updated_by_user_code=$2, updated_at=now()
+         WHERE company_id=$3 AND customer_code=$4
+           AND identifier_type_key='national_register' AND is_active",
+        [$validUntil, $actorCode, $companyId, $customerCode]
+    );
+    if (pg_affected_rows($result) !== 1) {
+        throw new GrompilCustomerIdentifierException('eID metadata could not be saved with the active identifier.');
+    }
+}
+
+/**
+ * Read the last successful eID update and card validity date for a customer.
+ *
+ * @return array{eid_last_updated_at: string, eid_valid_until: string}
+ */
+function grompil_customer_eid_metadata_get(int $companyId, string $customerCode): array
+{
+    if (!grompil_customer_identifier_table_available()) {
+        return ['eid_last_updated_at' => '', 'eid_valid_until' => ''];
+    }
+    $result = db_query_params(
+        'customers.identifier_eid_metadata_get',
+        "SELECT COALESCE(eid_last_updated_at::text, '') AS eid_last_updated_at,
+                COALESCE(eid_valid_until::text, '') AS eid_valid_until
+         FROM dt_customer_identifiers
+         WHERE company_id=$1 AND customer_code=$2 AND identifier_type_key='national_register' AND is_active
+         LIMIT 1",
+        [$companyId, $customerCode]
+    );
+    $row = pg_fetch_assoc($result);
+    return $row ?: ['eid_last_updated_at' => '', 'eid_valid_until' => ''];
 }
 
 /**

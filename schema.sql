@@ -657,6 +657,8 @@ CREATE TABLE IF NOT EXISTS dt_customer_identifiers (
         CHECK (identifier_type_key ~ '^[a-z][a-z0-9_-]{0,79}$'),
     encrypted_value TEXT NOT NULL,
     lookup_hash CHAR(64) NOT NULL CHECK (lookup_hash ~ '^[0-9a-f]{64}$'),
+    eid_last_updated_at TIMESTAMPTZ NULL,
+    eid_valid_until DATE NULL,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_by_user_code VARCHAR(6) NOT NULL REFERENCES bt_users(user_code) ON DELETE RESTRICT,
     updated_by_user_code VARCHAR(6) NOT NULL REFERENCES bt_users(user_code) ON DELETE RESTRICT,

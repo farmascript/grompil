@@ -47,3 +47,14 @@ to derive the date of birth, then saved encrypted with the customer record in
 the same database transaction. A repeated RRN for another customer in the same
 company is rejected. Leaving the field blank stores no number for a new
 customer; on edit, the existing value is shown for review.
+
+## eID Viewer metadata
+
+When a patient is saved after importing an eID Viewer export, the identifier row
+also records the successful update time and, when present in the export, the
+card validity end date. The raw eID export remains in the browser. The validity
+end date comes from the export's `card` element `validitydateend` attribute.
+The patient editor and dispensing patient header show these two dates.
+
+Run `migrations/20261225_112823_customer_eid_metadata.sql` once on databases
+created before these columns were added to `schema.sql`.

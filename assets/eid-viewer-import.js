@@ -16,6 +16,7 @@
         lookupError: root.dataset.lookupError || '',
         overwrite: root.dataset.overwrite || '',
         existing: root.dataset.existing || '',
+        identical: root.dataset.identical || '',
         invalidNumber: root.dataset.invalidNumber || '',
         help: root.dataset.help || '',
     };
@@ -33,7 +34,7 @@
         element.value = '';
     };
 
-    async function lookupExistingPatient(number) {
+    async function lookupExistingPatient(number, data) {
         const form = root.closest('form');
         const page = document.querySelector('[data-dispense-page]');
         const endpoint = page?.dataset.patientEndpoint || form?.action || 'dispense.php';
@@ -42,6 +43,14 @@
             patient_identifier_lookup_api: '1',
             national_register_number: number,
             csrf_token: csrfToken,
+            first_names: data.firstNames,
+            last_name: data.lastName,
+            date_of_birth: data.dateOfBirth,
+            street: data.street,
+            house_number: data.houseNumber,
+            box_number: data.boxNumber,
+            postal_code: data.postalCode,
+            city: data.city,
         });
         let response;
         try {
@@ -69,6 +78,8 @@
     fileInput?.addEventListener('change', async () => {
         const file = fileInput.files?.[0];
         if (!file) return;
+        setField(field('[data-eid-import-applied]'), '0', false);
+        setField(field('[data-eid-valid-until]'), '', false);
         const inputs = [
             field('#patient-first-name'), field('#patient-last-name'),
             field('#patient-national-register-number'), field('#patient-dob'),
@@ -85,9 +96,9 @@
             if (file.size > 5 * 1024 * 1024) throw new Error('file_too_large');
             const data = window.GrompilEidViewerData.parse(await file.text());
             if (data.nationalNumber) {
-                const match = await lookupExistingPatient(data.nationalNumber);
+                const match = await lookupExistingPatient(data.nationalNumber, data);
                 if (match.found) {
-                    if (!window.confirm(translations.existing)) {
+                    if (!window.confirm(match.identical ? translations.identical : translations.existing)) {
                         fileInput.value = '';
                         return;
                     }
@@ -107,6 +118,8 @@
             setField(field('#patient-last-name'), data.lastName);
             setField(field('#patient-national-register-number'), data.nationalNumber);
             setField(field('#patient-dob'), data.dateOfBirth);
+            setField(field('[data-eid-import-applied]'), '1');
+            setField(field('[data-eid-valid-until]'), data.eidValidUntil);
             setField(field('[data-address-role="street"]'), data.street, false);
             setField(field('[data-address-role="house"]'), data.houseNumber, false);
             setField(field('[data-address-role="box"]'), data.boxNumber, false);
@@ -138,6 +151,8 @@
 
     modal?.addEventListener('hidden.bs.modal', () => {
         root.closest('form')?.reset();
+        setField(field('[data-eid-import-applied]'), '0', false);
+        setField(field('[data-eid-valid-until]'), '', false);
         status.textContent = translations.help;
         status.classList.remove('text-danger');
     });

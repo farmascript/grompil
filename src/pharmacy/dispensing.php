@@ -1,7 +1,7 @@
 <?php
 /**
  * @date_cre: Thu 2026-11-12 11:07:02
- * @date_mut: Thu 2026-12-24 17:02:40
+ * @date_mut: Fri 2026-12-25 11:28:23
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -68,8 +68,20 @@ if ($patientIdentifierLookupRequested) {
             ? 'identifier_crypto_unavailable' : 'identifier_lookup_failed']);
         exit;
     }
+    $importedForComparison = [
+        'first_names' => trim((string) ($_POST['first_names'] ?? '')),
+        'last_name' => trim((string) ($_POST['last_name'] ?? '')),
+        'date_of_birth' => trim((string) ($_POST['date_of_birth'] ?? '')),
+        'street' => trim((string) ($_POST['street'] ?? '')),
+        'house_number' => trim((string) ($_POST['house_number'] ?? '')),
+        'box_number' => trim((string) ($_POST['box_number'] ?? '')),
+        'postal_code' => trim((string) ($_POST['postal_code'] ?? '')),
+        'city' => trim((string) ($_POST['city'] ?? '')),
+        'country_code' => 'BE',
+    ];
     echo json_encode($existingCustomer === null ? ['found' => false] : [
         'found' => true,
+        'identical' => grompil_customer_eid_data_identical($existingCustomer, $importedForComparison),
         'customer_code' => (string) $existingCustomer['customer_code'],
         'date_of_death' => (string) ($existingCustomer['date_of_death'] ?? ''),
         'location_id' => (int) ($existingCustomer['location_id'] ?? 0),
@@ -558,7 +570,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 (string) ($nationalNumberData['number'] ?? ''),
                 $actorCode
             );
-
+            if ((string) ($_POST['eid_import_applied'] ?? '') === '1') {
+                grompil_customer_eid_metadata_save(
+                    $companyId,
+                    $patientCode,
+                    trim((string) ($_POST['eid_valid_until'] ?? '')),
+                    $actorCode
+                );
+            }
             if ($locationId > 0) {
                 if ($addressIsPrimary) {
                     db_query_params(
@@ -890,6 +909,9 @@ $patientAddress = $selectedPatient ? trim(implode(', ', array_filter([
     (string) ($selectedPatient['country_code'] ?? ''),
 ]))) : '';
 $patientFormValues = $editingPatientCode !== '' ? ($selectedPatient ?? []) : [];
+$patientEidMetadata = $editingPatientCode !== ''
+    ? grompil_customer_eid_metadata_get($companyId, $editingPatientCode)
+    : ['eid_last_updated_at' => '', 'eid_valid_until' => ''];
 if ($editingPatientCode !== '' && !array_key_exists('national_register_number', $patientFormValues)) {
     $patientFormValues['national_register_number'] = grompil_customer_national_register_number_get($companyId, $editingPatientCode) ?? '';
 }
@@ -1021,6 +1043,16 @@ $patientModalForm = fn_moduleTemplateRender('dispensing', 'dispensing_patient_fo
     'patient_national_register_number_value' => (string) ($patientFormValues['national_register_number'] ?? ''),
     'patient_birth_date_value' => (string) ($patientFormValues['date_of_birth'] ?? ''),
     'patient_death_date_value' => (string) ($patientFormValues['date_of_death'] ?? ''),
+    '_patient_eid_metadata_html' => $editingPatientCode !== ''
+        ? '<div class="col-12 small text-secondary">'
+            . e($customerText('patient_eid_last_updated')) . ': '
+            . e(($patientEidMetadata['eid_last_updated_at'] ?? '') !== ''
+                ? date('d/m/Y H:i', strtotime((string) $patientEidMetadata['eid_last_updated_at'])) : '—')
+            . ' · ' . e($customerText('patient_eid_valid_until')) . ': '
+            . e(($patientEidMetadata['eid_valid_until'] ?? '') !== ''
+                ? fn_formatDateDisplay((string) $patientEidMetadata['eid_valid_until']) : '—')
+            . '</div>'
+        : '',
     'patient_first_name' => $customerText('patient_first_name'),
     'patient_last_name' => $customerText('patient_last_name'),
     'patient_national_register_number' => $customerText('patient_national_register_number'),
@@ -1034,6 +1066,7 @@ $patientModalForm = fn_moduleTemplateRender('dispensing', 'dispensing_patient_fo
     'patient_eid_lookup_error' => e($customerText('patient_eid_lookup_error')),
     'patient_eid_import_overwrite' => e($customerText('patient_eid_import_overwrite')),
     'patient_eid_existing_confirm' => e($customerText('patient_eid_existing_confirm')),
+    'patient_eid_identical' => e($customerText('patient_eid_identical')),
     'patient_address_section_title' => e($customerText('patient_address_section_title')),
     'patient_address_section_help' => e($customerText('patient_address_section_help')),
     'patient_birth_date' => $customerText('patient_birth_date'),
@@ -1180,11 +1213,27 @@ if ($selectedPatient) {
             . ((string) ($selectedPatient['box_number'] ?? '') !== '' ? ' bus ' . $selectedPatient['box_number'] : '')),
         trim((string) ($selectedPatient['postal_code'] ?? '') . ' ' . (string) ($selectedPatient['city'] ?? '')),
     ])));
+    $patientEidMetadata = grompil_customer_eid_metadata_get($companyId, (string) $selectedPatient['customer_code']);
+    $patientEidDatesHtml = '';
+    if (($patientEidMetadata['eid_last_updated_at'] ?? '') !== '' || ($patientEidMetadata['eid_valid_until'] ?? '') !== '') {
+        $eidDateParts = [];
+        if (($patientEidMetadata['eid_last_updated_at'] ?? '') !== '') {
+            $eidDateParts[] = $customerText('patient_eid_last_updated') . ': '
+                . date('d/m/Y H:i', strtotime((string) $patientEidMetadata['eid_last_updated_at']));
+        }
+        if (($patientEidMetadata['eid_valid_until'] ?? '') !== '') {
+            $eidDateParts[] = $customerText('patient_eid_valid_until') . ': '
+                . fn_formatDateDisplay((string) $patientEidMetadata['eid_valid_until']);
+        }
+        $patientEidDatesHtml = '<span class="small text-secondary" title="' . e(implode(' · ', $eidDateParts)) . '">'
+            . e(implode(' · ', $eidDateParts)) . '</span>';
+    }
     $patientAddressHtml = $patientBarAddress !== ''
         ? '<span>' . e($patientBarAddress) . '</span>'
         : '<span class="patient-no-address-label" title="' . e($customerText('patient_no_address')) . '" aria-label="' . e($customerText('patient_no_address')) . '"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.2 1 7h1.7v7h4v-4h2.6v4h4V7H15L8 1.2Zm0 1.6L12 6.1v6.2h-1.2v-4H5.2v4H4V6.1l4-3.3Z"/><path d="m2.5 2.5 11 11" fill="none" stroke="#dc3545" stroke-width="1.7" stroke-linecap="round"/></svg></span>';
     $patientMetadata = fn_moduleTemplateRender('dispensing', 'dispensing_patient_detail.html', [
         '_patient_address_html' => $patientAddressHtml,
+        '_patient_eid_dates_html' => $patientEidDatesHtml,
         '_patient_tariff_buttons_html' => $patientTariffButtonsHtml,
         '_patient_map_link_html' => grompil_google_maps_link(
             $selectedPatient['wgs84_latitude'] ?? null,
@@ -1199,6 +1248,7 @@ if ($selectedPatient) {
 if ($patientMetadata === '') {
     $patientMetadata = fn_moduleTemplateRender('dispensing', 'dispensing_patient_detail.html', [
         '_patient_address_html' => '',
+        '_patient_eid_dates_html' => '',
         '_patient_tariff_buttons_html' => '',
         '_patient_map_link_html' => '',
         '_patient_contact_button_html' => '',

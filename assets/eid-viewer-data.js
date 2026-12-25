@@ -13,6 +13,7 @@
         const root = document.documentElement;
         if (root?.localName !== 'eid') throw new Error('invalid_eid_export');
         const identity = Array.from(root.children).find((node) => node.localName === 'identity');
+        const card = Array.from(root.children).find((node) => node.localName === 'card');
         const address = Array.from(root.children).find((node) => node.localName === 'address');
         if (!identity) throw new Error('missing_identity');
 
@@ -21,6 +22,10 @@
         const dateDigits = identity.getAttribute('dateofbirth') || '';
         const dateOfBirth = /^\d{8}$/.test(dateDigits)
             ? `${dateDigits.slice(0, 4)}-${dateDigits.slice(4, 6)}-${dateDigits.slice(6, 8)}`
+            : '';
+        const expiryDigits = card?.getAttribute('validitydateend') || '';
+        const eidValidUntil = /^\d{8}$/.test(expiryDigits)
+            ? `${expiryDigits.slice(0, 4)}-${expiryDigits.slice(4, 6)}-${expiryDigits.slice(6, 8)}`
             : '';
         const fullStreet = directChildText(address, 'streetandnumber');
         let street = fullStreet;
@@ -39,6 +44,7 @@
             lastName: directChildText(identity, 'name'),
             nationalNumber,
             dateOfBirth,
+            eidValidUntil,
             gender: identity.getAttribute('gender') || '',
             nationality: directChildText(identity, 'nationality'),
             placeOfBirth: directChildText(identity, 'placeofbirth'),
