@@ -1,7 +1,7 @@
 #
 # @file:          fn_menu_log.sh
 # @author:        lm
-# @Last-modified: Fri 2026-12-25 15:54:30
+# @Last-modified: Fri 2026-12-25 16:14:49
 #
 
 fn_menu_log() {
@@ -27,12 +27,11 @@ fn_menu_log() {
 		#	fn_showMessage "$message"
 #
         #fi
-        #printf '\n\n%s. %s' "$(t back_k)" "$(t back)"
-        #printf '\n%s. %s\n\n' "$(t quit_k)" "$(t quit)"
-        #printf '%s: ' "$(t choose)"
-#
-        #fn_readChoice choice || return 0
-        #[[ -n "$choice" ]] || continue
+        printf '\n\n%s. %s' "$(t back_k)" "$(t back)"
+        printf '\n%s. %s\n\n' "$(t quit_k)" "$(t quit)"
+        printf '%s: ' "$(t choose)"
+#        fn_readChoice choice || return 0
+        [[ -n "$choice" ]] || continue
 
         case "$choice" in
             "${l[back_k]}")
