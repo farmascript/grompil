@@ -1031,78 +1031,64 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             if (!$product) {
                 $respond(['error' => 'product_unavailable'], 404);
             }
+            $priorProductHistory = [];
+            if (($partyRow['party_type'] ?? '') === 'customer' && trim((string) ($partyRow['customer_code'] ?? '')) !== '') {
+                try {
+                    $historyResult = db_query_params(
+                        'dispensing.session_line_prior_customer_product_history',
+                        'SELECT history.completed_at, history.prescription_number,
+                                COALESCE(NULLIF(btrim(line.caregiver_name), \'\'), \'\') AS prescriber_name
+                         FROM st_dispensing_history_lines line
+                         JOIN st_dispensing_history history ON history.id = line.history_id
+                         WHERE history.company_id = $1 AND line.party_type = \'customer\'
+                           AND line.customer_code = $2 AND line.cnk = $3
+                           AND ($4::BIGINT IS NULL OR history.id <> $4::BIGINT)
+                         ORDER BY history.completed_at DESC, history.id DESC, line.sort_order, line.id
+                         LIMIT 5',
+                        [$companyId, (string) $partyRow['customer_code'], $cnk, $partyRow['source_history_id']]
+                    );
+                    while ($historyResult && $historyRow = pg_fetch_assoc($historyResult)) {
+                        $priorProductHistory[] = [
+                            'completed_at' => (string) $historyRow['completed_at'],
+                            'completed_at_display' => fn_formatDateDisplay((string) $historyRow['completed_at']),
+                            'prescription_number' => $historyRow['prescription_number'] === null
+                                ? null : (int) $historyRow['prescription_number'],
+                            'prescriber_name' => (string) $historyRow['prescriber_name'],
+                        ];
+                    }
+                } catch (Throwable $error) {
+                    error_log('Previous patient product history unavailable: ' . get_class($error));
+                }
+            }
             $begin = db_query_params('dispensing.session_line_add_begin', 'BEGIN');
             if (!$begin) throw new RuntimeException('Could not start product add transaction.');
             $transactionStarted = true;
             if (is_array($gs1Scan)) {
-                $scanLockValue = $companyId . ':' . $gs1Scan['gtin'] . ':'
-                    . ($gs1Scan['serial_number'] !== '' ? $gs1Scan['serial_number'] : $gs1Scan['raw_scan']);
-                $scanLock = db_query_params(
-                    'dispensing.session_line_scan_serial_lock',
-                    'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
-                    [$scanLockValue]
-                );
-                if (!$scanLock) throw new RuntimeException('Could not lock the GS1 identifier.');
-                $duplicateScanResult = db_query_params(
-                    'dispensing.session_line_scan_duplicate_check',
-                    'SELECT EXISTS (
-                        SELECT 1 FROM dt_dispensing_line_scans
-                        WHERE company_id = $1 AND gtin = $2
-                          AND (($3 <> \'\' AND serial_number = $3)
-                            OR ($3 = \'\' AND serial_number = \'\' AND raw_scan = $4))
-                    ) OR EXISTS (
-                        SELECT 1 FROM st_dispensing_history_scans
-                        WHERE company_id = $1 AND gtin = $2
-                          AND (($3 <> \'\' AND serial_number = $3)
-                            OR ($3 = \'\' AND serial_number = \'\' AND raw_scan = $4))
-                    ) AS already_processed',
-                    [$companyId, $gs1Scan['gtin'], $gs1Scan['serial_number'], $gs1Scan['raw_scan']]
-                );
-                if (pg_fetch_result($duplicateScanResult, 0, 'already_processed') === 't') {
-                    db_query_params('dispensing.session_line_scan_duplicate_rollback', 'ROLLBACK');
-                    $transactionStarted = false;
-                    $respond(['error' => 'duplicate_scan', 'product_name' => (string) $product['product_name_nl']], 409);
+                if ($gs1Scan['serial_number'] !== '') {
+                    $scanLockValue = $companyId . ':' . $gs1Scan['gtin'] . ':' . $gs1Scan['serial_number'];
+                    $scanLock = db_query_params(
+                        'dispensing.session_line_scan_serial_lock',
+                        'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+                        [$scanLockValue]
+                    );
+                    if (!$scanLock) throw new RuntimeException('Could not lock the GS1 identifier.');
+                    $duplicateScanResult = db_query_params(
+                        'dispensing.session_line_scan_duplicate_check',
+                        'SELECT EXISTS (
+                            SELECT 1 FROM dt_dispensing_line_scans
+                            WHERE company_id = $1 AND gtin = $2 AND serial_number = $3
+                        ) OR EXISTS (
+                            SELECT 1 FROM st_dispensing_history_scans
+                            WHERE company_id = $1 AND gtin = $2 AND serial_number = $3
+                        ) AS already_processed',
+                        [$companyId, $gs1Scan['gtin'], $gs1Scan['serial_number']]
+                    );
+                    if (pg_fetch_result($duplicateScanResult, 0, 'already_processed') === 't') {
+                        db_query_params('dispensing.session_line_scan_duplicate_rollback', 'ROLLBACK');
+                        $transactionStarted = false;
+                        $respond(['error' => 'duplicate_scan', 'product_name' => (string) $product['product_name_nl']], 409);
+                    }
                 }
-            }
-            $productLock = db_query_params(
-                'dispensing.session_line_duplicate_product_lock',
-                'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
-                [$companyId . ':' . $sessionId . ':' . $cnk]
-            );
-            if (!$productLock) throw new RuntimeException('Could not lock the dispensing product.');
-            $sessionDuplicateResult = db_query_params(
-                'dispensing.session_line_duplicate_in_session',
-                'SELECT EXISTS (
-                    SELECT 1 FROM dt_dispensing_lines
-                    WHERE company_id = $1 AND dispensing_session_id = $2::UUID AND cnk = $3
-                ) AS already_added',
-                [$companyId, $sessionId, $cnk]
-            );
-            $duplicateInSession = pg_fetch_result($sessionDuplicateResult, 0, 'already_added') === 't';
-            $duplicateInHistory = false;
-            if (($partyRow['party_type'] ?? '') === 'customer' && trim((string) ($partyRow['customer_code'] ?? '')) !== '') {
-                $historyDuplicateResult = db_query_params(
-                    'dispensing.session_line_duplicate_for_customer',
-                    'SELECT EXISTS (
-                        SELECT 1 FROM st_dispensing_history_lines line
-                        JOIN st_dispensing_history history ON history.id = line.history_id
-                        WHERE history.company_id = $1 AND line.customer_code = $2 AND line.cnk = $3
-                          AND ($4::BIGINT IS NULL OR history.id <> $4::BIGINT)
-                    ) AS already_dispensed',
-                    [$companyId, (string) $partyRow['customer_code'], $cnk, $partyRow['source_history_id']]
-                );
-                $duplicateInHistory = pg_fetch_result($historyDuplicateResult, 0, 'already_dispensed') === 't';
-            }
-            $allowDuplicateProduct = ($payload['allow_duplicate_product'] ?? false) === true;
-            if (($duplicateInSession || $duplicateInHistory) && !$allowDuplicateProduct) {
-                db_query_params('dispensing.session_line_duplicate_product_rollback', 'ROLLBACK');
-                $transactionStarted = false;
-                $respond([
-                    'error' => 'duplicate_product',
-                    'duplicate_in_session' => $duplicateInSession,
-                    'duplicate_in_history' => $duplicateInHistory,
-                    'product_name' => (string) $product['product_name_nl'],
-                ], 409);
             }
             $lineResult = db_query_params(
                 'dispensing.session_line_add',
@@ -1196,7 +1182,7 @@ function grompil_dispensing_session_api(int $companyId, string $actorCode, array
             if (!$commit) throw new RuntimeException('Could not commit product add transaction.');
             $transactionStarted = false;
             $lineData = grompil_dispensing_enrich_company_product_info($companyId, [$lineData]);
-            $respond(['line' => $lineData[0]]);
+            $respond(['line' => $lineData[0], 'prior_product_history' => $priorProductHistory]);
         }
 
         if ($action === 'line_update') {

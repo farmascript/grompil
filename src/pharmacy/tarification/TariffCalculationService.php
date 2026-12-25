@@ -16,16 +16,26 @@ final class TariffCalculationService
      * status whenever the tariff data does not identify one unambiguous rate.
      *
      * @param array<int, array<string, mixed>> $rules Latest applicable APB RIZIV rules.
-     * @return array{status: string, amount_cents: ?int, source: string}
+     * @return array{status: string, amount_cents: ?int, amount_due_cents: ?int, source: string}
      */
-    public function calculate(string $insuranceCode, ?int $publicPriceCents, array $rules): array
+    public function calculate(
+        string $insuranceCode,
+        ?int $publicPriceCents,
+        ?int $reimbursementBasisCents,
+        array $rules
+    ): array
     {
         $insuranceCode = strtoupper(trim($insuranceCode));
         if ($insuranceCode === 'OXX') {
             if ($publicPriceCents === null || $publicPriceCents < 0) {
                 return self::unresolved('missing_public_price');
             }
-            return ['status' => 'calculated', 'amount_cents' => $publicPriceCents, 'source' => 'public_price'];
+            return [
+                'status' => 'calculated',
+                'amount_cents' => 0,
+                'amount_due_cents' => $publicPriceCents,
+                'source' => 'public_price',
+            ];
         }
         if (!in_array($insuranceCode, ['110', '111'], true)) {
             return self::unresolved('unsupported_insurance_code');
@@ -53,16 +63,20 @@ final class TariffCalculationService
             if (preg_match('/^[0-9]{5}$/D', $rawRate) !== 1) {
                 continue;
             }
-            $rates[(int) $rawRate] = true;
+            // APB stores RGA/RGW as thousandths of a euro in five digits.
+            // Convert to cents here, rounding to the nearest cent.
+            $rates[(int) round(((int) $rawRate) / 10)] = true;
         }
 
-        if ($hasConditionalRule) {
-            return self::unresolved('attestation_or_condition_required');
-        }
         if (count($rates) === 1) {
+            $contributionCents = (int) array_key_first($rates);
+            if ($publicPriceCents === null || $reimbursementBasisCents === null) {
+                return self::unresolved('missing_apb_price_or_reimbursement_basis');
+            }
             return [
                 'status' => 'calculated',
-                'amount_cents' => (int) array_key_first($rates),
+                'amount_cents' => $contributionCents,
+                'amount_due_cents' => max(0, $publicPriceCents - $reimbursementBasisCents + $contributionCents),
                 'source' => $insuranceCode === '111' ? 'apb_wigw_copay' : 'apb_active_copay',
             ];
         }
@@ -85,10 +99,10 @@ final class TariffCalculationService
         return ((int) $whole * 100) + (int) str_pad($fraction, 2, '0');
     }
 
-    /** @return array{status: string, amount_cents: null, source: string} */
+    /** @return array{status: string, amount_cents: null, amount_due_cents: null, source: string} */
     private static function unresolved(string $status): array
     {
-        return ['status' => $status, 'amount_cents' => null, 'source' => 'unresolved'];
+        return ['status' => $status, 'amount_cents' => null, 'amount_due_cents' => null, 'source' => 'unresolved'];
     }
 }
 
@@ -99,8 +113,8 @@ final class TariffCalculationRepository
     }
 
     /**
-     * @param array<int, array{cnk: string, public_price: mixed}> $products
-     * @return array<string, array{status: string, amount_cents: ?int, source: string}>
+     * @param array<int, array{cnk: string, public_price: mixed, reimbursement_basis?: mixed}> $products
+     * @return array<string, array{status: string, amount_cents: ?int, amount_due_cents: ?int, source: string}>
      */
     public function quotesForCustomer(int $companyId, string $customerCode, array $products): array
     {
@@ -111,7 +125,10 @@ final class TariffCalculationRepository
         foreach ($products as $product) {
             $cnk = (string) ($product['cnk'] ?? '');
             if (preg_match('/^[0-9]{7}$/D', $cnk) === 1) {
-                $validProducts[$cnk] = TariffCalculationService::decimalToCents($product['public_price'] ?? null);
+                $validProducts[$cnk] = [
+                    'public_price_cents' => TariffCalculationService::decimalToCents($product['public_price'] ?? null),
+                    'reimbursement_basis_cents' => TariffCalculationService::decimalToCents($product['reimbursement_basis'] ?? null),
+                ];
             }
         }
         if ($validProducts === []) {
@@ -139,8 +156,8 @@ final class TariffCalculationRepository
         if (count($profiles) !== 1) {
             $status = count($profiles) > 1 ? 'ambiguous_patient_profile' : 'patient_profile_unavailable';
             $quotes = [];
-            foreach ($validProducts as $cnk => $_priceCents) {
-                $quotes[$cnk] = ['status' => $status, 'amount_cents' => null, 'source' => 'unresolved'];
+            foreach ($validProducts as $cnk => $_prices) {
+                $quotes[$cnk] = ['status' => $status, 'amount_cents' => null, 'amount_due_cents' => null, 'source' => 'unresolved'];
             }
             return $quotes;
         }
@@ -148,8 +165,10 @@ final class TariffCalculationRepository
         $categoryCode = $profiles[0];
         if ($categoryCode === 'OXX') {
             $quotes = [];
-            foreach ($validProducts as $cnk => $priceCents) {
-                $quotes[$cnk] = $this->calculator->calculate('OXX', $priceCents, []);
+            foreach ($validProducts as $cnk => $prices) {
+                $quotes[$cnk] = $this->calculator->calculate(
+                    'OXX', $prices['public_price_cents'], $prices['reimbursement_basis_cents'], []
+                );
             }
             return $quotes;
         }
@@ -194,8 +213,13 @@ final class TariffCalculationRepository
             $rulesByCnk[(string) $row['cnk']][] = $row;
         }
         $quotes = [];
-        foreach ($validProducts as $cnk => $priceCents) {
-            $quotes[$cnk] = $this->calculator->calculate($categoryCode, $priceCents, $rulesByCnk[$cnk] ?? []);
+        foreach ($validProducts as $cnk => $prices) {
+            $quotes[$cnk] = $this->calculator->calculate(
+                $categoryCode,
+                $prices['public_price_cents'],
+                $prices['reimbursement_basis_cents'],
+                $rulesByCnk[$cnk] ?? []
+            );
         }
         return $quotes;
     }

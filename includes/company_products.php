@@ -365,7 +365,8 @@ function grompil_company_product_dispensing_info(int $companyId, array $cnks): a
                 pending_order.quantity,
                 pending_order.wholesaler_name,
                 pending_order.placed_at,
-                COALESCE(company_public.amount, catalog_price.pp)::TEXT AS public_price,
+                COALESCE(apb_price.public_price, company_public.amount, catalog_price.pp)::TEXT AS public_price,
+                apb_price.reimbursement_basis::TEXT AS reimbursement_basis,
                 catalog_price.code_wett
          FROM requested
          LEFT JOIN ct_company_products cp
@@ -408,6 +409,13 @@ function grompil_company_product_dispensing_info(int $companyId, array $cnks): a
             LIMIT 1
          ) company_public ON TRUE
          LEFT JOIN LATERAL (
+            SELECT apb.public_price, apb.reimbursement_basis
+            FROM public.xt_apb_tar_price apb
+            WHERE apb.cnk=requested.cnk AND apb.price_effective_date <= $2::DATE
+            ORDER BY apb.price_effective_date DESC
+            LIMIT 1
+         ) apb_price ON TRUE
+         LEFT JOIN LATERAL (
             SELECT catalog.pp, catalog.code_wett
             FROM dt_company_product_prices catalog
             WHERE catalog.cnk=requested.cnk AND catalog.price_type=\'catalog_info\'
@@ -428,6 +436,7 @@ function grompil_company_product_dispensing_info(int $companyId, array $cnks): a
             'stock' => (string) ($row['stock'] ?? '0'),
             'locations' => (string) ($row['locations'] ?? ''),
             'public_price' => $row['public_price'] === null ? '' : (string) $row['public_price'],
+            'reimbursement_basis' => $row['reimbursement_basis'] === null ? '' : (string) $row['reimbursement_basis'],
             'code_wett' => (string) ($row['code_wett'] ?? ''),
             'order_quantity' => (string) ($row['quantity'] ?? ''),
             'order_number' => (string) ($row['order_number'] ?? ''),

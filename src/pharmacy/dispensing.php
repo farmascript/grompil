@@ -396,6 +396,7 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
                     $tariffProducts[] = [
                         'cnk' => $matchCnk,
                         'public_price' => $companyProductInfo[$matchCnk]['public_price'] ?? null,
+                        'reimbursement_basis' => $companyProductInfo[$matchCnk]['reimbursement_basis'] ?? null,
                     ];
                 }
             }
@@ -409,6 +410,7 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
                     $tariffQuotes[$matchCnk] = [
                         'status' => 'tariff_calculation_unavailable',
                         'amount_cents' => null,
+                        'amount_due_cents' => null,
                         'source' => 'unresolved',
                     ];
                 }
@@ -1602,11 +1604,10 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
       'dispense_expired_scan_cancel' => fn_t('dispense_expired_scan_cancel'),
       'dispense_expired_scan_continue' => fn_t('dispense_expired_scan_continue'),
     'dispense_duplicate_product_title' => fn_t('dispense_duplicate_product_title'),
-    'dispense_duplicate_session' => fn_t('dispense_duplicate_session'),
-    'dispense_duplicate_history' => fn_t('dispense_duplicate_history'),
     'dispense_duplicate_scan' => fn_t('dispense_duplicate_scan'),
-    'dispense_duplicate_cancel' => fn_t('dispense_duplicate_cancel'),
-    'dispense_duplicate_continue' => fn_t('dispense_duplicate_continue'),
+    'dispense_prior_history_title' => fn_t('dispense_prior_history_title'),
+    'dispense_prior_history_prescriber' => fn_t('dispense_prior_history_prescriber'),
+    'dispense_prior_history_no_prescriber' => fn_t('dispense_prior_history_no_prescriber'),
     'dispense_product_info_apb_product' => fn_t('dispense_product_info_apb_product'),
     'dispense_product_info_current_pp' => fn_t('dispense_product_info_current_pp'),
     'dispense_withdrawn_filter' => fn_t('dispense_withdrawn_filter'),
@@ -1679,6 +1680,8 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     'dispense_remove' => fn_t('delete'),
     'dispense_price_unavailable' => fn_t('dispense_price_unavailable'),
     'dispense_public_price_total' => fn_t('dispense_public_price_total'),
+    'dispense_patient_contribution_total' => fn_t('dispense_patient_contribution_total'),
+    'dispense_amount_due_total' => fn_t('dispense_amount_due_total'),
     'dispense_tariff_quote' => fn_t('dispense_tariff_quote'),
     'dispense_tariff_review' => fn_t('dispense_tariff_review'),
     'dispense_logged_in' => fn_t('dispense_logged_in'),

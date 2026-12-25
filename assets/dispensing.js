@@ -664,6 +664,8 @@
     const patientModalTransferInput = document.querySelector('#patientModal [data-transfer-party-id]');
     let partyLinkSourceId = 0;
     const publicPriceTotalTemplate = document.querySelector('[data-public-price-total-template]');
+    const patientContributionTotalTemplate = document.querySelector('[data-patient-contribution-total-template]');
+    const amountDueTotalTemplate = document.querySelector('[data-amount-due-total-template]');
     const publicPriceTotalCard = document.querySelector('[data-dispense-total-card]');
     const sessionReferenceLabel = document.querySelector('[data-session-reference]');
     const copySessionButton = document.querySelector('[data-copy-session]');
@@ -1130,7 +1132,9 @@
         caregiverContinue: page.dataset.textCaregiverContinue,
         caregiverSelected: page.dataset.textCaregiverSelected,
         caregiverAdd: page.dataset.textCaregiverAdd,
-        publicPriceTotal: publicPriceTotalTemplate?.textContent || 'Totaal PP: {amount}',
+        publicPriceTotal: publicPriceTotalTemplate?.textContent || 'Tot. PP: {amount}',
+        patientContributionTotal: patientContributionTotalTemplate?.textContent || 'Tot. MP: {amount}',
+        amountDueTotal: amountDueTotalTemplate?.textContent || 'Te betalen: {amount}',
         caregiverKeepForDispensing: page.dataset.textCaregiverKeepForDispensing,
         newPrescription: page.dataset.textNewPrescription,
         prescriptionKeepCaregiver: page.dataset.textPrescriptionKeepCaregiver,
@@ -2120,23 +2124,58 @@
         const allProducts = Array.from(basket.values());
         if (publicPriceTotalCard) publicPriceTotalCard.replaceChildren();
         if (allProducts.length > 0) {
-            let totalCents = 0;
-            let hasAllPrices = true;
+            let publicTotalCents = 0;
+            let publicTotalKnown = true;
+            let contributionTotalCents = 0;
+            let contributionTotalKnown = true;
+            let amountDueTotalCents = 0;
+            let amountDueTotalKnown = true;
             for (const product of allProducts) {
                 const price = String(product.public_price ?? '').trim();
                 const quantity = Number.parseInt(product.quantity, 10);
                 const numericPrice = price === '' ? Number.NaN : Number(price);
                 if (!Number.isFinite(numericPrice) || !Number.isInteger(quantity) || quantity < 1) {
-                    hasAllPrices = false;
-                    break;
+                    publicTotalKnown = false;
+                    amountDueTotalKnown = false;
+                } else {
+                    const linePublicCents = Math.round(numericPrice * 100) * quantity;
+                    publicTotalCents += linePublicCents;
+                    if (isAnonymous) amountDueTotalCents += linePublicCents;
                 }
-                totalCents += Math.round(numericPrice * 100) * quantity;
+
+                if (isAnonymous) continue;
+                const quote = product.tariff_quote;
+                const quoteIsCalculated = quote?.status === 'calculated'
+                    && quote.amount_cents !== null
+                    && Number.isInteger(Number(quote.amount_cents))
+                    && quote.amount_due_cents !== null
+                    && Number.isInteger(Number(quote.amount_due_cents))
+                    && Number.isInteger(quantity) && quantity > 0;
+                if (!quoteIsCalculated) {
+                    if (!isAnonymous) {
+                        contributionTotalKnown = false;
+                        amountDueTotalKnown = false;
+                    }
+                    continue;
+                }
+                const contributionTotalForLineCents = Number(quote.amount_cents) * quantity;
+                amountDueTotalCents += Number(quote.amount_due_cents) * quantity;
+                if (quote.source === 'apb_active_copay' || quote.source === 'apb_wigw_copay') {
+                    contributionTotalCents += contributionTotalForLineCents;
+                }
             }
-            const priceTotal = document.createElement('span');
-            priceTotal.className = 'dispense-price-total dispense-price-total--card';
-            const amount = hasAllPrices ? formatPublicPrice((totalCents / 100).toFixed(2)) : '—';
-            priceTotal.textContent = String(t.publicPriceTotal || 'Totaal PP: {amount}').replace('{amount}', amount);
-            publicPriceTotalCard?.append(priceTotal);
+            const makeTotalLine = (label, cents, known) => {
+                const total = document.createElement('span');
+                total.className = 'dispense-price-total dispense-price-total--card';
+                const amount = known ? formatPublicPrice((cents / 100).toFixed(2)) : '—';
+                total.textContent = String(label).replace('{amount}', amount || '—');
+                return total;
+            };
+            publicPriceTotalCard?.append(
+                makeTotalLine(t.publicPriceTotal, publicTotalCents, publicTotalKnown),
+                makeTotalLine(t.patientContributionTotal, contributionTotalCents, contributionTotalKnown),
+                makeTotalLine(t.amountDueTotal, amountDueTotalCents, amountDueTotalKnown),
+            );
         }
         activePartyLabel.append(identityGroup, actionsGroup);
     }
@@ -2779,7 +2818,9 @@
                         && product.tariff_quote.amount_cents !== null
                         && Number.isInteger(Number(product.tariff_quote.amount_cents))) {
                         const lineQuantity = Math.max(1, Number.parseInt(product.quantity, 10) || 1);
-                        const amount = (Number(product.tariff_quote.amount_cents) * lineQuantity / 100).toFixed(2);
+                        const quotedUnitCents = product.tariff_quote.source === 'public_price'
+                            ? product.tariff_quote.amount_due_cents : product.tariff_quote.amount_cents;
+                        const amount = (Number(quotedUnitCents) * lineQuantity / 100).toFixed(2);
                         tariffLabel.textContent = String(product.tariff_quote.label || 'Indicatieve te betalen bijdrage: {amount}')
                             .replace('{amount}', formatPublicPrice(amount));
                     } else {
@@ -3753,47 +3794,49 @@
         await addProduct(product, quantity, scanData);
     }
 
-    async function confirmDuplicateProduct(data, hardBlock = false) {
+    async function confirmDuplicateScan(data) {
         const duplicateModal = document.querySelector('[data-duplicate-scan-modal]');
-        if (!duplicateModal || !window.bootstrap?.Modal) return false;
+        if (!duplicateModal || !window.bootstrap?.Modal) return;
         const message = duplicateModal.querySelector('[data-duplicate-scan-message]');
-        const continueButton = duplicateModal.querySelector('[data-duplicate-scan-continue]');
         const productName = String(data.product_name || '');
-        const messages = [];
-        if (data.duplicate_in_session) {
-            messages.push((duplicateModal.dataset.sessionTemplate || '').replace('{product}', productName));
-        }
-        if (data.duplicate_in_history) {
-            messages.push((duplicateModal.dataset.historyTemplate || '').replace('{product}', productName));
-        }
-        if (hardBlock) messages.push(duplicateModal.dataset.scanTemplate || '');
-        if (message) message.textContent = messages.filter(Boolean).join('\n');
-        if (continueButton) {
-            continueButton.classList.toggle('d-none', hardBlock);
-            continueButton.disabled = hardBlock;
-        }
+        if (message) message.textContent = (duplicateModal.dataset.scanTemplate || '').replace('{product}', productName);
         const modalInstance = bootstrap.Modal.getOrCreateInstance(duplicateModal);
-        return new Promise((resolve) => {
-            let settled = false;
-            const finish = (value) => {
-                if (settled) return;
-                settled = true;
-                duplicateModal.removeEventListener('hidden.bs.modal', onHidden);
-                continueButton?.removeEventListener('click', onContinue);
-                resolve(value);
-            };
-            const onHidden = () => finish(false);
-            const onContinue = () => {
-                finish(true);
-                modalInstance.hide();
-            };
-            duplicateModal.addEventListener('hidden.bs.modal', onHidden, { once: true });
-            if (!hardBlock) continueButton?.addEventListener('click', onContinue, { once: true });
-            modalInstance.show();
-        });
+        modalInstance.show();
     }
 
-    async function addProduct(product, quantity = 1, scanData = null, allowDuplicateProduct = false) {
+    async function showPriorProductHistory(productName, rows) {
+        const historyModal = document.querySelector('[data-prior-product-history-modal]');
+        if (!historyModal || !window.bootstrap?.Modal || !Array.isArray(rows) || rows.length === 0) return;
+        const productLabel = historyModal.querySelector('[data-prior-product-history-product]');
+        const content = historyModal.querySelector('[data-prior-product-history-content]');
+        if (!productLabel || !content) return;
+        productLabel.textContent = productName;
+        const table = document.createElement('table');
+        table.className = 'table table-sm table-striped align-middle mb-0';
+        const headers = [historyModal.dataset.dateLabel || '', historyModal.dataset.prescriptionLabel || '', historyModal.dataset.prescriberLabel || ''];
+        const header = table.createTHead().insertRow();
+        headers.forEach((label) => {
+            const cell = document.createElement('th');
+            cell.scope = 'col';
+            cell.textContent = label;
+            header.append(cell);
+        });
+        const body = table.createTBody();
+        rows.forEach((row) => {
+            const line = body.insertRow();
+            const dateCell = line.insertCell();
+            dateCell.textContent = String(row.completed_at_display || row.completed_at || '');
+            const prescriptionCell = line.insertCell();
+            prescriptionCell.textContent = row.prescription_number === null || row.prescription_number === undefined
+                ? '—' : `#${row.prescription_number}`;
+            const prescriberCell = line.insertCell();
+            prescriberCell.textContent = String(row.prescriber_name || historyModal.dataset.noPrescriberLabel || '');
+        });
+        content.replaceChildren(table);
+        bootstrap.Modal.getOrCreateInstance(historyModal).show();
+    }
+
+    async function addProduct(product, quantity = 1, scanData = null) {
         await sessionReady;
         if (!activePartyId) {
             showSessionError();
@@ -3846,7 +3889,6 @@
                 amp_code: product.amp_code,
                 ampp_code: product.ampp_code,
                 quantity: lineQuantity,
-                allow_duplicate_product: allowDuplicateProduct,
                 gs1_scan: scanData ? {
                     gtin: scanData.gtin,
                     lot_number: scanData.lot_number,
@@ -3870,16 +3912,16 @@
                 hideSuggestions();
             }
             renderBasket();
+            await showPriorProductHistory(
+                String((language === 'fr' ? product.prescription_name_fr : product.prescription_name_nl)
+                    || product.prescription_name_nl || product.prescription_name_fr || product.official_name || product.cnk || ''),
+                data.prior_product_history
+            );
         } catch (error) {
             basket.delete(pendingId);
             renderBasket();
             if (error?.data?.error === 'duplicate_scan') {
-                await confirmDuplicateProduct(error.data, true);
-                return;
-            }
-            if (error?.data?.error === 'duplicate_product') {
-                const proceed = await confirmDuplicateProduct(error.data);
-                if (proceed) void addProduct(product, quantity, scanData, true);
+                await confirmDuplicateScan(error.data);
                 return;
             }
             const reason = String(error?.data?.error || '').trim();
