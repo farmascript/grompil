@@ -1,7 +1,7 @@
 /**
  *
  * @date_cre: Sun 2026-10-18 20:35:46
- * @date_mut: Sun 2026-11-29 21:47:00
+ * @date_mut: Wed 2026-12-24 18:00:00
  *
  * @credit_software: Lieven Maus
  * @credit_code: chatGPT, codex
@@ -379,6 +379,16 @@ document.querySelectorAll('[data-address-fields]').forEach((group) => {
             if (manualConfirm.checked) setStatus('');
         });
     }
+
+    group.closest('.modal')?.addEventListener('hide.bs.modal', () => {
+        for (const [input, list] of lists) {
+            cancelSearch(input);
+            list.replaceChildren();
+            input.setAttribute('aria-expanded', 'false');
+            input.removeAttribute('aria-activedescendant');
+        }
+        setStatus('');
+    });
 
     const form = group.closest('form');
     let checkingAddressBeforeSubmit = false;

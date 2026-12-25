@@ -39,13 +39,17 @@ gevoelige bron- of transactiereferentie.
 
 ## eID Viewer-import in de patiëntinvoer
 
-De patiëntinvoer in het afleverscherm kan een XML- of `.eid`-exportbestand van
-de Belgische eID Viewer lokaal in de browser lezen. De importer vult de
-bestaande naam-, geboortedatum-, adres- en INSZ-velden vooraf in. De gebruiker
-controleert de gegevens en bewaart ze met de gewone patiëntknop. Alleen de
-ingevulde velden gaan bij die opslag naar gromPil. Het ruwe exportbestand,
-nationaliteit, geslacht, geboorteplaats, foto en certificaten worden niet
-opgeslagen.
+De eID-knop staat direct naast het patiëntzoekveld in het afleverscherm. De
+patiëntinvoer kan een XML- of `.eid`-exportbestand van de Belgische eID Viewer
+lokaal in de browser lezen. Voor de duplicaatcontrole stuurt de browser alleen
+het INSZ naar gromPil over de bestaande beveiligde sessie. De server valideert
+het nummer, berekent de bestaande companygebonden keyed fingerprint en geeft
+alleen terug of er een patiënt bestaat plus de benodigde interne updatecontext.
+Bij een bestaande patiënt vraagt de software of de bestaande patiëntgegevens
+bijgewerkt mogen worden. De importer vult de naam-, geboortedatum-, adres- en
+INSZ-velden vooraf in. De gebruiker controleert de gegevens en bewaart ze met
+de gewone patiëntknop. Het ruwe exportbestand, nationaliteit, geslacht,
+geboorteplaats, foto en certificaten worden niet opgeslagen.
 
 Het INSZ wordt door de bestaande patiëntopslag gevalideerd, versleuteld
 bewaard in `dt_customer_identifiers` en alleen als keyed fingerprint gebruikt
@@ -55,9 +59,13 @@ identiteitscontrole of eHealth-autorisatie. Rechtstreeks uitlezen van de
 kaartlezer vanuit de browser is nog niet aangesloten.
 
 Bij het opslaan blijven de bestaande adresvalidatie en adresopzoeking van de
-patiëntinvoer van toepassing. Als de gebruiker het geïmporteerde adres
-valideert, kunnen de adresvelden ook naar de bestaande officiële adresdienst
-worden gestuurd. De ruwe eID-export zelf wordt daarbij niet verstuurd.
+patiëntinvoer van toepassing. Het importeren opent niet automatisch
+adreszoekresultaten. Bij opslaan wordt zo nodig een officiële adresmatch
+voorgesteld. Adresvelden kunnen daarvoor naar de bestaande officiële
+adresdienst worden gestuurd. De ruwe eID-export zelf wordt daarbij niet
+verstuurd. Als de patiëntinvoer zonder opslaan wordt gesloten, worden
+eventuele adresresultaten gewist en worden niet-opgeslagen formulierwaarden
+teruggezet.
 
 ## Scheiding voor wijzigingen
 

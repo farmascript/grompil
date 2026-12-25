@@ -11,7 +11,9 @@
     <input id=field-576280 type="hidden" name="country_code" value="@patient_country_value@">
     <div class="col-12" data-eid-viewer-import
          data-loaded="@patient_eid_import_loaded@" data-invalid="@patient_eid_import_invalid@"
-         data-error="@patient_eid_import_error@" data-overwrite="@patient_eid_import_overwrite@">
+         data-error="@patient_eid_import_error@" data-overwrite="@patient_eid_import_overwrite@"
+         data-existing="@patient_eid_existing_confirm@" data-invalid-number="@patient_national_register_number_invalid@"
+         data-help="@patient_eid_import_help@">
         <div class="d-flex flex-wrap align-items-center gap-2">
             <button class="btn btn-outline-primary" type="button" data-eid-import-trigger>@patient_eid_import_button@</button>
             <input class="d-none" type="file" accept=".eid,.xml,application/xml,text/xml" data-eid-import-file>
@@ -27,7 +29,7 @@
         <div class="col-md-6"><label class="form-label" for="patient-dod">@patient_death_date@</label><input class="form-control" id="patient-dod" name="date_of_death" type="date" max="@patient_date_max@" value="@patient_death_date_value@"></div>
     </div>
     <div class="row g-3 customer-address-editor">
-        <div class="col-12"><hr class="my-0"></div>
+        <div class="col-12"><hr class="my-0"><h3 class="fs-6 mt-2 mb-0">@patient_address_section_title@</h3><p class="form-text mb-0">@patient_address_section_help@</p></div>
         @_patient_address_fields_html@
         <div class="col-md-6"><label class="form-label" for="patient-address-type">@account_address_type@</label><select class="form-select" id="patient-address-type" name="address_type_key">@_customer_address_type_options_html@</select></div>
         <div class="col-md-6"><label class="form-label" for="patient-address-label">@account_address_label@</label><input class="form-control" id="patient-address-label" name="address_label" maxlength="160" value="@patient_address_label_value@"></div>

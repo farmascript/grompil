@@ -38,6 +38,42 @@ $canManageCompanyProducts = grompil_can_access_module('company-products.php', $c
 $canManageCompanyStock = has_company_permission('company.settings.manage', $company, $currentUser)
     || has_company_permission('company.products.manage', $company, $currentUser)
     || has_permission('company.products.manage', $currentUser);
+$patientIdentifierLookupRequested = (string) ($_POST['patient_identifier_lookup_api'] ?? '') === '1';
+if ($patientIdentifierLookupRequested) {
+    verify_csrf();
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store, private');
+    $numberData = grompil_parse_national_register_number(
+        trim((string) ($_POST['national_register_number'] ?? ''))
+    );
+    if ($numberData === null) {
+        http_response_code(422);
+        echo json_encode(['error' => 'invalid_identifier']);
+        exit;
+    }
+    try {
+        $existingCustomer = grompil_customer_find_by_national_register_number(
+            $companyId,
+            $numberData['number']
+        );
+    } catch (Throwable $error) {
+        error_log('Patient identifier lookup failed: ' . $error->getMessage());
+        http_response_code(503);
+        echo json_encode(['error' => 'identifier_lookup_unavailable']);
+        exit;
+    }
+    echo json_encode($existingCustomer === null ? ['found' => false] : [
+        'found' => true,
+        'customer_code' => (string) $existingCustomer['customer_code'],
+        'date_of_death' => (string) ($existingCustomer['date_of_death'] ?? ''),
+        'location_id' => (int) ($existingCustomer['location_id'] ?? 0),
+        'address_type_key' => (string) ($existingCustomer['address_type_key'] ?? 'residential'),
+        'address_label' => (string) ($existingCustomer['address_label'] ?? ''),
+        'address_sort_order' => (int) ($existingCustomer['address_sort_order'] ?? 0),
+        'location_is_primary' => ($existingCustomer['is_primary'] ?? 'f') === 't',
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
 $contactManagerModalOpen = (string) ($_GET['contacts'] ?? '') === '1';
 $contactManagerStatus = (string) ($_GET['contact_status'] ?? '');
 $contactAction = (string) ($_POST['contact_action'] ?? '');
@@ -61,7 +97,9 @@ $companyIdentity = pg_fetch_assoc($companyIdentityResult) ?: [
 ];
 $isPharmacyCompany = $companyIdentity['company_classification_key'] === 'pharmacy';
 $customerText = static function (string $key) use ($isPharmacyCompany): string {
-    if (!$isPharmacyCompany && str_starts_with($key, 'patient_')) {
+    $sharedPatientKeys = ['patient_address_section_title', 'patient_address_section_help'];
+    if (!$isPharmacyCompany && str_starts_with($key, 'patient_')
+        && !str_starts_with($key, 'patient_eid_') && !in_array($key, $sharedPatientKeys, true)) {
         $key = 'customer_' . substr($key, strlen('patient_'));
     }
     return fn_t($key);
@@ -988,6 +1026,9 @@ $patientModalForm = fn_moduleTemplateRender('dispensing', 'dispensing_patient_fo
     'patient_eid_import_invalid' => e($customerText('patient_eid_import_invalid')),
     'patient_eid_import_error' => e($customerText('patient_eid_import_error')),
     'patient_eid_import_overwrite' => e($customerText('patient_eid_import_overwrite')),
+    'patient_eid_existing_confirm' => e($customerText('patient_eid_existing_confirm')),
+    'patient_address_section_title' => e($customerText('patient_address_section_title')),
+    'patient_address_section_help' => e($customerText('patient_address_section_help')),
     'patient_birth_date' => $customerText('patient_birth_date'),
     'patient_death_date' => $customerText('patient_death_date'),
     'patient_country_value' => (string) ($patientFormValues['country_code'] ?? 'BE'),
@@ -1279,6 +1320,8 @@ $addPatientButtonHtml = fn_moduleTemplateRender('dispensing', 'dispensing_add_pa
 ]);
 $patientPanelHtml = fn_moduleTemplateRender('dispensing', 'dispensing_patient_panel.html', [
         'dispense_patient_search' => $dispenseCustomerText('dispense_patient_search'),
+        'patient_eid_short' => e($customerText('patient_eid_short')),
+        'patient_eid_open_title' => e($customerText('patient_eid_open_title')),
         'dispense_patient_add' => e($patientAddLabel),
         'dispense_patient_add_url' => e($patientAddUrl),
         'dispense_caregiver_manage_url' => e($caregiverManageUrl),

@@ -179,6 +179,46 @@ function grompil_customer_national_register_number_get(int $companyId, string $c
 }
 
 /**
+ * Find an active company customer by a validated National Register number.
+ *
+ * @param int $companyId The owning company ID.
+ * @param string $number The normalized National Register number.
+ * @return ?array<string, mixed> Minimal customer update context, or null when absent.
+ */
+function grompil_customer_find_by_national_register_number(int $companyId, string $number): ?array
+{
+    if (!grompil_customer_identifier_table_available()) {
+        throw new GrompilCustomerIdentifierException('The customer identifier table is unavailable.');
+    }
+    $fingerprint = grompil_customer_identifier_fingerprint($number);
+    $result = db_query_params(
+        'customers.identifier_national_register_find',
+        "SELECT customer.customer_code, customer.date_of_death::text AS date_of_death,
+                location.id AS location_id, location.address_type_key,
+                location.label AS address_label, location.sort_order AS address_sort_order,
+                location.is_primary
+         FROM dt_customer_identifiers identifier
+         JOIN bt_customers customer
+           ON customer.company_id=identifier.company_id
+          AND customer.customer_code=identifier.customer_code
+          AND customer.is_active
+         LEFT JOIN LATERAL (
+            SELECT id, address_type_key, label, sort_order, is_primary
+            FROM dt_customer_locations
+            WHERE company_id=customer.company_id AND customer_code=customer.customer_code AND is_active
+            ORDER BY is_primary DESC, sort_order, id
+            LIMIT 1
+         ) location ON TRUE
+         WHERE identifier.company_id=$1 AND identifier.identifier_type_key='national_register'
+           AND identifier.lookup_hash=$2 AND identifier.is_active
+         LIMIT 1",
+        [$companyId, $fingerprint]
+    );
+    $customer = pg_fetch_assoc($result);
+    return $customer ?: null;
+}
+
+/**
  * Save or clear a customer's Belgian National Register number.
  *
  * @param int $companyId The owning company ID.
