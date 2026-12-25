@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "gromPil eID bridge",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Lokale koppeling tussen gromPil en de Belgische eID-middleware.",
   "permissions": ["nativeMessaging"],
   "host_permissions": [

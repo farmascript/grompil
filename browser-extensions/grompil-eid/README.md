@@ -8,7 +8,7 @@ De lokale bridge bewaart geen kaartgegevens. Om een bestaande patiënt te herken
 
 1. Open `vivaldi://extensions` of `chrome://extensions` en schakel ontwikkelaarsmodus in.
 2. Kies **Uitgepakte extensie laden** en selecteer deze map `browser-extensions/grompil-eid`.
-3. Kopieer de getoonde extensie-ID.
+3. Kopieer de extensie-ID van de tegel **gromPil eID bridge**. Gebruik niet de ID van een andere gromPil-extensie.
 4. Open PowerShell in deze map en voer uit:
 
    ```powershell
