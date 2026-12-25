@@ -59,14 +59,27 @@ The patient editor and dispensing patient header show these two dates.
 Run `migrations/20261225_112823_customer_eid_metadata.sql` once on databases
 created before these columns were added to `schema.sql`.
 
-## Loading data from eID Viewer
+## eID test and target workflow
 
-In the patient editor, staff can choose an `.eid`/XML export or drag the eID
-Viewer's photo area into the outlined import area. The browser reads the XML
-locally and fills the existing patient form. The raw export is not uploaded or
-stored. Only the same patient details used for the existing INSZ duplicate
-check are sent to the application. Staff still review the fields and save
-through the normal patient form.
+The current test workflow accepts an `.eid`/XML export or a drag from the eID
+Viewer's photo area. The browser reads the XML locally and fills the existing
+patient form. The raw export is not uploaded or stored. Only the patient
+details used for the existing INSZ duplicate check are sent to the application.
+Staff still review the fields and save through the normal patient form.
+
+This is a test path, not the intended day-to-day workflow. The target is for
+the active patient workflow in gromPil to detect card insertion and read the
+identity data automatically, without starting eID Viewer or asking the user to
+export, drag, or select a file. Browsers do not provide the web application
+direct access to smart-card insertion events. This requires a local eID agent
+on the workstation, using the supported Belgian eID Middleware API to monitor
+the card reader and return parsed data to the active gromPil page. The agent
+must be limited to the intended gromPil origin and the card should only be read
+in the active patient workflow.
+
+The existing QZ Tray integration is for printing and is not an eID reader
+bridge. The Belgian eID Middleware repository provides an SDK/API for custom
+applications, which is the appropriate basis to evaluate for the local agent.
 
 The eID Viewer's drag-and-drop XML is not a cryptographic proof of identity.
 It is a convenient way to transfer the Viewer data into the form, so staff
