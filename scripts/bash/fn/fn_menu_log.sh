@@ -1,7 +1,7 @@
 #
 # @file:          fn_menu_log.sh
 # @author:        lm
-# @Last-modified: Tue 2026-12-22 07:58:53
+# @Last-modified: Fri 2026-12-25 15:54:30
 #
 
 fn_menu_log() {
@@ -19,20 +19,20 @@ fn_menu_log() {
         printf '\n%s\n' "$(t menuTitle)"
 		printf '%s\n\n' "$(fn_menu_show "menu_log")"
 
-        if [[ "$logFound" == true ]]; then
-            printf -v message '%s: %s %s\n\n%s' "$errorLogFile" "$logGrootte" "$(t logSizeUnit)" "$(t log)"
-			fn_showMessage "$message"
-        else
-            printf -v message '%s: %s' "$(t logFileNotFound)" "$errorLogFile"
-			fn_showMessage "$message"
-
-        fi
-        printf '\n\n%s. %s' "$(t back_k)" "$(t back)"
-        printf '\n%s. %s\n\n' "$(t quit_k)" "$(t quit)"
-        printf '%s: ' "$(t choose)"
-
-        fn_readChoice choice || return 0
-        [[ -n "$choice" ]] || continue
+        #    printf -v message '%s: %s %s\n\n%s' "$errorLogFile" "$logGrootte" "$(t logSizeUnit)" "$(t log)"
+		#	fn_showMessage "$message"
+        #if [[ "$logFound" == true ]]; then
+        #else
+        #    printf -v message '%s: %s' "$(t logFileNotFound)" "$errorLogFile"
+		#	fn_showMessage "$message"
+#
+        #fi
+        #printf '\n\n%s. %s' "$(t back_k)" "$(t back)"
+        #printf '\n%s. %s\n\n' "$(t quit_k)" "$(t quit)"
+        #printf '%s: ' "$(t choose)"
+#
+        #fn_readChoice choice || return 0
+        #[[ -n "$choice" ]] || continue
 
         case "$choice" in
             "${l[back_k]}")
