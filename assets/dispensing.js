@@ -666,6 +666,7 @@
     const publicPriceTotalTemplate = document.querySelector('[data-public-price-total-template]');
     const patientContributionTotalTemplate = document.querySelector('[data-patient-contribution-total-template]');
     const amountDueTotalTemplate = document.querySelector('[data-amount-due-total-template]');
+    const tariffTotalsIncompleteTemplate = document.querySelector('[data-tariff-totals-incomplete-template]');
     const publicPriceTotalCard = document.querySelector('[data-dispense-total-card]');
     const sessionReferenceLabel = document.querySelector('[data-session-reference]');
     const copySessionButton = document.querySelector('[data-copy-session]');
@@ -1137,6 +1138,7 @@
         publicPriceTotal: publicPriceTotalTemplate?.textContent || 'Tot. PP: {amount}',
         patientContributionTotal: patientContributionTotalTemplate?.textContent || 'Tot. MP: {amount}',
         amountDueTotal: amountDueTotalTemplate?.textContent || 'Te betalen: {amount}',
+        tariffTotalsIncomplete: tariffTotalsIncompleteTemplate?.textContent || 'Tarificatie onvolledig voor {count} lijn(en)',
         tariffDiagnosticFormulaFull: tariffDiagnosticModal?.dataset.formulaFull || '',
         tariffDiagnosticFormulaReimbursed: tariffDiagnosticModal?.dataset.formulaReimbursed || '',
         caregiverKeepForDispensing: page.dataset.textCaregiverKeepForDispensing,
@@ -2134,6 +2136,7 @@
             let contributionTotalKnown = true;
             let amountDueTotalCents = 0;
             let amountDueTotalKnown = true;
+            let incompleteTariffLineCount = 0;
             for (const product of allProducts) {
                 const price = String(product.public_price ?? '').trim();
                 const quantity = Number.parseInt(product.quantity, 10);
@@ -2156,6 +2159,7 @@
                     && Number.isInteger(Number(quote.amount_due_cents))
                     && Number.isInteger(quantity) && quantity > 0;
                 if (!quoteIsCalculated) {
+                    incompleteTariffLineCount += 1;
                     if (!isAnonymous) {
                         contributionTotalKnown = false;
                         amountDueTotalKnown = false;
@@ -2180,6 +2184,13 @@
                 makeTotalLine(t.patientContributionTotal, contributionTotalCents, contributionTotalKnown),
                 makeTotalLine(t.amountDueTotal, amountDueTotalCents, amountDueTotalKnown),
             );
+            if (incompleteTariffLineCount > 0) {
+                const incompleteNote = document.createElement('span');
+                incompleteNote.className = 'dispense-price-total dispense-price-total--card text-danger small';
+                incompleteNote.textContent = String(t.tariffTotalsIncomplete)
+                    .replace('{count}', String(incompleteTariffLineCount));
+                publicPriceTotalCard?.append(incompleteNote);
+            }
         }
         activePartyLabel.append(identityGroup, actionsGroup);
     }

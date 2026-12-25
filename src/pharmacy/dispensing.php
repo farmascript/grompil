@@ -1697,6 +1697,7 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     'dispense_public_price_total' => fn_t('dispense_public_price_total'),
     'dispense_patient_contribution_total' => fn_t('dispense_patient_contribution_total'),
     'dispense_amount_due_total' => fn_t('dispense_amount_due_total'),
+    'dispense_tariff_totals_incomplete' => fn_t('dispense_tariff_totals_incomplete'),
     'dispense_rg_column' => fn_t('dispense_rg_column'),
     'dispense_tariff_diagnostic_title' => fn_t('dispense_tariff_diagnostic_title'),
     'dispense_tariff_diagnostic_loading' => fn_t('dispense_tariff_diagnostic_loading'),

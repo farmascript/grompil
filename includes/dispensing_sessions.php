@@ -16,6 +16,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/company_products.php';
+require_once dirname(__DIR__) . '/src/pharmacy/tarification/TariffCalculationService.php';
 
 /** Archive GS1 package identifiers alongside the completed dispensing record. */
 function grompil_dispensing_archive_scan_records(int $companyId, int $historyId, string $sessionId): void
@@ -2033,6 +2034,58 @@ function grompil_dispensing_receipt_data(int $companyId, string $sessionId, stri
         ];
     }
     $lines = grompil_dispensing_session_lines($companyId, $sessionId, $walkinTitle);
+    $customerLines = [];
+    foreach ($lines as $line) {
+        $customerCode = strtoupper(trim((string) ($line['customer_code'] ?? '')));
+        if ($customerCode !== '') {
+            $customerLines[$customerCode][] = $line;
+        }
+    }
+    $tariffRepository = new \Grompil\Pharmacy\Tarification\TariffCalculationRepository();
+    $quotesByCustomer = [];
+    foreach ($customerLines as $customerCode => $groupLines) {
+        $tariffProducts = [];
+        foreach ($groupLines as $line) {
+            $tariffProducts[] = [
+                'cnk' => (string) ($line['cnk'] ?? ''),
+                'public_price' => $line['public_price'] ?? null,
+                'reimbursement_basis' => $line['reimbursement_basis'] ?? null,
+            ];
+        }
+        try {
+            $quotesByCustomer[$customerCode] = $tariffRepository->quotesForCustomer(
+                $companyId,
+                $customerCode,
+                $tariffProducts
+            );
+        } catch (Throwable $error) {
+            error_log('Dispensing receipt tariff quote unavailable: ' . get_class($error));
+            $quotesByCustomer[$customerCode] = [];
+        }
+    }
+    foreach ($lines as &$line) {
+        $customerCode = strtoupper(trim((string) ($line['customer_code'] ?? '')));
+        $cnk = (string) ($line['cnk'] ?? '');
+        if ($customerCode !== '') {
+            $line['tariff_quote'] = $quotesByCustomer[$customerCode][$cnk] ?? [
+                'status' => 'tariff_calculation_unavailable',
+                'amount_cents' => null,
+                'amount_due_cents' => null,
+                'source' => 'unresolved',
+            ];
+            continue;
+        }
+        $publicPriceCents = \Grompil\Pharmacy\Tarification\TariffCalculationService::decimalToCents(
+            $line['public_price'] ?? null
+        );
+        $line['tariff_quote'] = (new \Grompil\Pharmacy\Tarification\TariffCalculationService())->calculate(
+            'OXX',
+            $publicPriceCents,
+            null,
+            []
+        );
+    }
+    unset($line);
     foreach ($lines as $line) {
         $partyId = (int) $line['party_id'];
         if (!isset($groupsById[$partyId])) {
@@ -2298,6 +2351,7 @@ function grompil_dispensing_enrich_company_product_info(int $companyId, array $l
         $line['company_stock'] = (string) ($info['stock'] ?? '');
         $line['company_locations'] = (string) ($info['locations'] ?? '');
         $line['public_price'] = (string) ($info['public_price'] ?? '');
+        $line['reimbursement_basis'] = (string) ($info['reimbursement_basis'] ?? '');
         $line['code_wett'] = (string) ($info['code_wett'] ?? '');
         $line['atc_code'] = (string) ($sam['atc_code'] ?? '');
         $line['atc_class_path'] = (string) ($sam['atc_class_path'] ?? '');
