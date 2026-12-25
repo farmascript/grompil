@@ -1070,6 +1070,7 @@ $patientModalForm = fn_moduleTemplateRender('dispensing', 'dispensing_patient_fo
     'patient_eid_import_overwrite' => e($customerText('patient_eid_import_overwrite')),
     'patient_eid_existing_confirm' => e($customerText('patient_eid_existing_confirm')),
     'patient_eid_identical' => e($customerText('patient_eid_identical')),
+    'patient_eid_new_confirm' => e($customerText('patient_eid_new_confirm')),
     'patient_address_section_title' => e($customerText('patient_address_section_title')),
     'patient_address_section_help' => e($customerText('patient_address_section_help')),
     'patient_birth_date' => $customerText('patient_birth_date'),

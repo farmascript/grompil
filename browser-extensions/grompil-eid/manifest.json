@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "gromPil eID bridge",
+  "version": "0.1.0",
+  "description": "Lokale koppeling tussen gromPil en de Belgische eID-middleware.",
+  "permissions": ["nativeMessaging"],
+  "host_permissions": [
+    "https://grompil.com/*",
+    "https://www.grompil.com/*",
+    "https://test.grompil.com/*"
+  ],
+  "content_scripts": [{
+    "matches": [
+      "https://grompil.com/*",
+      "https://www.grompil.com/*",
+      "https://test.grompil.com/*"
+    ],
+    "js": ["content.js"],
+    "run_at": "document_start"
+  }],
+  "background": { "service_worker": "background.js" }
+}

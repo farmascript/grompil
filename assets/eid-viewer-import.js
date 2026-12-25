@@ -10,6 +10,11 @@
     const status = root.querySelector('[data-eid-import-status]');
     const dropZone = root.querySelector('[data-eid-dropzone]');
     const dropTarget = root.querySelector('[data-eid-import-drop-text]');
+    const cardTrigger = document.querySelector('[data-eid-card-trigger]');
+    const cardStatus = document.querySelector('[data-eid-card-status]');
+    let nativeWatchRequested = false;
+    let nativeReadInProgress = false;
+    let nativeWatchTimeout = null;
     const field = (selector) => modal?.querySelector(selector);
     const translations = {
         loaded: root.dataset.loaded || '',
@@ -20,6 +25,7 @@
         overwrite: root.dataset.overwrite || '',
         existing: root.dataset.existing || '',
         identical: root.dataset.identical || '',
+        newPatient: root.dataset.newPatient || '',
         invalidNumber: root.dataset.invalidNumber || '',
         help: root.dataset.help || '',
     };
@@ -80,10 +86,40 @@
     function setStatus(message, isError = false) {
         status.textContent = message;
         status.classList.toggle('text-danger', isError);
+        if (cardStatus) {
+            cardStatus.textContent = message;
+            cardStatus.classList.toggle('text-danger', isError);
+        }
     }
 
     async function importEidText(xmlText) {
         if (String(xmlText || '').length > 5 * 1024 * 1024) throw new Error('file_too_large');
+        return importEidData(window.GrompilEidViewerData.parse(xmlText), false);
+    }
+
+    async function importNativeCardData(data) {
+        if (!data || typeof data !== 'object') throw new Error('invalid_eid_export');
+        const normalized = {
+            firstNames: String(data.firstNames || '').trim(),
+            lastName: String(data.lastName || '').trim(),
+            nationalNumber: String(data.nationalNumber || '').replace(/\D/g, ''),
+            dateOfBirth: String(data.dateOfBirth || '').trim(),
+            eidValidUntil: String(data.eidValidUntil || '').trim(),
+            street: String(data.street || '').trim(),
+            houseNumber: String(data.houseNumber || '').trim(),
+            boxNumber: String(data.boxNumber || '').trim(),
+            postalCode: String(data.postalCode || '').trim(),
+            city: String(data.city || '').trim(),
+        };
+        if (!normalized.lastName || !normalized.firstNames || !normalized.nationalNumber) {
+            throw new Error('missing_identity');
+        }
+        if (!/^\d{11}$/.test(normalized.nationalNumber)) throw new Error('invalid_national_number');
+        await importEidData(normalized, true);
+    }
+
+    async function importEidData(data, fromNative) {
+        const modalWasOpen = Boolean(modal?.classList.contains('show'));
         setField(field('[data-eid-import-applied]'), '0', false);
         setField(field('[data-eid-valid-until]'), '', false);
         const inputs = [
@@ -93,28 +129,27 @@
             field('[data-address-role="box"]'), field('[data-address-role="postal"]'),
             field('[data-address-role="city"]'),
         ].filter(Boolean);
-        if (inputs.some((input) => input.value.trim() !== '')
-            && !window.confirm(translations.overwrite)) {
-            return false;
-        }
-        const data = window.GrompilEidViewerData.parse(xmlText);
-        if (data.nationalNumber) {
-            const match = await lookupExistingPatient(data.nationalNumber, data);
-            if (match.found) {
-                if (!window.confirm(match.identical ? translations.identical : translations.existing)) {
-                    return false;
-                }
-                setField(field('input[name="action"]'), 'update_patient');
-                setField(field('input[name="customer_code"]'), match.customer_code);
-                setField(field('input[name="close_after_save"]'), '1');
-                setField(field('input[name="location_id"]'), match.location_id || '');
-                setField(field('input[name="date_of_death"]'), match.date_of_death || '');
-                setField(field('[name="address_type_key"]'), match.address_type_key || 'residential');
-                setField(field('input[name="address_label"]'), match.address_label || '');
-                setField(field('input[name="address_sort_order"]'), match.address_sort_order || '');
-                const primary = field('input[name="location_is_primary"]');
-                if (primary) primary.checked = Boolean(match.location_is_primary);
+        if (modalWasOpen && inputs.some((input) => input.value.trim() !== '')
+            && !window.confirm(translations.overwrite)) return false;
+        const match = data.nationalNumber ? await lookupExistingPatient(data.nationalNumber, data) : { found: false };
+        if (match.found) {
+            if (!window.confirm(match.identical ? translations.identical : translations.existing)) {
+                if (!modalWasOpen) requestNativeWatch(false);
+                return false;
             }
+            setField(field('input[name="action"]'), 'update_patient');
+            setField(field('input[name="customer_code"]'), match.customer_code);
+            setField(field('input[name="close_after_save"]'), '1');
+            setField(field('input[name="location_id"]'), match.location_id || '');
+            setField(field('input[name="date_of_death"]'), match.date_of_death || '');
+            setField(field('[name="address_type_key"]'), match.address_type_key || 'residential');
+            setField(field('input[name="address_label"]'), match.address_label || '');
+            setField(field('input[name="address_sort_order"]'), match.address_sort_order || '');
+            const primary = field('input[name="location_is_primary"]');
+            if (primary) primary.checked = Boolean(match.location_is_primary);
+        } else if (!modalWasOpen && !window.confirm(translations.newPatient)) {
+            requestNativeWatch(false);
+            return false;
         }
         setField(field('#patient-first-name'), data.firstNames);
         setField(field('#patient-last-name'), data.lastName);
@@ -135,18 +170,22 @@
         clearField('[data-address-coordinate="wgs84_longitude"]');
         const manualAddress = field('[data-address-manual-confirm]');
         if (manualAddress) manualAddress.checked = false;
-        setStatus(translations.loaded);
+        if (!modalWasOpen && modal && window.bootstrap?.Modal) {
+            window.bootstrap.Modal.getOrCreateInstance(modal).show();
+        }
+        setStatus(fromNative ? (root.dataset.nativeLoaded || translations.loaded) : translations.loaded);
         return true;
     }
 
     function showImportError(error, fromDrop = false) {
-        if (error?.message === 'invalid_identifier') status.textContent = translations.invalidNumber;
+        let message = translations.error;
+        if (error?.message === 'invalid_identifier') message = translations.invalidNumber;
         else if (error?.message?.startsWith('identifier_') || error?.message?.startsWith('lookup_')) {
-            status.textContent = `${translations.lookupError} (${error.message})`;
+            message = `${translations.lookupError} (${error.message})`;
         } else if (['invalid_xml', 'invalid_eid_export', 'missing_identity'].includes(error?.message)) {
-            status.textContent = fromDrop ? translations.dropInvalid : translations.invalid;
-        } else status.textContent = translations.error;
-        status.classList.add('text-danger');
+            message = fromDrop ? translations.dropInvalid : translations.invalid;
+        }
+        setStatus(message, true);
     }
 
     async function importFile(file) {
@@ -185,7 +224,46 @@
         void processDropText(payload);
     }
 
+    function requestNativeWatch(start) {
+        nativeWatchRequested = start;
+        if (nativeWatchTimeout) window.clearTimeout(nativeWatchTimeout);
+        window.postMessage({
+            __grompilEid: true,
+            type: 'WATCH',
+            active: start,
+        }, location.origin);
+        if (start) {
+            setStatus(root.dataset.nativeWaiting || translations.help);
+            nativeWatchTimeout = window.setTimeout(() => {
+                if (nativeWatchRequested) setStatus(root.dataset.nativeUnavailable || translations.help, true);
+            }, 1800);
+        }
+    }
+
+    window.addEventListener('message', async (event) => {
+        if (event.source !== window || event.data?.__grompilEid !== true) return;
+        if (event.data.type === 'CARD_DATA') {
+            if (nativeReadInProgress) return;
+            nativeReadInProgress = true;
+            try {
+                await importNativeCardData(event.data.data);
+            } catch (error) {
+                showImportError(error);
+            } finally {
+                nativeReadInProgress = false;
+            }
+        } else if (event.data.type === 'BRIDGE_ERROR') {
+            setStatus(root.dataset.nativeUnavailable || translations.help, true);
+        } else if (event.data.type === 'WATCH_ACK' && event.data.error) {
+            setStatus(root.dataset.nativeUnavailable || translations.help, true);
+        } else if (event.data.type === 'WATCH_ACK' && event.data.ok) {
+            if (nativeWatchTimeout) window.clearTimeout(nativeWatchTimeout);
+            if (nativeWatchRequested) setStatus(root.dataset.nativeWaiting || translations.help);
+        }
+    });
+
     trigger?.addEventListener('click', () => fileInput?.click());
+    cardTrigger?.addEventListener('click', () => requestNativeWatch(true));
     fileInput?.addEventListener('change', async () => {
         const file = fileInput.files?.[0];
         if (!file) return;
@@ -236,11 +314,19 @@
     });
 
     modal?.addEventListener('hidden.bs.modal', () => {
+        requestNativeWatch(false);
+        if (nativeWatchTimeout) window.clearTimeout(nativeWatchTimeout);
         root.closest('form')?.reset();
         setField(field('[data-eid-import-applied]'), '0', false);
         setField(field('[data-eid-valid-until]'), '', false);
         status.textContent = translations.help;
         status.classList.remove('text-danger');
+        if (cardStatus) {
+            cardStatus.textContent = '';
+            cardStatus.classList.remove('text-danger');
+        }
         dropZone?.classList.remove('is-dragover');
     });
+    modal?.addEventListener('shown.bs.modal', () => requestNativeWatch(true));
+    if (modal?.classList.contains('show') || cardTrigger) requestNativeWatch(true);
 })();
