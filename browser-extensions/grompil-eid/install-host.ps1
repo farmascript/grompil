@@ -39,4 +39,4 @@ foreach ($registryPath in $registryPaths) {
     Set-Item -Path $registryPath -Value $manifest
 }
 Write-Host 'De lokale eID-host is geïnstalleerd voor Chrome, Edge en Vivaldi.'
-Write-Host 'Herstart de browser volledig en open de patiëntmodal op gromPil.'
+Write-Host 'Herstart de browser volledig en open het afleverscherm op gromPil. De host wacht daar op een eID-kaart.'

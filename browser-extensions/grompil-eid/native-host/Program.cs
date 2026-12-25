@@ -198,6 +198,7 @@ internal static class Program
         private const uint CkaClass = 0;
         private const uint CkaLabel = 3;
         private const uint CkaValue = 0x11;
+        private const uint CkrDeviceError = 0x30;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct Attribute
@@ -207,12 +208,24 @@ internal static class Program
             public uint Length;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct SlotInfo
+        {
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 64)] public byte[] SlotDescription;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 32)] public byte[] ManufacturerId;
+            public uint Flags;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 2)] public byte[] HardwareVersion;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 2)] public byte[] FirmwareVersion;
+        }
+
         [DllImport(Module, CallingConvention = CallingConvention.Cdecl, EntryPoint = "C_Initialize")]
         private static extern uint CInitialize(IntPtr args);
         [DllImport(Module, CallingConvention = CallingConvention.Cdecl, EntryPoint = "C_Finalize")]
         private static extern uint CFinalize(IntPtr reserved);
         [DllImport(Module, CallingConvention = CallingConvention.Cdecl, EntryPoint = "C_GetSlotList")]
         private static extern uint CGetSlotList(byte tokenPresent, [Out] uint[] slots, ref uint count);
+        [DllImport(Module, CallingConvention = CallingConvention.Cdecl, EntryPoint = "C_GetSlotInfo")]
+        private static extern uint CGetSlotInfo(uint slot, out SlotInfo info);
         [DllImport(Module, CallingConvention = CallingConvention.Cdecl, EntryPoint = "C_OpenSession")]
         private static extern uint COpenSession(uint slot, uint flags, IntPtr application, IntPtr notify, out uint session);
         [DllImport(Module, CallingConvention = CallingConvention.Cdecl, EntryPoint = "C_CloseSession")]
@@ -232,16 +245,25 @@ internal static class Program
         internal uint[] GetTokenSlots()
         {
             uint count = 0;
-            uint rv = CGetSlotList(1, null, ref count);
+            // Ask for all reader slots. Asking the middleware for token-present slots
+            // can return CKR_DEVICE_ERROR on an empty reader instead of an empty list.
+            uint rv = CGetSlotList(0, null, ref count);
+            if (rv == CkrDeviceError) return new uint[0];
             if (rv != Ok) throw new InvalidDataException("reader_query_failed_0x" + rv.ToString("X"));
             if (count == 0) return new uint[0];
             if (count > 64) throw new InvalidDataException("reader_count_invalid");
             uint[] slots = new uint[count];
-            rv = CGetSlotList(1, slots, ref count);
+            rv = CGetSlotList(0, slots, ref count);
+            if (rv == CkrDeviceError) return new uint[0];
             if (rv != Ok) throw new InvalidDataException("reader_query_failed_0x" + rv.ToString("X"));
-            if (count == slots.Length) return slots;
-            Array.Resize(ref slots, (int)count);
-            return slots;
+            List<uint> present = new List<uint>();
+            for (int i = 0; i < count; i++)
+            {
+                SlotInfo info;
+                rv = CGetSlotInfo(slots[i], out info);
+                if (rv == Ok && (info.Flags & 1U) != 0) present.Add(slots[i]);
+            }
+            return present.ToArray();
         }
 
         internal Dictionary<string, string> ReadCardData(uint slot)
