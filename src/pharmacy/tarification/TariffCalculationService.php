@@ -48,7 +48,10 @@ final class TariffCalculationService
             if (($rule['insurance_type'] ?? '') !== 'A') {
                 continue;
             }
-            if (trim((string) ($rule['condition_code'] ?? '')) !== '') {
+            // APB uses 0 in the one-character condition field to mean that
+            // the reimbursement row has no special condition.
+            $conditionCode = strtoupper(trim((string) ($rule['condition_code'] ?? '')));
+            if ($conditionCode !== '' && $conditionCode !== '0') {
                 $hasConditionalRule = true;
                 continue;
             }
@@ -65,7 +68,11 @@ final class TariffCalculationService
             }
             // APB stores RGA/RGW as thousandths of a euro in five digits.
             // Convert to cents here, rounding to the nearest cent.
-            $rates[(int) round(((int) $rawRate) / 10)] = true;
+            $rateCents = (int) round(((int) $rawRate) / 10);
+            if ($category === 'A' && $rateCents === 0) {
+                $rateCents = $insuranceCode === '111' ? 100 : 200;
+            }
+            $rates[$rateCents] = true;
         }
 
         if (count($rates) === 1) {
@@ -73,10 +80,12 @@ final class TariffCalculationService
             if ($publicPriceCents === null || $reimbursementBasisCents === null) {
                 return self::unresolved('missing_apb_price_or_reimbursement_basis');
             }
+            // The patient always pays at least the remgeld. Any public-price
+            // amount above the reimbursement basis is added to that amount.
             return [
                 'status' => 'calculated',
                 'amount_cents' => $contributionCents,
-                'amount_due_cents' => max(0, $publicPriceCents - $reimbursementBasisCents + $contributionCents),
+                'amount_due_cents' => $contributionCents + max(0, $publicPriceCents - $reimbursementBasisCents),
                 'source' => $insuranceCode === '111' ? 'apb_wigw_copay' : 'apb_active_copay',
             ];
         }

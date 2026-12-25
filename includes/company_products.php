@@ -338,7 +338,7 @@ function grompil_company_product_find(int $companyId, string $cnk): ?array
  *
  * @param int $companyId Tenant identifier.
  * @param array $cnks CNKs from the catalog results.
- * @return array<string, array{stock: string, locations: string, public_price: string, order_quantity: string, order_number: string, order_wholesaler: string, order_date: string, order_time: string}>
+ * @return array<string, array{stock: string, locations: string, public_price: string, reimbursement_basis: string, order_quantity: string, order_number: string, order_wholesaler: string, order_date: string, order_time: string}>
  */
 function grompil_company_product_dispensing_info(int $companyId, array $cnks): array
 {
