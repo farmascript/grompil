@@ -26,6 +26,7 @@ require_once GROMPIL_ROOT . '/includes/dispensing_receipt.php';
 require_once GROMPIL_ROOT . '/includes/dispensing_history.php';
 require_once GROMPIL_ROOT . '/includes/qz_printing.php';
 require_once GROMPIL_ROOT . '/includes/apb_products.php';
+require_once GROMPIL_ROOT . '/src/pharmacy/tarification/TariffCalculationService.php';
 $currentUser = require_login();
 $company = require_company_context($currentUser);
 if ($company === null || !grompil_can_access_module('dispense.php', $currentUser, $company)) {
@@ -266,6 +267,7 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
         $searchStatusKey = $dispenseStatusKey;
     }
     $searchDispenseMode = $searchStatusKey === 'free_sale' ? 'walk_in' : 'patient';
+    $productPatientCode = '';
     if ($searchDispenseMode === 'patient') {
         $productPatientCode = strtoupper(trim((string) ($_GET['patient'] ?? '')));
         if (preg_match('/^[A-Z0-9]{6}$/D', $productPatientCode) !== 1) {
@@ -384,10 +386,46 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
         error_log('Dispensing company product information failed: ' . $error->getMessage());
         $companyProductInfo = [];
     }
-    $results = array_map(static function (array $row) use ($companyProductInfo, $samDetails, $hasXtProd, $productQuery, $gtinQuery): array {
+    $tariffQuotes = [];
+    if ($searchDispenseMode === 'patient' && $productPatientCode !== '') {
+        try {
+            $tariffProducts = [];
+            foreach ($matches as $match) {
+                $matchCnk = (string) ($match['cnk'] ?? '');
+                if ($matchCnk !== '') {
+                    $tariffProducts[] = [
+                        'cnk' => $matchCnk,
+                        'public_price' => $companyProductInfo[$matchCnk]['public_price'] ?? null,
+                    ];
+                }
+            }
+            $tariffQuotes = (new \Grompil\Pharmacy\Tarification\TariffCalculationRepository())
+                ->quotesForCustomer($companyId, $productPatientCode, $tariffProducts);
+        } catch (Throwable $error) {
+            error_log('Dispensing tariff quote unavailable: ' . get_class($error));
+            foreach ($matches as $match) {
+                $matchCnk = (string) ($match['cnk'] ?? '');
+                if ($matchCnk !== '') {
+                    $tariffQuotes[$matchCnk] = [
+                        'status' => 'tariff_calculation_unavailable',
+                        'amount_cents' => null,
+                        'source' => 'unresolved',
+                    ];
+                }
+            }
+        }
+    }
+    $results = array_map(static function (array $row) use ($companyProductInfo, $samDetails, $hasXtProd, $productQuery, $gtinQuery, $tariffQuotes): array {
         $cnk = (string) $row['cnk'];
         $companyInfo = $companyProductInfo[$cnk] ?? null;
         $sam = $samDetails[$cnk] ?? [];
+        $tariffQuote = $tariffQuotes[$cnk] ?? null;
+        if (is_array($tariffQuote)) {
+            $tariffQuote['label'] = $tariffQuote['status'] !== 'calculated'
+                ? fn_t('dispense_tariff_review')
+                : fn_t($tariffQuote['source'] === 'public_price'
+                    ? 'dispense_tariff_full_price' : 'dispense_tariff_quote');
+        }
         if ($hasXtProd) {
             $nameNl = (string) ($row['description_nl'] ?? '');
             $nameFr = (string) ($row['description_fr'] ?? '');
@@ -410,6 +448,7 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
                 'company_stock' => $companyInfo['stock'] ?? '',
                 'company_locations' => $companyInfo['locations'] ?? '',
                 'public_price' => $companyInfo['public_price'] ?? '',
+                'tariff_quote' => $tariffQuote,
                 'code_wett' => $companyInfo['code_wett'] ?? '',
             ];
         }
@@ -427,6 +466,7 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
             'company_stock' => $companyInfo['stock'] ?? '',
             'company_locations' => $companyInfo['locations'] ?? '',
             'public_price' => $companyInfo['public_price'] ?? '',
+            'tariff_quote' => $tariffQuote,
             'code_wett' => $companyInfo['code_wett'] ?? '',
         ];
     }, $matches);
@@ -1639,6 +1679,8 @@ echo fn_moduleTemplateRender('dispensing', 'dispensing.html', [
     'dispense_remove' => fn_t('delete'),
     'dispense_price_unavailable' => fn_t('dispense_price_unavailable'),
     'dispense_public_price_total' => fn_t('dispense_public_price_total'),
+    'dispense_tariff_quote' => fn_t('dispense_tariff_quote'),
+    'dispense_tariff_review' => fn_t('dispense_tariff_review'),
     'dispense_logged_in' => fn_t('dispense_logged_in'),
     'dispense_prescriptions' => fn_t('dispense_prescriptions'),
     'dispense_orders' => fn_t('dispense_orders'),

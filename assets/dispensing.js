@@ -2772,6 +2772,22 @@
                     posologyLabel.textContent = product.posology_text;
                     descriptionCell.append(posologyLabel);
                 }
+                if (product.tariff_quote && typeof product.tariff_quote === 'object') {
+                    const tariffLabel = document.createElement('div');
+                    tariffLabel.className = 'small mt-1 dispense-line-tariff-quote';
+                    if (product.tariff_quote.status === 'calculated'
+                        && product.tariff_quote.amount_cents !== null
+                        && Number.isInteger(Number(product.tariff_quote.amount_cents))) {
+                        const lineQuantity = Math.max(1, Number.parseInt(product.quantity, 10) || 1);
+                        const amount = (Number(product.tariff_quote.amount_cents) * lineQuantity / 100).toFixed(2);
+                        tariffLabel.textContent = String(product.tariff_quote.label || 'Indicatieve te betalen bijdrage: {amount}')
+                            .replace('{amount}', formatPublicPrice(amount));
+                    } else {
+                        tariffLabel.classList.add('text-secondary');
+                        tariffLabel.textContent = String(product.tariff_quote.label || 'Tarificatie controleren');
+                    }
+                    descriptionCell.append(tariffLabel);
+                }
                 if (product.scan_expiry_dates || product.scan_expiry_date) {
                     const expiryDates = String(product.scan_expiry_dates || product.scan_expiry_date).split(',').map((value) => value.trim()).filter(Boolean);
                     const expiryLabel = document.createElement('span');
@@ -3802,6 +3818,7 @@
             company_stock: String(product.company_stock ?? ''),
             company_locations: String(product.company_locations ?? ''),
             public_price: String(product.public_price ?? ''),
+            tariff_quote: product.tariff_quote && typeof product.tariff_quote === 'object' ? product.tariff_quote : null,
             code_wett: String(product.code_wett ?? ''),
             is_uh: product.apb_status
                 ? ['S', 'I', 'O'].includes(String(product.apb_status).toUpperCase())
@@ -3841,6 +3858,7 @@
             basket.delete(pendingId);
             const savedLineId = String(data.line.id);
             data.line.is_uh = pendingLine.is_uh;
+            data.line.tariff_quote = pendingLine.tariff_quote;
             if (pendingLine.scan_expiry_dates && !data.line.scan_expiry_dates) data.line.scan_expiry_dates = pendingLine.scan_expiry_dates;
             const previousSavedLine = basket.get(savedLineId);
             if (previousSavedLine && Number(previousSavedLine.quantity) > Number(data.line.quantity)) {

@@ -1,0 +1,202 @@
+<?php
+/** First, deliberately conservative patient-contribution calculation. */
+
+declare(strict_types=1);
+
+namespace Grompil\Pharmacy\Tarification;
+
+use InvalidArgumentException;
+use RuntimeException;
+
+final class TariffCalculationService
+{
+    /**
+     * Calculate an initial patient contribution from the stored insurance code
+     * and applicable APB TAR30 contributions. Returns an explicit unresolved
+     * status whenever the tariff data does not identify one unambiguous rate.
+     *
+     * @param array<int, array<string, mixed>> $rules Latest applicable APB RIZIV rules.
+     * @return array{status: string, amount_cents: ?int, source: string}
+     */
+    public function calculate(string $insuranceCode, ?int $publicPriceCents, array $rules): array
+    {
+        $insuranceCode = strtoupper(trim($insuranceCode));
+        if ($insuranceCode === 'OXX') {
+            if ($publicPriceCents === null || $publicPriceCents < 0) {
+                return self::unresolved('missing_public_price');
+            }
+            return ['status' => 'calculated', 'amount_cents' => $publicPriceCents, 'source' => 'public_price'];
+        }
+        if (!in_array($insuranceCode, ['110', '111'], true)) {
+            return self::unresolved('unsupported_insurance_code');
+        }
+
+        $field = $insuranceCode === '111' ? 'increased_copay' : 'active_copay';
+        $rates = [];
+        $hasConditionalRule = false;
+        foreach ($rules as $rule) {
+            if (($rule['insurance_type'] ?? '') !== 'A') {
+                continue;
+            }
+            if (trim((string) ($rule['condition_code'] ?? '')) !== '') {
+                $hasConditionalRule = true;
+                continue;
+            }
+            $category = trim((string) ($rule['product_reimbursement_category'] ?? ''));
+            if (!in_array($category, ['A', 'B', 'C', 'S', 'X', 'W', 'J'], true)) {
+                continue;
+            }
+            $rawRate = trim((string) ($rule[$field] ?? ''));
+            if ($rawRate === '99999') {
+                return self::unresolved('tariff_requires_manual_calculation');
+            }
+            if (preg_match('/^[0-9]{5}$/D', $rawRate) !== 1) {
+                continue;
+            }
+            $rates[(int) $rawRate] = true;
+        }
+
+        if ($hasConditionalRule) {
+            return self::unresolved('attestation_or_condition_required');
+        }
+        if (count($rates) === 1) {
+            return [
+                'status' => 'calculated',
+                'amount_cents' => (int) array_key_first($rates),
+                'source' => $insuranceCode === '111' ? 'apb_wigw_copay' : 'apb_active_copay',
+            ];
+        }
+        if (count($rates) > 1) {
+            return self::unresolved('ambiguous_apb_tariff');
+        }
+        return self::unresolved($hasConditionalRule ? 'attestation_or_condition_required' : 'apb_tariff_unavailable');
+    }
+
+    public static function decimalToCents(mixed $value): ?int
+    {
+        if (!is_scalar($value)) {
+            return null;
+        }
+        $text = trim((string) $value);
+        if ($text === '' || preg_match('/^\d+(?:\.\d{1,2})?$/D', $text) !== 1) {
+            return null;
+        }
+        [$whole, $fraction] = array_pad(explode('.', $text, 2), 2, '');
+        return ((int) $whole * 100) + (int) str_pad($fraction, 2, '0');
+    }
+
+    /** @return array{status: string, amount_cents: null, source: string} */
+    private static function unresolved(string $status): array
+    {
+        return ['status' => $status, 'amount_cents' => null, 'source' => 'unresolved'];
+    }
+}
+
+final class TariffCalculationRepository
+{
+    public function __construct(private readonly TariffCalculationService $calculator = new TariffCalculationService())
+    {
+    }
+
+    /**
+     * @param array<int, array{cnk: string, public_price: mixed}> $products
+     * @return array<string, array{status: string, amount_cents: ?int, source: string}>
+     */
+    public function quotesForCustomer(int $companyId, string $customerCode, array $products): array
+    {
+        if ($companyId < 1 || preg_match('/^[A-Z0-9]{6}$/D', $customerCode) !== 1) {
+            throw new InvalidArgumentException('invalid_tariff_quote_input');
+        }
+        $validProducts = [];
+        foreach ($products as $product) {
+            $cnk = (string) ($product['cnk'] ?? '');
+            if (preg_match('/^[0-9]{7}$/D', $cnk) === 1) {
+                $validProducts[$cnk] = TariffCalculationService::decimalToCents($product['public_price'] ?? null);
+            }
+        }
+        if ($validProducts === []) {
+            return [];
+        }
+
+        $profileResult = \db_query_params(
+            'tarification.active_customer_reimbursement_profile',
+            'SELECT reimbursement_category_code
+             FROM public.dt_customer_reimbursement_profiles
+             WHERE company_id=$1 AND customer_code=$2 AND is_active
+               AND valid_from <= CURRENT_DATE
+               AND (valid_until IS NULL OR valid_until >= CURRENT_DATE)
+             ORDER BY valid_from DESC, id DESC
+             LIMIT 2',
+            [$companyId, $customerCode]
+        );
+        if ($profileResult === false) {
+            throw new RuntimeException('customer_tariff_profile_unavailable');
+        }
+        $profiles = [];
+        while ($row = \pg_fetch_assoc($profileResult)) {
+            $profiles[] = (string) ($row['reimbursement_category_code'] ?? '');
+        }
+        if (count($profiles) !== 1) {
+            $status = count($profiles) > 1 ? 'ambiguous_patient_profile' : 'patient_profile_unavailable';
+            $quotes = [];
+            foreach ($validProducts as $cnk => $_priceCents) {
+                $quotes[$cnk] = ['status' => $status, 'amount_cents' => null, 'source' => 'unresolved'];
+            }
+            return $quotes;
+        }
+
+        $categoryCode = $profiles[0];
+        if ($categoryCode === 'OXX') {
+            $quotes = [];
+            foreach ($validProducts as $cnk => $priceCents) {
+                $quotes[$cnk] = $this->calculator->calculate('OXX', $priceCents, []);
+            }
+            return $quotes;
+        }
+
+        $cnkArray = '{' . implode(',', array_keys($validProducts)) . '}';
+        $ruleResult = \db_query_params(
+            'tarification.current_apb_tar30_rules',
+            "SELECT cnk, insurance_type, product_reimbursement_category, condition_code,
+                    active_copay, increased_copay, effective_date, source_supplement_date
+             FROM (
+                 SELECT DISTINCT ON (
+                            cnk,
+                            substring(source_record FROM 30 FOR 1),
+                            substring(source_record FROM 31 FOR 1),
+                            substring(source_record FROM 32 FOR 1)
+                        )
+                        cnk,
+                        substring(source_record FROM 30 FOR 1) AS insurance_type,
+                        substring(source_record FROM 31 FOR 1) AS product_reimbursement_category,
+                        substring(source_record FROM 32 FOR 1) AS condition_code,
+                        substring(source_record FROM 43 FOR 5) AS active_copay,
+                        substring(source_record FROM 48 FOR 5) AS increased_copay,
+                        effective_date, source_supplement_date
+                 FROM public.xt_apb_tar30_rule
+                 WHERE cnk = ANY($1::VARCHAR[])
+                   AND effective_date <= CURRENT_DATE
+                   AND substring(source_record FROM 30 FOR 1) = 'A'
+                 ORDER BY cnk,
+                          substring(source_record FROM 30 FOR 1),
+                          substring(source_record FROM 31 FOR 1),
+                          substring(source_record FROM 32 FOR 1),
+                          source_supplement_date DESC, effective_date DESC, id DESC
+             ) current_rules
+             ORDER BY cnk, effective_date DESC, source_supplement_date DESC",
+            [$cnkArray]
+        );
+        if ($ruleResult === false) {
+            throw new RuntimeException('apb_tariff_rules_unavailable');
+        }
+        $rulesByCnk = [];
+        while ($row = \pg_fetch_assoc($ruleResult)) {
+            $rulesByCnk[(string) $row['cnk']][] = $row;
+        }
+        $quotes = [];
+        foreach ($validProducts as $cnk => $priceCents) {
+            $quotes[$cnk] = $this->calculator->calculate($categoryCode, $priceCents, $rulesByCnk[$cnk] ?? []);
+        }
+        return $quotes;
+    }
+}
