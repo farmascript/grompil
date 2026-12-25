@@ -1,7 +1,7 @@
 #
 # @file:          fn_menu_log.sh
 # @author:        lm
-# @Last-modified: Fri 2026-12-25 16:25:16
+# @Last-modified: Fri 2026-12-25 17:01:24
 #
 
 fn_menu_log() {
@@ -25,8 +25,8 @@ fn_menu_log() {
         #else
         #    printf -v message '%s: %s' "$(t logFileNotFound)" "$errorLogFile"
 		#	fn_showMessage "$message"
-#
         #fi
+		
         printf '\n\n%s. %s' "$(t back_k)" "$(t back)"
         printf '\n%s. %s\n\n' "$(t quit_k)" "$(t quit)"
         printf '%s: ' "$(t choose)"
