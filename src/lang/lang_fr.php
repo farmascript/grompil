@@ -954,6 +954,7 @@ $arrSubst = array (
   'patient_eid_open_title' => 'Ajouter ou mettre à jour un patient via eID',
   'patient_eid_import_help' => 'Le fichier brut reste local. Vérifiez les champs avant l’enregistrement.',
   'patient_eid_drop_help' => 'Faites glisser la photo depuis eID Viewer dans cette zone, ou utilisez le bouton pour choisir un fichier .eid ou XML.',
+  'patient_eid_drop_target' => 'Déposez la photo eID ici',
   'patient_eid_import_loaded' => 'Données eID lues localement. Vérifiez les champs remplis et enregistrez avec le bouton habituel.',
   'patient_eid_existing_confirm' => 'Ce patient existe déjà. Mettre à jour ses données ?',
   'patient_eid_identical' => 'Les données du patient importées sont identiques aux données existantes. Voulez-vous quand même mettre à jour le dossier ?',

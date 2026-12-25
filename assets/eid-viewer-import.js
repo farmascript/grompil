@@ -9,6 +9,7 @@
     const fileInput = root.querySelector('[data-eid-import-file]');
     const status = root.querySelector('[data-eid-import-status]');
     const dropZone = root.querySelector('[data-eid-dropzone]');
+    const dropTarget = root.querySelector('[data-eid-import-drop-text]');
     const field = (selector) => modal?.querySelector(selector);
     const translations = {
         loaded: root.dataset.loaded || '',
@@ -153,9 +154,8 @@
         return importEidText(await file.text());
     }
 
-    async function readDropPayload(event) {
-        const transfer = event.dataTransfer;
-        for (const type of ['text/xml', 'application/xml', 'text/plain', 'text/html', 'text/uri-list', 'text/x-moz-url']) {
+    function readDropText(transfer) {
+        for (const type of ['text/xml', 'application/xml', 'text/plain', 'text/html']) {
             let payload = '';
             try { payload = transfer?.getData(type) || ''; } catch { payload = ''; }
             if (!payload.trim()) continue;
@@ -164,32 +164,25 @@
                 payload = htmlDocument.body?.textContent?.trim() || '';
             }
             if (/<(?:[\w.-]+:)?eid(?:\s|>)/i.test(payload) || payload.includes('<?xml')) {
-                return importEidText(payload);
+                return payload;
             }
         }
-        const files = Array.from(transfer?.files || []);
-        const itemFiles = Array.from(transfer?.items || [])
-            .filter((item) => item.kind === 'file')
-            .map((item) => {
-                try { return item.getAsFile(); } catch { return null; }
-            })
-            .filter(Boolean);
-        const allFiles = [...files, ...itemFiles];
-        const file = allFiles.find((item) =>
-            /\.(?:eid|xml)$/i.test(item.name) || /(?:xml|eid)/i.test(item.type)
-        ) || (allFiles.length === 1 ? allFiles[0] : null);
-        if (file) return importFile(file);
+        return '';
+    }
 
-        for (const item of Array.from(transfer?.items || [])) {
-            if (item.kind !== 'string' || !/(?:xml|plain|moz-url)/i.test(item.type)) continue;
-            const payload = await new Promise((resolve) => {
-                try { item.getAsString(resolve); } catch { resolve(''); }
-            });
-            if (/<(?:[\w.-]+:)?eid(?:\s|>)/i.test(payload) || payload.includes('<?xml')) {
-                return importEidText(payload);
-            }
+    async function processDropText(xmlText) {
+        try {
+            await importEidText(xmlText);
+        } catch (error) {
+            showImportError(error, true);
         }
-        throw new Error('invalid_xml');
+    }
+
+    function consumeNativeDropText() {
+        const payload = dropTarget?.value?.trim() || '';
+        if (!payload || (!/<(?:[\w.-]+:)?eid(?:\s|>)/i.test(payload) && !payload.includes('<?xml'))) return;
+        dropTarget.value = '';
+        void processDropText(payload);
     }
 
     trigger?.addEventListener('click', () => fileInput?.click());
@@ -205,22 +198,41 @@
         }
     });
 
-    dropZone?.addEventListener('dragover', (event) => {
+    dropTarget?.addEventListener('input', consumeNativeDropText);
+    dropTarget?.addEventListener('paste', () => setTimeout(consumeNativeDropText, 0));
+    dropTarget?.addEventListener('dragover', (event) => {
         event.preventDefault();
-        event.dataTransfer.dropEffect = 'copy';
-        dropZone.classList.add('is-dragover');
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+        dropZone?.classList.add('is-dragover');
     });
-    dropZone?.addEventListener('dragleave', (event) => {
-        if (!dropZone.contains(event.relatedTarget)) dropZone.classList.remove('is-dragover');
+    dropTarget?.addEventListener('dragleave', (event) => {
+        if (!dropTarget.contains(event.relatedTarget)) dropZone?.classList.remove('is-dragover');
     });
-    dropZone?.addEventListener('drop', async (event) => {
-        event.preventDefault();
-        dropZone.classList.remove('is-dragover');
-        try {
-            await readDropPayload(event);
-        } catch (error) {
-            showImportError(error, true);
+    dropTarget?.addEventListener('drop', (event) => {
+        const payload = readDropText(event.dataTransfer);
+        if (payload) {
+            event.preventDefault();
+            dropTarget.value = '';
+            void processDropText(payload);
+        } else {
+            const files = [
+                ...Array.from(event.dataTransfer?.files || []),
+                ...Array.from(event.dataTransfer?.items || [])
+                    .filter((item) => item.kind === 'file')
+                    .map((item) => {
+                        try { return item.getAsFile(); } catch { return null; }
+                    })
+                    .filter(Boolean),
+            ];
+            const file = files.find((item) =>
+                /\.(?:eid|xml)$/i.test(item.name) || /(?:xml|eid)/i.test(item.type)
+            ) || (files.length === 1 ? files[0] : null);
+            if (file) {
+                event.preventDefault();
+                void importFile(file).catch((error) => showImportError(error, true));
+            }
         }
+        dropZone?.classList.remove('is-dragover');
     });
 
     modal?.addEventListener('hidden.bs.modal', () => {

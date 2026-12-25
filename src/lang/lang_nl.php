@@ -954,6 +954,7 @@ $arrSubst = array (
   'patient_eid_open_title' => 'Patiënt toevoegen of bijwerken via eID',
   'patient_eid_import_help' => 'De ruwe export blijft lokaal. Controleer de ingevulde velden voor je opslaat.',
   'patient_eid_drop_help' => 'Sleep de foto uit de eID Viewer naar dit vak, of gebruik de knop om een .eid- of XML-bestand te kiezen.',
+  'patient_eid_drop_target' => 'Sleep de eID-foto hierheen',
   'patient_eid_import_loaded' => 'eID-gegevens lokaal ingelezen. Controleer de ingevulde velden en sla ze op met de gewone knop.',
   'patient_eid_existing_confirm' => 'Deze patiënt bestaat al. Bestaande patiëntgegevens bijwerken?',
   'patient_eid_identical' => 'Ingelezen patiëntgegevens zijn identiek met de reeds bestaande. Wil je de bestaande gegevens toch bijwerken?',

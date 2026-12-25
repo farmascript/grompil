@@ -954,6 +954,7 @@ $arrSubst = array (
   'patient_eid_open_title' => 'Patienten per eID hinzufügen oder aktualisieren',
   'patient_eid_import_help' => 'Der Roh-Export bleibt lokal. Prüfen Sie die Felder vor dem Speichern.',
   'patient_eid_drop_help' => 'Ziehen Sie das Foto aus dem eID Viewer in diesen Bereich oder verwenden Sie die Schaltfläche, um eine .eid- oder XML-Datei auszuwählen.',
+  'patient_eid_drop_target' => 'Ziehen Sie das eID-Foto hierher',
   'patient_eid_import_loaded' => 'eID-Daten lokal eingelesen. Prüfen Sie die ausgefüllten Felder und speichern Sie mit der üblichen Schaltfläche.',
   'patient_eid_existing_confirm' => 'Dieser Patient ist bereits vorhanden. Patientendaten aktualisieren?',
   'patient_eid_identical' => 'Die eingelesenen Patientendaten sind mit den vorhandenen Daten identisch. Möchten Sie den Datensatz trotzdem aktualisieren?',

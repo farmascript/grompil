@@ -1061,6 +1061,7 @@ $patientModalForm = fn_moduleTemplateRender('dispensing', 'dispensing_patient_fo
     'patient_eid_import_button' => e($customerText('patient_eid_import_button')),
     'patient_eid_import_help' => e($customerText('patient_eid_import_help')),
     'patient_eid_drop_help' => e($customerText('patient_eid_drop_help')),
+    'patient_eid_drop_target' => e($customerText('patient_eid_drop_target')),
     'patient_eid_import_loaded' => e($customerText('patient_eid_import_loaded')),
     'patient_eid_import_invalid' => e($customerText('patient_eid_import_invalid')),
     'patient_eid_drop_invalid' => e($customerText('patient_eid_drop_invalid')),
