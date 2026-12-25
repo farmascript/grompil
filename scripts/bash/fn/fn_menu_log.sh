@@ -1,7 +1,7 @@
 #
 # @file:          fn_menu_log.sh
 # @author:        lm
-# @Last-modified: Fri 2026-12-25 16:14:49
+# @Last-modified: Fri 2026-12-25 16:25:16
 #
 
 fn_menu_log() {
@@ -30,7 +30,7 @@ fn_menu_log() {
         printf '\n\n%s. %s' "$(t back_k)" "$(t back)"
         printf '\n%s. %s\n\n' "$(t quit_k)" "$(t quit)"
         printf '%s: ' "$(t choose)"
-#        fn_readChoice choice || return 0
+        fn_readChoice choice || return 0
         [[ -n "$choice" ]] || continue
 
         case "$choice" in

@@ -423,8 +423,20 @@ if (isset($_GET['product_suggest']) && (string) $_GET['product_suggest'] === '1'
         $sam = $samDetails[$cnk] ?? [];
         $tariffQuote = $tariffQuotes[$cnk] ?? null;
         if (is_array($tariffQuote)) {
+            $unresolvedLabels = [
+                'patient_profile_unavailable' => 'dispense_tariff_no_patient_profile',
+                'ambiguous_patient_profile' => 'dispense_tariff_ambiguous_patient_profile',
+                'unsupported_insurance_code' => 'dispense_tariff_unsupported_insurance_code',
+                'attestation_or_condition_required' => 'dispense_tariff_attestation_required',
+                'ambiguous_apb_tariff' => 'dispense_tariff_ambiguous_apb_rule',
+                'apb_tariff_unavailable' => 'dispense_tariff_apb_rule_unavailable',
+                'missing_public_price' => 'dispense_tariff_apb_price_missing',
+                'missing_apb_price_or_reimbursement_basis' => 'dispense_tariff_apb_price_missing',
+                'tariff_requires_manual_calculation' => 'dispense_tariff_manual_review',
+                'tariff_calculation_unavailable' => 'dispense_tariff_data_unavailable',
+            ];
             $tariffQuote['label'] = $tariffQuote['status'] !== 'calculated'
-                ? fn_t('dispense_tariff_review')
+                ? fn_t($unresolvedLabels[$tariffQuote['status']] ?? 'dispense_tariff_review')
                 : fn_t($tariffQuote['source'] === 'public_price'
                     ? 'dispense_tariff_full_price' : 'dispense_tariff_quote');
         }
