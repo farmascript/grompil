@@ -42,7 +42,6 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
         'receipt' => fn_tForLanguage('dispensing_receipt_pdf_title', $language),
         'prescription_number' => fn_tForLanguage('dispensing_receipt_prescription_number', $language),
         'subtotal' => fn_tForLanguage('dispensing_receipt_group_subtotal', $language),
-        'pp' => fn_tForLanguage('dispensing_receipt_pp', $language),
         'rg' => fn_tForLanguage('dispensing_receipt_rg', $language),
         'amount_due' => fn_tForLanguage('dispensing_receipt_amount_due', $language),
         'vat' => fn_tForLanguage('dispensing_receipt_vat_number', $language),
@@ -140,7 +139,6 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
                     ['text' => 'ST', 'x' => $margin],
                     ['text' => 'CNK', 'x' => $margin + 12],
                     ['text' => '#', 'align' => 'right', 'right' => $margin + 70],
-                    ['text' => $text['pp'], 'align' => 'right', 'right' => $margin + 121],
                     ['text' => $text['rg'], 'align' => 'right', 'right' => $margin + 165],
                     ['text' => $text['amount_due'], 'align' => 'right', 'right' => $margin + 210],
                 ],
@@ -157,8 +155,6 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
             $productName = trim(preg_replace('/[\s\p{Z}]+/u', ' ', $productName) ?? $productName);
             $package = trim(preg_replace('/[\s\p{Z}]+/u', ' ', $package) ?? $package);
             $productDescription = trim($productName . ' ' . $package);
-            $publicPriceValue = trim((string) ($line['public_price'] ?? ''));
-            $publicPrice = grompil_format_price($publicPriceValue);
             $quote = is_array($line['tariff_quote'] ?? null) ? $line['tariff_quote'] : [];
             $quoteCalculated = ($quote['status'] ?? '') === 'calculated'
                 && is_numeric($quote['amount_cents'] ?? null)
@@ -176,7 +172,6 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
                         ['text' => (string) ($line['statusShortCode'] ?? ''), 'x' => $margin],
                         ['text' => (string) ($line['cnk'] ?? ''), 'x' => $margin + 12],
                         ['text' => (string) $quantity, 'align' => 'right', 'right' => $margin + 70],
-                        ['text' => $publicPrice, 'align' => 'right', 'right' => $margin + 121],
                         ['text' => $rg, 'align' => 'right', 'right' => $margin + 165],
                         ['text' => $lineDue, 'align' => 'right', 'right' => $margin + 210],
                     ];
@@ -187,19 +182,11 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
             }
         }
         $groupCount = array_sum(array_map(static fn(array $line): int => (int) ($line['quantity'] ?? 0), $group['lines'] ?? []));
-        $groupPublicTotalCents = 0;
         $groupContributionTotalCents = 0;
         $groupDueTotalCents = 0;
-        $groupPublicTotalKnown = true;
         $groupTariffTotalsKnown = true;
         foreach (($group['lines'] ?? []) as $line) {
-            $price = trim((string) ($line['public_price'] ?? ''));
             $quantity = (int) ($line['quantity'] ?? 0);
-            if ($price === '' || !is_numeric($price) || $quantity < 1) {
-                $groupPublicTotalKnown = false;
-            } else {
-                $groupPublicTotalCents += (int) round((float) $price * 100) * $quantity;
-            }
             $quote = is_array($line['tariff_quote'] ?? null) ? $line['tariff_quote'] : [];
             if (($quote['status'] ?? '') !== 'calculated'
                 || !is_numeric($quote['amount_cents'] ?? null)
@@ -211,14 +198,12 @@ function grompil_dispensing_receipt_pdf(array $receipt, string $language): strin
             $groupContributionTotalCents += (int) $quote['amount_cents'] * $quantity;
             $groupDueTotalCents += (int) $quote['amount_due_cents'] * $quantity;
         }
-        $groupPublicTotal = $groupPublicTotalKnown ? grompil_format_price($groupPublicTotalCents / 100) : '—';
         $groupContributionTotal = $groupTariffTotalsKnown
             ? grompil_format_price($groupContributionTotalCents / 100) : '—';
         $groupDueTotal = $groupTariffTotalsKnown ? grompil_format_price($groupDueTotalCents / 100) : '—';
         $items[] = [
             'segments' => [
                 ['text' => str_replace('{count}', (string) $groupCount, $text['subtotal']), 'bold' => true, 'x' => $margin],
-                ['text' => $text['pp'] . ' ' . $groupPublicTotal, 'bold' => true, 'align' => 'right', 'right' => $margin + 121],
                 ['text' => $text['rg'] . ' ' . $groupContributionTotal, 'bold' => true, 'align' => 'right', 'right' => $margin + 210],
             ],
             'size' => 9,

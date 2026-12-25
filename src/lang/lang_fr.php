@@ -1162,7 +1162,6 @@ $arrSubst = array (
   'dispensing_receipt_session_label' => 'Session',
   'dispensing_receipt_prescription_number' => 'N° d’ordonnance',
   'dispensing_receipt_group_subtotal' => 'produits : #{count}',
-  'dispensing_receipt_pp' => 'PP',
   'dispensing_receipt_rg' => 'Ticket modérateur',
   'dispensing_receipt_total_products' => 'Nombre total de produits : {count}',
   'dispensing_receipt_amount_due' => 'À payer',
