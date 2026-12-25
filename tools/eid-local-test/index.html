@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lokale eID-leestest</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #173c4d; background: #f1f5f3; }
+    body { margin: 0; padding: 2rem 1rem; }
+    main { max-width: 760px; margin: auto; padding: 1.5rem; background: #fff; border: 1px solid #d5dfdc; border-radius: 12px; box-shadow: 0 8px 26px #173c4d12; }
+    h1 { margin-top: 0; font-size: 1.65rem; }
+    p { line-height: 1.5; }
+    .notice { padding: .8rem 1rem; margin: 1rem 0; border-radius: 8px; background: #e7f4ef; }
+    .drop-zone { border: 2px dashed #8ca9a0; border-radius: 10px; padding: 1.5rem; text-align: center; }
+    .drop-zone.is-over { border-color: #087c67; background: #effaf6; }
+    input[type=file] { max-width: 100%; }
+    .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+    button { border: 1px solid #176a91; border-radius: 7px; padding: .55rem .85rem; background: #fff; color: #12516f; font: inherit; cursor: pointer; }
+    button:hover { background: #eef7fa; }
+    dl { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: .55rem 1rem; margin: 1rem 0 0; }
+    dt { color: #506b77; }
+    dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
+    [hidden] { display: none !important; }
+    @media (max-width: 520px) { body { padding: .75rem; } main { padding: 1rem; } dl { grid-template-columns: 1fr; gap: .15rem; } dd { margin-bottom: .65rem; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Lokale eID-leestest</h1>
+  <p>Laad een XML- of <code>.eid</code>-export uit de Belgische eID Viewer. De inhoud wordt uitsluitend in deze browser verwerkt. Deze pagina heeft geen netwerkcode en slaat niets op.</p>
+  <div class="notice"><strong>Privacy:</strong> kies bij voorkeur je eigen kaart voor deze proef. Deel het exportbestand of schermafbeeldingen met kaartgegevens niet.</div>
+
+  <div id="drop-zone" class="drop-zone">
+    <p>Sleep het exportbestand hierheen, of kies het bestand.</p>
+    <input id="eid-file" type="file" accept=".eid,.xml,application/xml,text/xml">
+  </div>
+  <p id="status" role="status" aria-live="polite">Nog geen bestand geladen.</p>
+
+  <section id="result" hidden aria-labelledby="result-heading">
+    <h2 id="result-heading">Gelezen kaartgegevens</h2>
+    <dl id="fields"></dl>
+    <div class="actions">
+      <button id="show-number" type="button" hidden>INSZ tonen</button>
+      <button id="clear" type="button">Gegevens wissen</button>
+    </div>
+  </section>
+</main>
+<script>
+(() => {
+  'use strict';
+
+  const fileInput = document.getElementById('eid-file');
+  const dropZone = document.getElementById('drop-zone');
+  const status = document.getElementById('status');
+  const result = document.getElementById('result');
+  const fields = document.getElementById('fields');
+  const showNumberButton = document.getElementById('show-number');
+  const clearButton = document.getElementById('clear');
+  let nationalNumber = '';
+  let numberVisible = false;
+
+  function childText(parent, name) {
+    const node = Array.from(parent?.children || []).find((item) => item.localName === name);
+    return node?.textContent?.trim() || '';
+  }
+
+  function formatDate(value) {
+    const text = String(value || '').trim();
+    if (!/^\d{8}$/.test(text)) return text;
+    return `${text.slice(6, 8)}/${text.slice(4, 6)}/${text.slice(0, 4)}`;
+  }
+
+  function addField(label, value) {
+    if (!value) return;
+    const term = document.createElement('dt');
+    term.textContent = label;
+    const definition = document.createElement('dd');
+    definition.textContent = value;
+    fields.append(term, definition);
+  }
+
+  function renderIdentity(xmlText) {
+    const xml = new DOMParser().parseFromString(xmlText, 'application/xml');
+    if (xml.querySelector('parsererror')) throw new Error('Het bestand bevat geen leesbare XML.');
+    const root = xml.documentElement;
+    if (root?.localName !== 'eid') throw new Error('Dit lijkt geen eID Viewer-exportbestand te zijn.');
+    const identity = Array.from(root.children).find((item) => item.localName === 'identity');
+    const address = Array.from(root.children).find((item) => item.localName === 'address');
+    if (!identity) throw new Error('De identiteitsgegevens ontbreken in dit bestand.');
+
+    fields.replaceChildren();
+    const surname = childText(identity, 'name');
+    const firstName = childText(identity, 'firstname');
+    const middleNames = childText(identity, 'middlenames');
+    addField('Naam', [firstName, middleNames, surname].filter(Boolean).join(' '));
+    addField('Geboortedatum', formatDate(identity.getAttribute('dateofbirth')));
+    addField('Geslacht', identity.getAttribute('gender') || '');
+    addField('Nationaliteit', childText(identity, 'nationality'));
+    addField('Geboorteplaats', childText(identity, 'placeofbirth'));
+
+    nationalNumber = identity.getAttribute('nationalnumber') || '';
+    numberVisible = false;
+    if (nationalNumber) {
+      addField('INSZ', `${nationalNumber.slice(0, 3)}••••••••`);
+      showNumberButton.hidden = false;
+      showNumberButton.textContent = 'INSZ tonen';
+    } else {
+      showNumberButton.hidden = true;
+    }
+
+    if (address) {
+      addField('Adres', childText(address, 'streetandnumber'));
+      addField('Postcode', childText(address, 'zip'));
+      addField('Gemeente', childText(address, 'municipality'));
+    }
+    result.hidden = false;
+    status.textContent = 'Gegevens lokaal gelezen. Er is niets opgeslagen of verzonden.';
+  }
+
+  async function loadFile(file) {
+    if (!file) return;
+    status.textContent = 'Bestand wordt lokaal gelezen…';
+    try {
+      renderIdentity(await file.text());
+    } catch (error) {
+      result.hidden = true;
+      fields.replaceChildren();
+      nationalNumber = '';
+      showNumberButton.hidden = true;
+      status.textContent = error instanceof Error ? error.message : 'Het bestand kon niet worden gelezen.';
+    }
+  }
+
+  fileInput.addEventListener('change', () => void loadFile(fileInput.files?.[0]));
+  for (const eventName of ['dragenter', 'dragover']) {
+    dropZone.addEventListener(eventName, (event) => {
+      event.preventDefault();
+      dropZone.classList.add('is-over');
+    });
+  }
+  for (const eventName of ['dragleave', 'drop']) {
+    dropZone.addEventListener(eventName, (event) => {
+      event.preventDefault();
+      dropZone.classList.remove('is-over');
+    });
+  }
+  dropZone.addEventListener('drop', (event) => void loadFile(event.dataTransfer?.files?.[0]));
+  showNumberButton.addEventListener('click', () => {
+    if (!nationalNumber) return;
+    const row = Array.from(fields.children).find((node) => node.localName === 'dt' && node.textContent === 'INSZ');
+    const value = row?.nextElementSibling;
+    if (!value) return;
+    numberVisible = !numberVisible;
+    value.textContent = numberVisible ? nationalNumber : `${nationalNumber.slice(0, 3)}••••••••`;
+    showNumberButton.textContent = numberVisible ? 'INSZ verbergen' : 'INSZ tonen';
+  });
+  clearButton.addEventListener('click', () => {
+    fileInput.value = '';
+    fields.replaceChildren();
+    result.hidden = true;
+    nationalNumber = '';
+    numberVisible = false;
+    showNumberButton.hidden = true;
+    status.textContent = 'Gegevens gewist. Er is niets opgeslagen.';
+  });
+})();
+</script>
+</body>
+</html>
