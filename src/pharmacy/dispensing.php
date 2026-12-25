@@ -40,7 +40,7 @@ $canManageCompanyStock = has_company_permission('company.settings.manage', $comp
     || has_permission('company.products.manage', $currentUser);
 $patientIdentifierLookupRequested = (string) ($_POST['patient_identifier_lookup_api'] ?? '') === '1';
 if ($patientIdentifierLookupRequested) {
-    verify_csrf();
+    verify_csrf('patient_identifier_lookup');
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store, private');
     $numberData = grompil_parse_national_register_number(
@@ -51,6 +51,11 @@ if ($patientIdentifierLookupRequested) {
         echo json_encode(['error' => 'invalid_identifier']);
         exit;
     }
+    if (!grompil_customer_identifier_table_available()) {
+        http_response_code(503);
+        echo json_encode(['error' => 'identifier_storage_unavailable']);
+        exit;
+    }
     try {
         $existingCustomer = grompil_customer_find_by_national_register_number(
             $companyId,
@@ -59,7 +64,8 @@ if ($patientIdentifierLookupRequested) {
     } catch (Throwable $error) {
         error_log('Patient identifier lookup failed: ' . $error->getMessage());
         http_response_code(503);
-        echo json_encode(['error' => 'identifier_lookup_unavailable']);
+        echo json_encode(['error' => $error instanceof GrompilCustomerIdentifierException
+            ? 'identifier_crypto_unavailable' : 'identifier_lookup_failed']);
         exit;
     }
     echo json_encode($existingCustomer === null ? ['found' => false] : [

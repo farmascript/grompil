@@ -50,15 +50,17 @@
                 body,
             });
         } catch {
-            throw new Error('lookup_unavailable');
+            throw new Error('lookup_network_error');
         }
         if (response.status === 422) throw new Error('invalid_identifier');
-        if (!response.ok) throw new Error('lookup_unavailable');
+        let result;
         try {
-            return await response.json();
+            result = await response.json();
         } catch {
-            throw new Error('lookup_unavailable');
+            throw new Error(`lookup_http_${response.status}`);
         }
+        if (!response.ok) throw new Error(result.error || `lookup_http_${response.status}`);
+        return result;
     }
 
     trigger?.addEventListener('click', () => fileInput?.click());
@@ -119,7 +121,9 @@
             status.classList.remove('text-danger');
         } catch (error) {
             if (error?.message === 'invalid_identifier') status.textContent = translations.invalidNumber;
-            else if (error?.message === 'lookup_unavailable') status.textContent = translations.lookupError;
+            else if (error?.message?.startsWith('identifier_') || error?.message?.startsWith('lookup_')) {
+                status.textContent = `${translations.lookupError} (${error.message})`;
+            }
             else if (['invalid_xml', 'invalid_eid_export', 'missing_identity'].includes(error?.message)) {
                 status.textContent = translations.invalid;
             } else status.textContent = translations.error;
