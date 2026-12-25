@@ -982,6 +982,12 @@ $patientModalForm = fn_moduleTemplateRender('dispensing', 'dispensing_patient_fo
     'patient_national_register_number' => $customerText('patient_national_register_number'),
     'patient_national_register_number_help' => $customerText('patient_national_register_number_help'),
     'patient_national_register_number_invalid' => $customerText('patient_national_register_number_invalid'),
+    'patient_eid_import_button' => e($customerText('patient_eid_import_button')),
+    'patient_eid_import_help' => e($customerText('patient_eid_import_help')),
+    'patient_eid_import_loaded' => e($customerText('patient_eid_import_loaded')),
+    'patient_eid_import_invalid' => e($customerText('patient_eid_import_invalid')),
+    'patient_eid_import_error' => e($customerText('patient_eid_import_error')),
+    'patient_eid_import_overwrite' => e($customerText('patient_eid_import_overwrite')),
     'patient_birth_date' => $customerText('patient_birth_date'),
     'patient_death_date' => $customerText('patient_death_date'),
     'patient_country_value' => (string) ($patientFormValues['country_code'] ?? 'BE'),
@@ -1296,6 +1302,8 @@ $dispensingAssetPaths = [
     GROMPIL_ROOT . '/assets/dispensing.css',
     GROMPIL_ROOT . '/assets/dispensing-wide.css',
     GROMPIL_ROOT . '/assets/dispensing.js',
+    GROMPIL_ROOT . '/assets/eid-viewer-data.js',
+    GROMPIL_ROOT . '/assets/eid-viewer-import.js',
 ];
 $dispensingAssetHashes = [];
 foreach ($dispensingAssetPaths as $assetPath) {

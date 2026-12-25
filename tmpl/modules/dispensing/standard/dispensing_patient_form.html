@@ -9,6 +9,15 @@
     <input id=field-196693 type="hidden" name="add_another_address" value="@_patient_add_address_value@">
     <input type="hidden" id="confirm-duplicate-patient" name="confirm_duplicate_patient" value="@confirm_duplicate_patient@">
     <input id=field-576280 type="hidden" name="country_code" value="@patient_country_value@">
+    <div class="col-12" data-eid-viewer-import
+         data-loaded="@patient_eid_import_loaded@" data-invalid="@patient_eid_import_invalid@"
+         data-error="@patient_eid_import_error@" data-overwrite="@patient_eid_import_overwrite@">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <button class="btn btn-outline-primary" type="button" data-eid-import-trigger>@patient_eid_import_button@</button>
+            <input class="d-none" type="file" accept=".eid,.xml,application/xml,text/xml" data-eid-import-file>
+            <span class="form-text" data-eid-import-status role="status" aria-live="polite">@patient_eid_import_help@</span>
+        </div>
+    </div>
     <div class="row g-3">
         @_customer_addresses_html@
         <div class="col-md-6"><label class="form-label" for="patient-last-name">@patient_last_name@</label><input class="form-control" id="patient-last-name" name="name_last" maxlength="120" required value="@patient_last_name_value@"></div>

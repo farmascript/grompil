@@ -45,6 +45,7 @@
     </div>
   </section>
 </main>
+<script src="../../assets/eid-viewer-data.js"></script>
 <script>
 (() => {
   'use strict';
@@ -59,17 +60,6 @@
   let nationalNumber = '';
   let numberVisible = false;
 
-  function childText(parent, name) {
-    const node = Array.from(parent?.children || []).find((item) => item.localName === name);
-    return node?.textContent?.trim() || '';
-  }
-
-  function formatDate(value) {
-    const text = String(value || '').trim();
-    if (!/^\d{8}$/.test(text)) return text;
-    return `${text.slice(6, 8)}/${text.slice(4, 6)}/${text.slice(0, 4)}`;
-  }
-
   function addField(label, value) {
     if (!value) return;
     const term = document.createElement('dt');
@@ -80,25 +70,15 @@
   }
 
   function renderIdentity(xmlText) {
-    const xml = new DOMParser().parseFromString(xmlText, 'application/xml');
-    if (xml.querySelector('parsererror')) throw new Error('Het bestand bevat geen leesbare XML.');
-    const root = xml.documentElement;
-    if (root?.localName !== 'eid') throw new Error('Dit lijkt geen eID Viewer-exportbestand te zijn.');
-    const identity = Array.from(root.children).find((item) => item.localName === 'identity');
-    const address = Array.from(root.children).find((item) => item.localName === 'address');
-    if (!identity) throw new Error('De identiteitsgegevens ontbreken in dit bestand.');
-
+    const data = window.GrompilEidViewerData.parse(xmlText);
     fields.replaceChildren();
-    const surname = childText(identity, 'name');
-    const firstName = childText(identity, 'firstname');
-    const middleNames = childText(identity, 'middlenames');
-    addField('Naam', [firstName, middleNames, surname].filter(Boolean).join(' '));
-    addField('Geboortedatum', formatDate(identity.getAttribute('dateofbirth')));
-    addField('Geslacht', identity.getAttribute('gender') || '');
-    addField('Nationaliteit', childText(identity, 'nationality'));
-    addField('Geboorteplaats', childText(identity, 'placeofbirth'));
+    addField('Naam', [data.firstNames, data.lastName].filter(Boolean).join(' '));
+    addField('Geboortedatum', data.dateOfBirth ? `${data.dateOfBirth.slice(8, 10)}/${data.dateOfBirth.slice(5, 7)}/${data.dateOfBirth.slice(0, 4)}` : '');
+    addField('Geslacht', data.gender);
+    addField('Nationaliteit', data.nationality);
+    addField('Geboorteplaats', data.placeOfBirth);
 
-    nationalNumber = identity.getAttribute('nationalnumber') || '';
+    nationalNumber = data.nationalNumber;
     numberVisible = false;
     if (nationalNumber) {
       addField('INSZ', `${nationalNumber.slice(0, 3)}••••••••`);
@@ -108,11 +88,9 @@
       showNumberButton.hidden = true;
     }
 
-    if (address) {
-      addField('Adres', childText(address, 'streetandnumber'));
-      addField('Postcode', childText(address, 'zip'));
-      addField('Gemeente', childText(address, 'municipality'));
-    }
+    addField('Adres', [data.street, data.houseNumber, data.boxNumber ? `bus ${data.boxNumber}` : ''].filter(Boolean).join(' '));
+    addField('Postcode', data.postalCode);
+    addField('Gemeente', data.city);
     result.hidden = false;
     status.textContent = 'Gegevens lokaal gelezen. Er is niets opgeslagen of verzonden.';
   }

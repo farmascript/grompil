@@ -37,6 +37,28 @@ De ruwe eID- of MCN/XML-respons en een tweede kopie van het INSZ worden niet in
 deze tabellen bewaard. `source_reference` is uitsluitend voor een niet-
 gevoelige bron- of transactiereferentie.
 
+## eID Viewer-import in de patiëntinvoer
+
+De patiëntinvoer in het afleverscherm kan een XML- of `.eid`-exportbestand van
+de Belgische eID Viewer lokaal in de browser lezen. De importer vult de
+bestaande naam-, geboortedatum-, adres- en INSZ-velden vooraf in. De gebruiker
+controleert de gegevens en bewaart ze met de gewone patiëntknop. Alleen de
+ingevulde velden gaan bij die opslag naar gromPil. Het ruwe exportbestand,
+nationaliteit, geslacht, geboorteplaats, foto en certificaten worden niet
+opgeslagen.
+
+Het INSZ wordt door de bestaande patiëntopslag gevalideerd, versleuteld
+bewaard in `dt_customer_identifiers` en alleen als keyed fingerprint gebruikt
+voor duplicaatcontrole. De eID Viewer-export is geen ondertekend bewijs van
+identiteit. Deze import vereenvoudigt gegevensinvoer en vervangt geen
+identiteitscontrole of eHealth-autorisatie. Rechtstreeks uitlezen van de
+kaartlezer vanuit de browser is nog niet aangesloten.
+
+Bij het opslaan blijven de bestaande adresvalidatie en adresopzoeking van de
+patiëntinvoer van toepassing. Als de gebruiker het geïmporteerde adres
+valideert, kunnen de adresvelden ook naar de bestaande officiële adresdienst
+worden gestuurd. De ruwe eID-export zelf wordt daarbij niet verstuurd.
+
 ## Scheiding voor wijzigingen
 
 Patiëntprofielen, attestgegevens, APB-referentiecodes en tariefregels blijven
