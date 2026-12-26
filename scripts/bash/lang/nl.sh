@@ -2,31 +2,31 @@
 
 #
 # @file:          nl.sh
-# @Last-modified: Mon 2026-12-21 21:51:35
+# @Last-modified: Fri 2026-12-25 21:38:31
 #
 
 declare -gA l=(
-    [menuTitle]='gromPil software'
-    [menuTitle_c]=c_x_yellow
+	[menuTitle]='gromPil software'
+	[menuTitle_c]=c_x_yellow
 
 	[choose]='Kies een optie'
 
-    [credits_k]='r'
-    [credits]='credits'
+	[credits_k]='r'
+	[credits]='credits'
 	[credits_c]=c_x_green
 
-    [log_k]='l'
-    [log]='logging functies'
+	[log_k]='l'
+	[log]='logging functies'
 
-    [back_k]='t'
-    [back]='terug'
+	[back_k]='t'
+	[back]='terug'
 	[back_c]=c_x_green
 	
-    [quit_k]='q'
-    [quit]='stoppen'
+	[quit_k]='q'
+	[quit]='stoppen'
 	[quit_c]=c_x_green
 
-    [invalid_choice]='ongeldige keuze'
+	[invalid_choice]='ongeldige keuze'
 	[invalid_choice_c]=c_x_red
 
 	[hit_any_key]='druk op een toets om door te gaan...'
@@ -37,7 +37,9 @@ declare -gA l=(
 	[logFileNotFound]='logbestand niet gevonden'
 	[logSizeUnit]='bytes'
 	[logShow]=' logbestand tonen'
+	[logShow_k]='t'
 	[logEmpty]='logbestand leegmaken'
+	[logEmpty_k]='l'
 
 	[menu_start]='Start'
 	[menu_log]='logging'
@@ -54,24 +56,24 @@ declare -gA l=(
 
 	[missingStatus]='status ontbreekt'
 
-    [calDaySu]='zo'
-    [calDayMo]='ma'
-    [calDayTu]='di'
-    [calDayWe]='wo'
-    [calDayTh]='do'
-    [calDayFr]='vr'
-    [calDaySa]='za'
-    [calMonth1]='januari'
-    [calMonth2]='februari'
-    [calMonth3]='maart'
-    [calMonth4]='april'
-    [calMonth5]='mei'
-    [calMonth6]='juni'
-    [calMonth7]='juli'
-    [calMonth8]='augustus'
-    [calMonth9]='september'
-    [calMonth10]='oktober'
-    [calMonth11]='november'
-    [calMonth12]='december'
+	[calDaySu]='zo'
+	[calDayMo]='ma'
+	[calDayTu]='di'
+	[calDayWe]='wo'
+	[calDayTh]='do'
+	[calDayFr]='vr'
+	[calDaySa]='za'
+	[calMonth1]='januari'
+	[calMonth2]='februari'
+	[calMonth3]='maart'
+	[calMonth4]='april'
+	[calMonth5]='mei'
+	[calMonth6]='juni'
+	[calMonth7]='juli'
+	[calMonth8]='augustus'
+	[calMonth9]='september'
+	[calMonth10]='oktober'
+	[calMonth11]='november'
+	[calMonth12]='december'
 
 )

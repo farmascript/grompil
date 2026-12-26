@@ -56,6 +56,7 @@ fn_cal() {
     titel=''
     for maand_index in "${!maanden[@]}"; do
         if [[ $maand == "${maanden[$maand_index]}" ]]; then
+            # lang-check: calMonth1 calMonth2 calMonth3 calMonth4 calMonth5 calMonth6 calMonth7 calMonth8 calMonth9 calMonth10 calMonth11 calMonth12
             maand=$(t -nocol "calMonth$((maand_index + 1))") || return
             titel="$maand $jaar"
             break
@@ -71,6 +72,7 @@ fn_cal() {
         if [[ $regel =~ ^(Su|Mo|Tu|We|Th|Fr|Sa)([[:space:]].*)$ ]]; then
             dag=${BASH_REMATCH[1]}
             rest=${BASH_REMATCH[2]}
+            # lang-check: calDaySu calDayMo calDayTu calDayWe calDayTh calDayFr calDaySa
             dag=$(t -nocol "calDay$dag") || return
             regel="$dag$rest"
         fi

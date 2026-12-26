@@ -2,28 +2,28 @@
 
 #
 # @file:          en.sh
-# @Last-modified: Tue 2026-12-22 21:51:54
+# @Last-modified: Fri 2026-12-25 21:37:00 on: 
 #
 
 declare -gA l=(
-    [menuTitle]='gromPil software'
-    [menuTitle_c]=c_x_yellow
+	[menuTitle]='gromPil software'
+	[menuTitle_c]=c_x_yellow
 
 	[choose]='Choose an option'
 
-    [credits_k]='c'
-    [credits]='credits'
+	[credits_k]='c'
+	[credits]='credits'
 	[credits_c]=c_x_green
 
-    [log_k]='l'
-    [log]='logging functions'
+	[log_k]='l'
+	[log]='logging functions'
 
-    [back_k]='b'
-    [back]='back'
+	[back_k]='b'
+	[back]='back'
 	[back_c]=c_x_green
 	
-    [quit_k]='q'
-    [quit]='quit'
+	[quit_k]='q'
+	[quit]='quit'
 	[quit_c]=c_x_green
 
 	[invalid_choice]='Invalid choice'
@@ -36,9 +36,12 @@ declare -gA l=(
 
 	[logFileNotFound]='Log file not found'
 	[logSizeUnit]='bytes'
-	[logShow]=' show log file'
-	[logEmpty]='Clear log file'
 
+	[logShow]='show log file'
+	[logShow_k]='s'
+	[logEmpty]='empty log file'
+	[logEmpty_k]='e'
+	
 	[menu_start]='Start'
 	[menu_log]='Logging'
 	[menu_lang]='Language selection'
@@ -54,24 +57,24 @@ declare -gA l=(
 
 	[missingStatus]='Missing status'
 
-    [calDaySu]='Su'
-    [calDayMo]='Mo'
-    [calDayTu]='Tu'
-    [calDayWe]='We'
-    [calDayTh]='Th'
-    [calDayFr]='Fr'
-    [calDaySa]='Sa'
-    [calMonth1]='January'
-    [calMonth2]='February'
-    [calMonth3]='March'
-    [calMonth4]='April'
-    [calMonth5]='May'
-    [calMonth6]='June'
-    [calMonth7]='July'
-    [calMonth8]='August'
-    [calMonth9]='September'
-    [calMonth10]='October'
-    [calMonth11]='November'
-    [calMonth12]='December'
+	[calDaySu]='Su'
+	[calDayMo]='Mo'
+	[calDayTu]='Tu'
+	[calDayWe]='We'
+	[calDayTh]='Th'
+	[calDayFr]='Fr'
+	[calDaySa]='Sa'
+	[calMonth1]='January'
+	[calMonth2]='February'
+	[calMonth3]='March'
+	[calMonth4]='April'
+	[calMonth5]='May'
+	[calMonth6]='June'
+	[calMonth7]='July'
+	[calMonth8]='August'
+	[calMonth9]='September'
+	[calMonth10]='October'
+	[calMonth11]='November'
+	[calMonth12]='December'
 
 )
