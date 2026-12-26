@@ -2,7 +2,7 @@
 
 #
 # @file:          nl.sh
-# @Last-modified: Fri 2026-12-25 21:38:31
+# @Last-modified: Sat 2026-12-26 09:36:15
 #
 
 declare -gA l=(
@@ -76,4 +76,7 @@ declare -gA l=(
 	[calMonth11]='november'
 	[calMonth12]='december'
 
+	[dummy]='dummy'
+	[dummy_k]=d
+	[menu_dummy]='dummy menu'
 )

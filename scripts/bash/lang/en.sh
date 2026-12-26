@@ -2,7 +2,7 @@
 
 #
 # @file:          en.sh
-# @Last-modified: Fri 2026-12-25 21:37:00 on: 
+# @Last-modified: Sat 2026-12-26 11:13:11
 #
 
 declare -gA l=(
@@ -77,4 +77,8 @@ declare -gA l=(
 	[calMonth11]='November'
 	[calMonth12]='December'
 
+	[dummy]='dummy test menu'
+	[dummy_k]=d
+	[dummy_c]=c_x_yellow
+	[menu_dummy]='dummy menu'
 )

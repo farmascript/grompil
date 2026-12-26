@@ -36,12 +36,30 @@ worden niet algemeen geanalyseerd. Gebruik de ondersteunde aanroepen voor
 betrouwbare resultaten.
 
 Per taal verschijnt een lijst ontbrekende/lege en ongebruikte keys. Ontbrekende
-keys krijgen een bronbestand en regelnummer. Er worden geen taalbestanden gewijzigd.
+keys krijgen een bronbestand en regelnummer en worden automatisch aan de array
+`l` in het betreffende taalbestand toegevoegd. Bijvoorbeeld:
+
+```bash
+    [nieuwe_key]='!nieuwe_key!'
+```
+
+De melding `TOEGEVOEGD` toont de nieuwe regels. Vervang daarna `!nieuwe_key!`
+door de juiste vertaling (of toetswaarde bij een `_k`-key). Bestaande keys,
+ook die met een lege waarde, worden niet overschreven. Opnieuw uitvoeren voegt
+dezelfde key niet nog eens toe. De placeholder geldt bij volgende controles als
+een aanwezige waarde; de inhoudelijke vertaling moet je zelf aanvullen.
+
+Toevoegen gebeurt vóór de sluitende `)` van de bestaande `l=(...)`-array.
+Voor vervanging worden de Bash-syntax, de nieuwe keys en het behoud van alle
+bestaande vertaalwaarden gecontroleerd. Een bestand zonder zo een array kan
+niet automatisch worden aangevuld. De oorspronkelijke bestandsrechten en
+regelafbrekingen blijven behouden.
 
 Exitstatus:
 
 - `0`: geen ontbrekende, lege of ongebruikte keys gevonden.
-- `1`: ontbrekende, lege of ongebruikte keys gevonden.
+- `1`: ontbrekende, lege of ongebruikte keys gevonden, ook wanneer voor de
+  ontbrekende keys al placeholders zijn toegevoegd.
 - `2`: controle onvolledig, bijvoorbeeld door een dynamische aanroep zonder annotatie
   of een onleesbaar taalbestand.
 

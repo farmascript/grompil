@@ -3,7 +3,7 @@
 #
 # @file:          fn_menu_main.sh
 # @author:        lm
-# @Last-modified: Fri 2026-12-25 21:08:59
+# @Last-modified: Sat 2026-12-26 09:14:38
 #
 
 fn_menu_main() {
@@ -29,7 +29,8 @@ fn_menu_main() {
 			"$(t log_k)" "$(t log)" \
 			"$(t showSettings_k)" "$(t showSettings)"
 
-		printf '\n'
+		printf '%s. %s\n' \
+			"$(t dummy_k)" "$(t dummy)" \
 
 		printf '%s. %s\n' \
 			"$(t langChoiceTxt_k)" "$(t langChoiceTxt)" \
@@ -51,6 +52,9 @@ fn_menu_main() {
 				;;
 			"$(t showSettings_k)")
 				fn_showSettings
+				;;
+			"$(t dummy_k)")
+				fn_menu_dummy
 				;;
 			"$(t langChoiceTxt_k)")
 				fn_menuChooseLang

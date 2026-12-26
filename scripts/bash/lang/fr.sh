@@ -3,7 +3,7 @@
 
 #
 # @file:          fr.sh
-# @Last-modified: Fri 2026-12-25 21:38:42
+# @Last-modified: Sat 2026-12-26 09:35:50
 #
 
 
@@ -77,4 +77,8 @@ declare -gA l=(
 	[calMonth10]='octobre'
 	[calMonth11]='novembre'
 	[calMonth12]='décembre'
+
+	[dummy]='dummy'
+	[dummy_k]=d
+	[menu_dummy]='dummy menu'
 )
